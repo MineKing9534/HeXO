@@ -28,5 +28,6 @@ private fun GamePositionDto.toGamePosition(): GamePosition<GamePositionCell> {
             turn = lastTurn + (if (turns.lastOrNull()?.meta?.player == currentTurnPlayer) 0 else 1),
             placementsRemaining = placementsRemaining,
         ),
+        movesPerTurn = 2,
     )
 }

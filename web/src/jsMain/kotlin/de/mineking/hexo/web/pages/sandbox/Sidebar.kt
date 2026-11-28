@@ -9,6 +9,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.varabyte.kobweb.compose.css.borderColor
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideCopy
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideDownload
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideFlaskConical
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideX
 import de.mineking.hexo.board.Board
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.HexoNotationException
@@ -17,7 +24,7 @@ import de.mineking.hexo.board.copy
 import de.mineking.hexo.board.findNextTurn
 import de.mineking.hexo.board.isEmpty
 import de.mineking.hexo.board.parse.NotationParser
-import de.mineking.hexo.board.parse.focusWinningRows
+import de.mineking.hexo.board.parse.focusWinningLines
 import de.mineking.hexo.board.parse.notation.withTransformationComposition
 import de.mineking.hexo.board.render.notation.RectilinearNotationType
 import de.mineking.hexo.board.render.notation.renderCombinedNotation
@@ -30,10 +37,6 @@ import de.mineking.hexo.web.components.Dialog
 import de.mineking.hexo.web.components.ResizableTrailingPanel
 import de.mineking.hexo.web.components.TextAreaInput
 import de.mineking.hexo.web.components.TextInput
-import de.mineking.hexo.web.icons.CloseIcon
-import de.mineking.hexo.web.icons.CopyIcon
-import de.mineking.hexo.web.icons.DownloadIcon
-import de.mineking.hexo.web.icons.SandboxIcon
 import de.mineking.hexo.web.playerCssColor
 import de.mineking.hexo.web.rememberTheme
 import de.mineking.hexo.web.settings.SettingsKey
@@ -56,7 +59,7 @@ private const val DEFAULT_SIDEBAR_WIDTH = 380
 private const val MIN_SIDEBAR_WIDTH = 330
 private const val MAX_SIDEBAR_WIDTH = 560
 
-private val boardParser = NotationParser.Default.withTransformationComposition().focusWinningRows()
+private val boardParser = NotationParser.Default.withTransformationComposition().focusWinningLines()
 
 @Composable
 fun Sidebar(
@@ -323,7 +326,9 @@ private fun SidebarHeader(parseError: String?) {
                     "border-emerald-400/25", "bg-emerald-400/10", "text-emerald-300",
                 )
             }) {
-                SandboxIcon { classes("size-5") }
+                LucideFlaskConical(Modifier.ariaHidden().attrsModifier {
+                    classes("size-5")
+                })
             }
             Div({ classes("min-w-0") }) {
                 Div({ classes("text-lg", "font-bold", "leading-tight", "text-slate-100", "uppercase") }) {
@@ -413,7 +418,9 @@ private fun NotationActions(
                 link = url.toString()
             },
         ) {
-            CopyIcon { classes("size-3.5") }
+            LucideCopy(Modifier.ariaHidden().attrsModifier {
+                classes("size-3.5")
+            })
         }
 
         if (link != null) PositionLinkDialog(link ?: "") { link = null }
@@ -426,7 +433,9 @@ private fun NotationActions(
                 },
                 onClick = { importDialogOpen = true },
             ) {
-                DownloadIcon { classes("size-3.5") }
+                LucideDownload(Modifier.ariaHidden().attrsModifier {
+                    classes("size-3.5")
+                })
             }
         }
     }
@@ -492,7 +501,9 @@ private fun SidebarNotationInfo(
                         })
                     },
                 ) {
-                    CloseIcon { classes("size-4") }
+                    LucideX(Modifier.ariaHidden().attrsModifier {
+                        classes("size-4")
+                    })
                 }
             }
             actions()

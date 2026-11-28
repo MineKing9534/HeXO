@@ -1,8 +1,14 @@
 package de.mineking.hexo.web.pages.sessions
 
 import androidx.compose.runtime.Composable
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideEye
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideEyeOff
 import de.mineking.hexo.game.model.game.GameVisibility
-import de.mineking.hexo.game.model.session.LobbySession
+import de.mineking.hexo.game.model.session.Session
 import de.mineking.hexo.game.model.session.SessionPlayer
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
 import de.mineking.hexo.web.components.BackLink
@@ -13,9 +19,6 @@ import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.SubCard
 import de.mineking.hexo.web.components.SubCardVariant
 import de.mineking.hexo.web.format
-import de.mineking.hexo.web.icons.EyeIcon
-import de.mineking.hexo.web.icons.EyeOffIcon
-import de.mineking.hexo.web.icons.TimeControlIcon
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.pages.games.GameTypeBadge
 import org.jetbrains.compose.web.dom.Div
@@ -25,7 +28,7 @@ import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 
 @Composable
-fun LobbyOverlay(session: LobbySession) {
+fun LobbyOverlay(session: Session) {
     Div({ classes("flex", "min-h-0", "flex-1", "flex-col", "overflow-y-auto") }) {
         Card({
             classes(
@@ -42,7 +45,7 @@ fun LobbyOverlay(session: LobbySession) {
 }
 
 @Composable
-private fun LobbyHeader(session: LobbySession) {
+private fun LobbyHeader(session: Session) {
     Div({ classes("flex", "flex-wrap", "items-start", "justify-between", "gap-4") }) {
         Div({ classes("min-w-0") }) {
             Div({ classes("mb-2", "flex", "items-center", "gap-2") }) {
@@ -65,7 +68,7 @@ private fun LobbyHeader(session: LobbySession) {
 }
 
 @Composable
-private fun StandardLobby(session: LobbySession) {
+private fun StandardLobby(session: Session) {
     Div({ classes("grid", "gap-4") }) {
         SubCard({ classes("overflow-hidden") }, SubCardVariant.Inset) {
             Div({ classes("p-4", "sm:p-5") }) {
@@ -91,7 +94,8 @@ private fun StandardLobby(session: LobbySession) {
 private fun LobbySeat(player: SessionPlayer?) {
     Div({
         classes(
-            "flex", "min-w-0", "flex-col", "items-center", "gap-2", "rounded-xl", "border", "p-3", "text-center",
+            "flex", "min-h-40", "min-w-0", "flex-col", "items-center", "gap-2",
+            "rounded-xl", "border", "p-3", "text-center",
         )
         when (player?.connectionStatus) {
             null -> classes("border-dashed", "border-slate-700", "bg-slate-900/55")
@@ -101,12 +105,14 @@ private fun LobbySeat(player: SessionPlayer?) {
         }
     }) {
         SessionPlayerIcon(player)
-        Div({ classes("min-w-0", "w-full") }) {
-            P({ classes("truncate", "text-sm", "font-semibold", if (player == null) "text-slate-500" else "text-slate-100") }) {
-                Text(player?.profile?.displayName ?: "Open seat")
-            }
+        P({
+            classes("w-full", "truncate", "text-sm", "font-semibold", if (player == null) "text-slate-500" else "text-slate-100")
+        }) {
+            Text(player?.profile?.displayName ?: "Open seat")
+        }
+        Div({ classes("flex", "w-full", "flex-1", "items-center", "justify-center") }) {
             if (player == null) {
-                P({ classes("mt-0.5", "text-xs", "text-slate-600") }) { Text("Waiting to join") }
+                P({ classes("text-xs", "text-slate-600") }) { Text("Waiting to join") }
             } else {
                 SessionPlayerMeta(player, disconnectedAsWaiting = true)
             }
@@ -115,7 +121,7 @@ private fun LobbySeat(player: SessionPlayer?) {
 }
 
 @Composable
-private fun LobbySettings(session: LobbySession) {
+private fun LobbySettings(session: Session) {
     Div({
         classes(
             "grid", "border-t", "border-slate-800", "bg-slate-950/25",
@@ -127,7 +133,9 @@ private fun LobbySettings(session: LobbySession) {
         }
         LobbyOption("Time control") {
             Badge(Color.Neutral, size = BadgeSize.Large) {
-                TimeControlIcon { classes("size-4", "fill-none", "stroke-current") }
+                LucideClock(Modifier.ariaHidden().attrsModifier {
+                    classes("size-4", "fill-none", "stroke-current")
+                })
                 Text(session.gameOptions.timeControl.format())
             }
         }
@@ -137,8 +145,12 @@ private fun LobbySettings(session: LobbySession) {
                 size = BadgeSize.Large,
             ) {
                 when (session.gameOptions.visibility) {
-                    GameVisibility.Public -> EyeIcon { classes("size-4") }
-                    GameVisibility.Private -> EyeOffIcon { classes("size-4") }
+                    GameVisibility.Public -> LucideEye(Modifier.ariaHidden().attrsModifier {
+                        classes("size-4")
+                    })
+                    GameVisibility.Private -> LucideEyeOff(Modifier.ariaHidden().attrsModifier {
+                        classes("size-4")
+                    })
                 }
                 Text(session.gameOptions.visibility.name)
             }

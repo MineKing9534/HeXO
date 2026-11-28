@@ -36,6 +36,7 @@ data class Turn<out M : Move>(val meta: TurnMetaData, val moves: List<M>)
 data class GamePosition<out M : Move>(
     val turns: List<Turn<M>>,
     val nextTurn: NextTurnMetaData,
+    val movesPerTurn: Int,
 ) : GameStateHistory {
     val moves = turns.flatMap { it.moves }
 
@@ -52,14 +53,14 @@ fun <M : Move> GamePosition<M>.take(maxMoves: Int): GamePosition<M> {
 
     for (turn in turns) {
         if (remainingMoves == 0) {
-            return GamePosition(selectedTurns, turn.meta.withRemaining(remainingAfter(turn, 0)))
+            return GamePosition(selectedTurns, turn.meta.withRemaining(remainingAfter(turn, 0)), movesPerTurn)
         }
 
         if (remainingMoves < turn.moves.size) {
             selectedTurns += turn.copy(
                 moves = turn.moves.take(remainingMoves),
             )
-            return GamePosition(selectedTurns, turn.meta.withRemaining(remainingAfter(turn, remainingMoves)))
+            return GamePosition(selectedTurns, turn.meta.withRemaining(remainingAfter(turn, remainingMoves)), movesPerTurn)
         }
 
         selectedTurns += turn
@@ -76,6 +77,7 @@ operator fun <M : Move> GamePosition<M>.plus(other: GamePosition<M>): GamePositi
     return GamePosition(
         turns = turns + other.turns,
         nextTurn = other.nextTurn,
+        movesPerTurn = other.movesPerTurn,
     )
 }
 
@@ -88,7 +90,7 @@ private fun GamePosition<*>.remainingAfter(turn: Turn<*>, selectedMoves: Int): I
 }
 
 fun GamePosition<*>.toBoard(
-    focusWinningRows: Boolean = true,
+    focusWinningLines: Boolean = true,
     attributes: BoardAttributes = BoardAttributes(),
 ): Board = MutableBoard(attributes = attributes.copy()).apply {
     turns.forEach { turn ->
@@ -99,8 +101,8 @@ fun GamePosition<*>.toBoard(
         }
     }
 
-    if (focusWinningRows) {
-        focusWinningRows()
+    if (focusWinningLines) {
+        focusWinningLines()
     }
 }
 
@@ -152,6 +154,7 @@ fun Board.toGamePosition(movesPerTurn: Int = DEFAULT_MOVES_PER_TURN): PartialGam
             hasState = !state.isEmpty(includeHighlights = false),
             movesPerTurn = movesPerTurn,
         ),
+        movesPerTurn = movesPerTurn,
     ))
 }
 
@@ -210,5 +213,6 @@ fun <M : Move> List<M>.toGamePosition(movesPerTurn: Int = DEFAULT_MOVES_PER_TURN
     return GamePosition(
         turns = turns,
         nextTurn = turns.findNextTurn(hasState = false, movesPerTurn = movesPerTurn),
+        movesPerTurn = movesPerTurn,
     )
 }

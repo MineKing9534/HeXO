@@ -13,19 +13,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.core.PageContext
 import com.varabyte.kobweb.core.data.getValue
 import com.varabyte.kobweb.core.layout.Layout
 import com.varabyte.kobweb.navigation.BasePath
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronRight
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideSettings
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideWifi
 import de.mineking.hexo.web.components.Anchor
 import de.mineking.hexo.web.components.Dialog
 import de.mineking.hexo.web.components.DropdownMenu
 import de.mineking.hexo.web.components.LoadingIndicator
 import de.mineking.hexo.web.components.LoadingIndicatorSize
-import de.mineking.hexo.web.icons.BroadcastIcon
-import de.mineking.hexo.web.icons.ChevronRightIcon
 import de.mineking.hexo.web.icons.GitHubIcon
-import de.mineking.hexo.web.icons.SettingsIcon
 import de.mineking.hexo.web.map
 import de.mineking.hexo.web.pages.watchparty.WatchPartyHostOptions
 import de.mineking.hexo.web.rememberQueryParameter
@@ -276,9 +279,9 @@ private fun SessionHostIndicatorButton(connected: Boolean, onClick: () -> Unit) 
     }) {
         WatchPartyIndicatorContent(WatchPartyIndicatorStyle.Host, connected)
 
-        ChevronRightIcon {
+        LucideChevronRight(Modifier.ariaHidden().attrsModifier {
             classes("hidden", "size-4", "shrink-0", "text-emerald-300/70", "transition-transform", "group-hover:translate-x-0.5", "md:block")
-        }
+        })
     }
 }
 
@@ -330,7 +333,9 @@ private fun WatchPartyIndicatorContent(style: WatchPartyIndicatorStyle, connecte
         if (!connected) {
             LoadingIndicator(LoadingIndicatorSize.Tiny) { classes(style.spinnerClass) }
         } else {
-            BroadcastIcon { classes("size-4", "shrink-0") }
+            LucideWifi(Modifier.ariaHidden().attrsModifier {
+                classes("size-4", "shrink-0")
+            })
         }
     }
 
@@ -358,9 +363,9 @@ private fun SettingsButton() {
             "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/60", "cursor-pointer",
         )
     }) {
-        SettingsIcon {
+        LucideSettings(Modifier.ariaHidden().attrsModifier {
             classes("size-4", "shrink-0")
-        }
+        })
         Span({ classes("hidden", "sm:inline") }) {
             Text("Settings")
         }

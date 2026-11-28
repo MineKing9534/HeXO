@@ -13,12 +13,12 @@ data object TournamentNotFoundError : TournamentQueryError
 
 interface TournamentRepository : EntityRepository<Tournament> {
     suspend fun getTournament(id: TournamentId): Result<Tournament, TournamentQueryError>
-    fun observeTournament(id: TournamentId): StateFlow<EntityState<Tournament>>
+    fun observeTournament(id: TournamentId): StateFlow<EntityState<Tournament, TournamentQueryError>>
 
     companion object Empty : TournamentRepository {
         override val url = ""
 
         override suspend fun getTournament(id: TournamentId) = Result.Error(TournamentNotFoundError)
-        override fun observeTournament(id: TournamentId) = MutableStateFlow(EntityState.NotFound).asStateFlow()
+        override fun observeTournament(id: TournamentId) = MutableStateFlow(EntityState.Error(TournamentNotFoundError)).asStateFlow()
     }
 }

@@ -69,16 +69,6 @@ internal class TournamentParticipantImpl(
     override val seed = dto.seed
 }
 
-internal class TournamentMatchPlayerImpl(
-    client: HdsApiClient,
-    dto: TournamentMatchSlotDto,
-    override val participant: TournamentParticipant,
-    override val wins: Int,
-    override val currentColor: CellOwner,
-) : TournamentMatchPlayer.Participant {
-    override val seed = dto.seed!!
-}
-
 internal class TournamentMatchImpl(
     private val client: HdsApiClient,
     private val dto: TournamentMatchDto,
@@ -106,16 +96,10 @@ internal class TournamentMatchImpl(
         }
         val currentColor = CellOwner.entries[(index + dto.currentGameNumber + 1) % 2]
 
-        if (slot.isBye) {
-            return@mapIndexed TournamentMatchPlayer.Bye(wins, currentColor)
-        }
-
-        TournamentMatchPlayerImpl(
-            client = client,
-            dto = slot,
-            participant = participants.first { it.profile.id == slot.profileId },
+        TournamentMatchPlayer(
             wins = wins,
             currentColor = currentColor,
+            participant = participants.firstOrNull { it.profile.id == slot.profileId },
         )
     }
 
@@ -126,9 +110,7 @@ internal class TournamentMatchImpl(
         TournamentMatchStateDto.Completed -> TournamentMatchState.Completed(
             TournamentMatchResult(
                 type = dto.resultType!!.model,
-                winner = players
-                    .filterIsInstance<TournamentMatchPlayer.Participant>()
-                    .first { it.profile.id == dto.winnerProfileId }.participant,
+                winner = players.first { it.participant?.profile?.id == dto.winnerProfileId },
             ),
         )
     }

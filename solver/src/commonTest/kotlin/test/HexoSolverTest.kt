@@ -4,7 +4,7 @@ import de.mineking.hexo.board.Board
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.MutableBoard
 import de.mineking.hexo.board.copy
-import de.mineking.hexo.board.findWinningRows
+import de.mineking.hexo.board.findWinningLines
 import de.mineking.hexo.solver.FindDefenseResult
 import de.mineking.hexo.solver.FindWinResult
 import de.mineking.hexo.solver.HexoSolver
@@ -27,7 +27,7 @@ abstract class HexoSolverTest(val solver: HexoSolver) {
             }
         }
 
-        val rows = board.findWinningRows()
+        val rows = board.findWinningLines()
         assertFalse(rows.isEmpty())
 
         rows.forEach { line ->

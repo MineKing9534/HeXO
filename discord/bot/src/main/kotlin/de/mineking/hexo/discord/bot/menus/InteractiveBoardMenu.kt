@@ -32,7 +32,7 @@ import de.mineking.hexo.board.GameStateHistory
 import de.mineking.hexo.board.InternalBoardApi
 import de.mineking.hexo.board.binary.decode
 import de.mineking.hexo.board.binary.encodeBinary
-import de.mineking.hexo.board.focusWinningRows
+import de.mineking.hexo.board.focusWinningLines
 import de.mineking.hexo.board.mutable
 import de.mineking.hexo.board.toGamePosition
 import de.mineking.hexo.discord.bot.ErrorResponseMessage
@@ -90,7 +90,7 @@ suspend fun MessageComponentScope<ContainerChildComponent>.interactiveBoard(
     val visibleBoard = history?.let {
         move = move.coerceIn(1, moveCount)
         it.getState(move - 1).mutable().apply {
-            focusWinningRows()
+            focusWinningLines()
             attributes[BoardAttribute.ShowTurnNumbers] = showTurnNumbersState.value
         }
     }

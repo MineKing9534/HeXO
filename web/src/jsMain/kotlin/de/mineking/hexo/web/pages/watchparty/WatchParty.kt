@@ -3,6 +3,9 @@ package de.mineking.hexo.web.pages.watchparty
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.core.AppGlobals
 import com.varabyte.kobweb.core.Page
 import com.varabyte.kobweb.core.PageContext
@@ -11,6 +14,7 @@ import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
 import com.varabyte.kobweb.core.isExporting
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideWifi
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.watchparty.client.WatchParty
 import de.mineking.hexo.watchparty.client.WatchPartyTarget
@@ -25,7 +29,7 @@ import de.mineking.hexo.web.components.NotFoundCard
 import de.mineking.hexo.web.components.StatusCard
 import de.mineking.hexo.web.components.SubCard
 import de.mineking.hexo.web.components.SubCardVariant
-import de.mineking.hexo.web.icons.BroadcastIcon
+import de.mineking.hexo.web.components.TechnicalErrorCard
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.pages.games.Game
@@ -56,7 +60,8 @@ fun WatchPartyPage(ctx: PageContext) {
     val watchPartyController = rememberWatchPartyController()
     when (val state = watchPartyController.rememberWatchParty(ctx.route.watchPartyId)) {
         is EntityState.Loading -> LoadingState()
-        is EntityState.NotFound -> NotFoundState()
+        is EntityState.Error -> NotFoundState()
+        is EntityState.Failed -> TechnicalErrorCard()
         is EntityState.Data<WatchParty> -> WatchPartyContent(state.value)
     }
 }
@@ -134,7 +139,9 @@ private fun WatchPartyWaitingState(title: String, supportingText: String, status
                 truncateSupportingText = false,
                 iconAttrs = { classes("border-sky-400/25", "bg-sky-400/10", "text-sky-300") },
             ) {
-                BroadcastIcon { classes("size-4") }
+                LucideWifi(Modifier.ariaHidden().attrsModifier {
+                    classes("size-4")
+                })
             }
             SubCard({ classes("flex", "items-center", "gap-3", "p-4", "sm:p-5") }, SubCardVariant.Inset) {
                 LoadingIndicator(LoadingIndicatorSize.Small)

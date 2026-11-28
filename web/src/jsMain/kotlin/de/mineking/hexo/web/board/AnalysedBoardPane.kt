@@ -5,6 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideEye
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideEyeOff
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideTriangleAlert
 import de.mineking.hexo.board.Board
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.render.compose.BoardContentBuilder
@@ -12,9 +18,6 @@ import de.mineking.hexo.board.render.compose.BoardInteraction
 import de.mineking.hexo.board.render.compose.BoardViewport
 import de.mineking.hexo.web.components.ActionButton
 import de.mineking.hexo.web.components.Tooltip
-import de.mineking.hexo.web.icons.AlertTriangleIcon
-import de.mineking.hexo.web.icons.EyeIcon
-import de.mineking.hexo.web.icons.EyeOffIcon
 import org.jetbrains.compose.web.dom.AttrBuilderContext
 import org.jetbrains.compose.web.dom.Div
 import org.w3c.dom.HTMLCanvasElement
@@ -102,9 +105,13 @@ private fun AnalyzerStatusDisplay(
                 attrs = { classes("flex-0") },
             ) {
                 if (showAnalyzerOverlay) {
-                    EyeOffIcon { classes("size-4") }
+                    LucideEyeOff(Modifier.ariaHidden().attrsModifier {
+                        classes("size-4")
+                    })
                 } else {
-                    EyeIcon { classes("size-4") }
+                    LucideEye(Modifier.ariaHidden().attrsModifier {
+                        classes("size-4")
+                    })
                 }
             }
         } else {
@@ -121,7 +128,9 @@ private fun AnalyzerStatusDisplay(
                     attr("tabindex", "0")
                     onMouseDown { it.preventDefault() }
                 }) {
-                    AlertTriangleIcon { classes("size-4") }
+                    LucideTriangleAlert(Modifier.ariaHidden().attrsModifier {
+                        classes("size-4")
+                    })
                 }
             }
         }

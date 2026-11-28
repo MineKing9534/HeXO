@@ -5,10 +5,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.core.Page
 import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideArrowRight
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideEye
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.session.Session
@@ -25,9 +31,6 @@ import de.mineking.hexo.web.components.RatedFilter
 import de.mineking.hexo.web.components.RatedFilterControl
 import de.mineking.hexo.web.components.ScrollableView
 import de.mineking.hexo.web.format
-import de.mineking.hexo.web.icons.EyeIcon
-import de.mineking.hexo.web.icons.RightArrowIcon
-import de.mineking.hexo.web.icons.TimeControlIcon
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.map
@@ -123,7 +126,9 @@ private fun LobbyListHeader(sessionCount: Int?, filter: RatedFilter, onFilterCha
             supportingText = "Watch public games as they happen",
             iconAttrs = { classes("border-emerald-400/25", "bg-emerald-400/10", "text-emerald-300") },
         ) {
-            EyeIcon { classes("size-4") }
+            LucideEye(Modifier.ariaHidden().attrsModifier {
+                classes("size-4")
+            })
         }
         Div({ classes("flex", "w-full", "flex-wrap", "items-center", "justify-between", "gap-2", "sm:w-auto") }) {
             if (sessionCount != null) {
@@ -193,9 +198,9 @@ private fun LobbyRow(lobby: Session, divided: Boolean) {
             )
         }) {
             Text("Watch session")
-            RightArrowIcon {
+            LucideArrowRight(Modifier.ariaHidden().attrsModifier {
                 classes("size-4", "shrink-0", "transition-transform", "group-hover:translate-x-0.5")
-            }
+            })
         }
     }
 }
@@ -241,9 +246,9 @@ private fun StatusBadge(lobby: Session) {
 @Composable
 private fun TimeControlBadge(timeControl: TimeControl) {
     Badge {
-        TimeControlIcon {
+        LucideClock(Modifier.ariaHidden().attrsModifier {
             classes("h-4", "w-4", "fill-none", "stroke-current")
-        }
+        })
         Text(timeControl.format())
     }
 }

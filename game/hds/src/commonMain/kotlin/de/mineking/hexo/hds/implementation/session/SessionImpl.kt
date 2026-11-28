@@ -3,16 +3,15 @@ package de.mineking.hexo.hds.implementation.session
 import de.mineking.hexo.board.CellCoordinate
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.toGamePosition
-import de.mineking.hexo.game.model.LiveDuration
+import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.session.DetailedSession
-import de.mineking.hexo.game.model.session.LiveSession
-import de.mineking.hexo.game.model.session.LiveSessionPlayer
-import de.mineking.hexo.game.model.session.LobbySession
+import de.mineking.hexo.game.model.session.GameSession
+import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.RatingAdjustment
 import de.mineking.hexo.game.model.session.Session
 import de.mineking.hexo.game.model.session.SessionGame
@@ -30,7 +29,6 @@ import de.mineking.hexo.hds.implementation.game.PlayerImpl
 import de.mineking.hexo.hds.implementation.game.TournamentMatchSnapshotDto
 import de.mineking.hexo.hds.implementation.game.toModel
 import de.mineking.hexo.utils.types.urlOf
-import kotlin.time.Clock
 import kotlin.time.Duration
 
 internal abstract class BaseSessionImpl : Session {
@@ -41,9 +39,9 @@ internal abstract class BaseSessionImpl : Session {
     override fun observe() = client.sessionRepository.observeSession(id)
 }
 
-internal class SessionImpl(
+internal class ListSessionImpl(
     override val client: HdsApiClient,
-    private val dto: LobbyInfoDto,
+    dto: LobbyInfoDto,
 ) : BaseSessionImpl() {
     override val id = dto.id
     override val gameOptions = GameOptionsDto(
@@ -60,9 +58,9 @@ internal class SessionImpl(
     override val players = createPlayerList(client, null, dto.players)
 }
 
-internal class DetailedSessionImpl(
+internal class RetrievedSessionImpl(
     override val client: HdsApiClient,
-    private val dto: SessionDto,
+    dto: SessionDto,
 ) : BaseSessionImpl() {
     override val id = dto.id
     override val gameOptions = dto.gameOptions
@@ -89,18 +87,17 @@ internal abstract class ObservedSessionImpl : BaseSessionImpl(), DetailedSession
             dto: SessionDto,
             gameState: SessionGameStateDto,
         ) = when {
-            dto.players.isEmpty() && dto.tournament == null -> ClosedSessionImpl(client, dto, dto.state, gameState)
-            dto.state is SessionStateDto.Lobby -> LobbySessionImpl(client, dto, dto.state, gameState)
-            dto.state is SessionStateDto.GameSessionState -> LiveSessionImpl(client, dto, dto.state, gameState)
+            dto.state is SessionStateDto.Lobby -> ObservedLobbySessionImpl(client, dto, dto.state, gameState)
+            dto.state is SessionStateDto.GameSessionState -> ObservedGameSessionImpl(client, dto, dto.state, gameState)
             else -> error("impossible")
         }
     }
 }
 
-internal class ClosedSessionImpl(
+internal class ObservedLobbySessionImpl(
     override val client: HdsApiClient,
     override val dto: SessionDto,
-    stateDto: SessionStateDto,
+    stateDto: SessionStateDto.Lobby,
     override val gameState: SessionGameStateDto,
 ) : ObservedSessionImpl() {
     override val id = dto.id
@@ -109,22 +106,117 @@ internal class ClosedSessionImpl(
     override val gameOptions = dto.gameOptions
     override val tournament = dto.tournament?.toModel(client)
 
-    override val state = SessionState.Closed
-    override val players: List<SessionPlayer> = emptyList()
+    override val state = SessionState.Lobby
+    override val players = createPlayerList(client, dto.tournament, dto.players)
 }
 
-internal class LobbySessionImpl(
+internal class ObservedGameSessionImpl(
     override val client: HdsApiClient,
     override val dto: SessionDto,
-    stateDto: SessionStateDto.Lobby,
+    stateDto: SessionStateDto.GameSessionState,
     override val gameState: SessionGameStateDto,
-) : ObservedSessionImpl(), LobbySession {
+) : ObservedSessionImpl(), GameSession {
+    internal fun getPlayerById(id: PlayerId) = players.first { it.id == id }
+
     override val id = dto.id
-    override val createdAt = stateDto.createdAt
     override val gameOptions = dto.gameOptions
     override val tournament = dto.tournament?.toModel(client)
 
-    override val players = createPlayerList(client, dto.tournament, dto.players)
+    override val createdAt = stateDto.createdAt
+    override val startedAt = stateDto.startedAt
+
+    override val players = dto.players.mapIndexed { index, data ->
+        val color = gameState.playerTiles?.get(data.id)?.color ?: CellOwner.entries[index]
+
+        GameSessionPlayerImpl(
+            client = client,
+            dto = data,
+            color = color,
+            tournamentMatchWins = dto.tournament?.let {
+                when (data.profileId) {
+                    it.leftProfileId -> it.leftWins
+                    it.rightProfileId -> it.rightWins
+                    else -> error("Inconsistent tournament snapshot")
+                }
+            },
+            clock = playerClock(data.id, stateDto),
+        )
+    }
+
+    override val state = when (stateDto) {
+        is SessionStateDto.InGame -> object : SessionState.Detailed.InGame {
+            override val currentTurn = SessionTurn(
+                player = getPlayerById(gameState.currentTurnPlayerId!!),
+                placementsRemaining = gameState.placementsRemaining,
+                clock = getPlayerById(gameState.currentTurnPlayerId).clock as? PlayerClock.Running,
+            )
+        }
+
+        is SessionStateDto.Finished -> object : SessionState.Detailed.Finished {
+            override val result = GameResultDto(
+                winningPlayerId = stateDto.winningPlayerId,
+                abortedByPlayerId = stateDto.abortedByPlayerId,
+                duration = stateDto.finishedAt - stateDto.startedAt,
+                reason = stateDto.finishReason,
+            ).toModel(players)
+
+            override val rematchAcceptedPlayers = stateDto.rematchAcceptedPlayerIds.map { getPlayerById(it) }
+        }
+    }
+
+    override val game: SessionGame = SessionGameImpl(this)
+
+    private fun playerClock(playerId: PlayerId, state: SessionStateDto.GameSessionState): PlayerClock? {
+        val control = gameOptions.timeControl
+        if (control is TimeControl.Unlimited) return null
+
+        if (state is SessionStateDto.Finished && state.finishReason == GameFinishReasonDto.Timeout && playerId != state.winningPlayerId) {
+            return PlayerClock.Stopped(Duration.ZERO)
+        }
+
+        val active = playerId == gameState.currentTurnPlayerId
+        val remaining = when {
+            !active && control is TimeControl.Turn -> control.turnTime
+            active -> gameState.currentTurnExpiresIn ?: gameState.playerTimeRemaining[playerId]
+            else -> gameState.playerTimeRemaining[playerId]
+        } ?: if (state is SessionStateDto.Finished && control is TimeControl.Turn) control.turnTime else return null
+
+        return when {
+            !active -> PlayerClock.Stopped(remaining)
+            state is SessionStateDto.Finished -> {
+                val elapsed = (state.finishedAt - gameState.receivedAt).coerceAtLeast(Duration.ZERO)
+                PlayerClock.Stopped((remaining - elapsed).coerceAtLeast(Duration.ZERO))
+            }
+            else -> PlayerClock.Running(gameState.receivedAt + remaining)
+        }
+    }
+}
+
+internal class GameSessionPlayerImpl(
+    client: HdsApiClient,
+    dto: SessionPlayerDto,
+    override val color: CellOwner,
+    override val tournamentMatchWins: Int?,
+    override val clock: PlayerClock?,
+) : GameSessionPlayer, PlayerImpl(client.profileRepository, client.finishedGameRepository, dto) {
+    override val elo = dto.elo.takeIf { it != 0 }
+    override val ratingAdjustment = dto.ratingAdjustment?.let { RatingAdjustment(eloGain = it.eloGain, eloLoss = it.eloLoss) }
+    override val connectionStatus = dto.connectionStatus
+}
+
+private class SessionGameImpl(session: ObservedGameSessionImpl) : SessionGame {
+    override val id = (session.dto.state as SessionStateDto.GameSessionState).gameId
+    override val startedAt = session.startedAt
+    override val result = (session.state as? SessionState.Detailed.Finished)?.result
+    override val options = session.dto.gameOptions
+    override val players = session.players
+    override val tournament = session.tournament
+    override val position = session.gameState.cells!!.map { move ->
+        GameMove(
+            coordinate = CellCoordinate(move.q, move.r),
+            player = session.getPlayerById(move.occupiedBy),
+        )
+    }.toGamePosition()
 }
 
 private fun createPlayerList(
@@ -133,7 +225,7 @@ private fun createPlayerList(
     players: List<AbstractSessionPlayerDto>,
 ) = if (tournament == null) {
     players.mapIndexed { index, data ->
-        LobbySessionPlayerImpl(
+        SessionPlayerImpl(
             client = client,
             dto = data,
             color = CellOwner.entries[index],
@@ -159,7 +251,7 @@ private fun createPlayerList(
         TournamentPlayer(tournament.leftProfileId, tournament.leftDisplayName, tournament.leftWins),
         TournamentPlayer(tournament.rightProfileId, tournament.rightDisplayName, tournament.rightWins),
     ).mapIndexed { index, data ->
-        LobbySessionPlayerImpl(
+        SessionPlayerImpl(
             client = client,
             dto = data,
             color = CellOwner.entries[(index + tournament.currentGameNumber + 1) % 2],
@@ -168,131 +260,11 @@ private fun createPlayerList(
     }
 }
 
-internal class LobbySessionPlayerImpl(
+internal class SessionPlayerImpl(
     client: HdsApiClient,
     dto: AbstractSessionPlayerDto,
     override val color: CellOwner,
     override val tournamentMatchWins: Int?,
 ) : SessionPlayer, PlayerImpl(client.profileRepository, client.finishedGameRepository, dto) {
-    override val id = PlayerId("")
     override val connectionStatus = dto.connectionStatus
-}
-
-internal class LiveSessionImpl(
-    override val client: HdsApiClient,
-    override val dto: SessionDto,
-    stateDto: SessionStateDto.GameSessionState,
-    override val gameState: SessionGameStateDto,
-) : ObservedSessionImpl(), LiveSession {
-    internal fun getPlayerById(id: PlayerId) = players.first { it.id == id }
-
-    override val id = dto.id
-    override val gameOptions = dto.gameOptions
-    override val tournament = dto.tournament?.toModel(client)
-
-    override val createdAt = stateDto.createdAt
-    override val startedAt = stateDto.startedAt
-
-    override val players = dto.players.mapIndexed { index, data ->
-        val color = gameState.playerTiles?.get(data.id)?.color ?: CellOwner.entries[index]
-
-        LiveSessionPlayerImpl(
-            client = client,
-            dto = data,
-            color = color,
-            tournamentMatchWins = dto.tournament?.let {
-                when (data.profileId) {
-                    it.leftProfileId -> it.leftWins
-                    it.rightProfileId -> it.rightWins
-                    else -> error("Inconsistent tournament snapshot")
-                }
-            },
-            timeRemaining = when (dto.gameOptions.timeControl) {
-                is TimeControl.Unlimited -> null
-                is TimeControl.Turn ->
-                    if (data.id == gameState.currentTurnPlayerId) {
-                        gameState.currentTurnExpiresIn ?: gameState.playerTimeRemaining[data.id]
-                    } else {
-                        LiveDuration(dto.gameOptions.timeControl.turnTime, Clock.System.now())
-                    }
-                is TimeControl.Match ->
-                    if (data.id == gameState.currentTurnPlayerId) {
-                        gameState.currentTurnExpiresIn ?: gameState.playerTimeRemaining[data.id]
-                    } else {
-                        gameState.playerTimeRemaining[data.id]
-                    }
-            }?.let { time ->
-                if (stateDto is SessionStateDto.Finished && data.id == gameState.currentTurnPlayerId) {
-                    val elapsed = (stateDto.finishedAt - time.timestamp).coerceAtLeast(Duration.ZERO)
-                    LiveDuration((time.duration - elapsed).coerceAtLeast(Duration.ZERO), stateDto.finishedAt)
-                } else {
-                    time
-                }
-            } ?: when (stateDto) {
-                is SessionStateDto.Finished if stateDto.finishReason == GameFinishReasonDto.Timeout && data.id != stateDto.winningPlayerId ->
-                    LiveDuration(Duration.ZERO, stateDto.finishedAt)
-
-                is SessionStateDto.Finished if dto.gameOptions.timeControl is TimeControl.Turn ->
-                    LiveDuration(dto.gameOptions.timeControl.turnTime, stateDto.finishedAt)
-
-                else -> null
-            },
-        )
-    }
-
-    override val state = when (stateDto) {
-        is SessionStateDto.InGame -> SessionState.Detailed.InGame(
-            currentTurn = SessionTurn(
-                player = getPlayerById(gameState.currentTurnPlayerId!!),
-                placementsRemaining = gameState.placementsRemaining,
-                expiresIn = gameState.currentTurnExpiresIn,
-            ),
-        )
-
-        is SessionStateDto.Finished -> SessionState.Detailed.Finished(
-            result = GameResultDto(
-                winningPlayerId = stateDto.winningPlayerId,
-                abortedByPlayerId = stateDto.abortedByPlayerId,
-                duration = stateDto.finishedAt - stateDto.startedAt,
-                reason = stateDto.finishReason,
-            ).toModel(players),
-            rematchAcceptedPlayers = stateDto.rematchAcceptedPlayerIds.map { getPlayerById(it) },
-        )
-    }
-
-    override val game = SessionGameImpl(this)
-}
-
-internal class LiveSessionPlayerImpl(
-    client: HdsApiClient,
-    dto: SessionPlayerDto,
-    override val color: CellOwner,
-    override val tournamentMatchWins: Int?,
-    override val timeRemaining: LiveDuration?,
-) : LiveSessionPlayer, PlayerImpl(client.profileRepository, client.finishedGameRepository, dto) {
-    override val elo = dto.elo.takeIf { it != 0 }
-    override val ratingAdjustment = dto.ratingAdjustment?.let { RatingAdjustment(eloGain = it.eloGain, eloLoss = it.eloLoss) }
-    override val connectionStatus = dto.connectionStatus
-}
-
-internal class SessionGameImpl(
-    session: LiveSessionImpl,
-) : SessionGame {
-    override val id = (session.dto.state as SessionStateDto.GameSessionState).gameId
-    override val startedAt = session.startedAt
-    override val result = (session.state as? SessionState.Detailed.Finished)?.result
-    override val options = session.dto.gameOptions
-    override val players = session.players.sortedBy { player ->
-        session.gameState.cells
-            ?.indexOfFirst { it.occupiedBy == player.id }
-            ?.takeIf { it >= 0 }
-            ?: Int.MAX_VALUE
-    }
-    override val tournament = session.tournament
-    override val position = session.gameState.cells!!.map { move ->
-        GameMove(
-            coordinate = CellCoordinate(move.q, move.r),
-            player = session.getPlayerById(move.occupiedBy),
-        )
-    }.toGamePosition()
 }

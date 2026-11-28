@@ -3,6 +3,7 @@ package de.mineking.hexo.hds.implementation.tournament
 import de.mineking.hexo.game.model.tournament.Tournament
 import de.mineking.hexo.game.model.tournament.TournamentId
 import de.mineking.hexo.game.model.tournament.TournamentNotFoundError
+import de.mineking.hexo.game.model.tournament.TournamentQueryError
 import de.mineking.hexo.game.model.tournament.TournamentRepository
 import de.mineking.hexo.game.model.tournament.isTerminal
 import de.mineking.hexo.hds.implementation.HdsApiClient
@@ -33,7 +34,7 @@ internal class TournamentRepositoryImpl(private val client: HdsApiClient) : Tour
     }
 
     private val cacheLock = SynchronizedObject()
-    private val cache = mutableMapOf<TournamentId, MutableStateFlow<EntityState<Tournament>>>()
+    private val cache = mutableMapOf<TournamentId, MutableStateFlow<EntityState<Tournament, TournamentQueryError>>>()
 
     private val requester = client.entityRequesterFactory.createEntityRequester<TournamentId, Tournament?>(client.coroutineScope) { id ->
         val response = client.request("/tournaments") {
@@ -44,7 +45,7 @@ internal class TournamentRepositoryImpl(private val client: HdsApiClient) : Tour
         }
 
         cacheLock.withLock {
-            val state = tournament?.let { EntityState.Data(it) } ?: EntityState.NotFound
+            val state = tournament?.let { EntityState.Data(it) } ?: EntityState.Error(TournamentNotFoundError)
             cache[id]?.value = state
 
             if (tournament == null || tournament.status.isTerminal()) {
@@ -57,7 +58,7 @@ internal class TournamentRepositoryImpl(private val client: HdsApiClient) : Tour
 
     override suspend fun getTournament(id: TournamentId) = requester.fetch(id).successIfNotNullOrElse(TournamentNotFoundError)
 
-    override fun observeTournament(id: TournamentId): StateFlow<EntityState<Tournament>> {
+    override fun observeTournament(id: TournamentId): StateFlow<EntityState<Tournament, TournamentQueryError>> {
         if (client.client.socketClient == null) error("Cannot observe tournaments without a SocketIO connection")
 
         var shouldStartFetch = false
@@ -74,7 +75,7 @@ internal class TournamentRepositoryImpl(private val client: HdsApiClient) : Tour
                 cacheLock.withLock {
                     flow.value = when {
                         tournament.isSuccess() -> EntityState.Data(tournament.value)
-                        else -> EntityState.NotFound
+                        else -> EntityState.Error(TournamentNotFoundError)
                     }
 
                     if (!tournament.isSuccess() || tournament.value.status.isTerminal()) {

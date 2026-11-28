@@ -62,7 +62,7 @@ fun GamePosition<*>.transform(transform: CoordinateTransform): GamePosition<*> {
         })
     }
 
-    return GamePosition(turns, nextTurn)
+    return GamePosition(turns, nextTurn, movesPerTurn)
 }
 
 fun Board.transform(transform: CoordinateTransform): Board {

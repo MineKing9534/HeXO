@@ -55,6 +55,7 @@ kotlin {
             implementation(projects.utils.types)
 
             implementation(libs.kobweb.core)
+            implementation(libs.kobwebx.silk.icons.lucide)
             implementation(libs.bundles.compose.html)
             implementation(libs.compose.html.svg)
 

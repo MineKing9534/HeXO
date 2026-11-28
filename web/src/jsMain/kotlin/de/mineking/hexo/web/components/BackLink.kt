@@ -1,7 +1,10 @@
 package de.mineking.hexo.web.components
 
 import androidx.compose.runtime.Composable
-import de.mineking.hexo.web.icons.ArrowLeftIcon
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideArrowLeft
 import de.mineking.hexo.web.layout.AppRoute
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
@@ -26,9 +29,9 @@ fun BackLink(route: AppRoute, text: String, compact: Boolean = false) {
             )
         }
     }) {
-        ArrowLeftIcon {
+        LucideArrowLeft(Modifier.ariaHidden().attrsModifier {
             classes("size-4", "shrink-0", "transition-transform", "group-hover:-translate-x-0.5")
-        }
+        })
         Span({ classes("whitespace-nowrap") }) {
             Text(text)
         }

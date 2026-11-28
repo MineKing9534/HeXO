@@ -6,6 +6,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideFlipHorizontal2
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideFlipVertical2
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideRefreshCw
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideRotateCcw
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideRotateCw
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideUndo2
 import de.mineking.hexo.board.CellCoordinate
 import de.mineking.hexo.board.CoordinateTransform
 import de.mineking.hexo.board.Direction
@@ -14,12 +23,6 @@ import de.mineking.hexo.board.render.compose.BoardViewport
 import de.mineking.hexo.web.components.Popover
 import de.mineking.hexo.web.components.PopoverAlignment
 import de.mineking.hexo.web.components.PopoverPlacement
-import de.mineking.hexo.web.icons.MirrorHorizontalIcon
-import de.mineking.hexo.web.icons.MirrorVerticalIcon
-import de.mineking.hexo.web.icons.RotateLeftIcon
-import de.mineking.hexo.web.icons.RotateRightIcon
-import de.mineking.hexo.web.icons.TransformBoardIcon
-import de.mineking.hexo.web.icons.UndoIcon
 import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
@@ -88,7 +91,9 @@ private fun BoardTransformTrigger(open: Boolean, onToggle: () -> Unit) {
         },
         onClick = onToggle,
     ) {
-        TransformBoardIcon { classes("size-4") }
+        LucideRefreshCw(Modifier.ariaHidden().attrsModifier {
+            classes("size-4")
+        })
     }
 }
 
@@ -119,22 +124,30 @@ private fun BoardTransformOptions(
 ) {
     TransformationRow("Rotation") {
         TransformationAction("Rotate left by 60°", onClick = { onRotate(1) }) {
-            RotateLeftIcon { classes("size-4", "shrink-0") }
+            LucideRotateCcw(Modifier.ariaHidden().attrsModifier {
+                classes("size-4", "shrink-0")
+            })
             Text("Left")
         }
         TransformationAction("Rotate right by 60°", onClick = { onRotate(-1) }) {
-            RotateRightIcon { classes("size-4", "shrink-0") }
+            LucideRotateCw(Modifier.ariaHidden().attrsModifier {
+                classes("size-4", "shrink-0")
+            })
             Text("Right")
         }
     }
     Div({ classes("mt-4") }) {
         TransformationRow("Mirrors") {
             TransformationAction("Mirror across horizontal axis", pressed = horizontal, onClick = onHorizontalChange) {
-                MirrorHorizontalIcon { classes("size-4", "shrink-0") }
+                LucideFlipVertical2(Modifier.ariaHidden().attrsModifier {
+                    classes("size-4", "shrink-0")
+                })
                 Text("Horizontal")
             }
             TransformationAction("Mirror across vertical axis", pressed = vertical, onClick = onVerticalChange) {
-                MirrorVerticalIcon { classes("size-4", "shrink-0") }
+                LucideFlipHorizontal2(Modifier.ariaHidden().attrsModifier {
+                    classes("size-4", "shrink-0")
+                })
                 Text("Vertical")
             }
         }
@@ -165,7 +178,9 @@ private fun TransformationResetButton(enabled: Boolean, onReset: () -> Unit) {
         attr("aria-label", "Reset rotation and mirrors")
         onClick { onReset() }
     }) {
-        UndoIcon { classes("size-4", "shrink-0") }
+        LucideUndo2(Modifier.ariaHidden().attrsModifier {
+            classes("size-4", "shrink-0")
+        })
         Text("Reset")
     }
 }

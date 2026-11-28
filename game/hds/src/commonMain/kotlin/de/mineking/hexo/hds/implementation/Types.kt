@@ -1,6 +1,5 @@
 package de.mineking.hexo.hds.implementation
 
-import de.mineking.hexo.game.model.LiveDuration
 import de.mineking.hexo.game.model.TimeControl
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
@@ -12,21 +11,11 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
 internal typealias Duration = @Serializable(with = DurationAsMillisecondsSerializer::class) kotlin.time.Duration
 internal typealias Instant = @Serializable(with = InstantAsEpochSerializer::class) kotlin.time.Instant
-internal typealias LiveDuration = @Serializable(with = LiveDurationSerializer::class) LiveDuration
 internal typealias TimeControl = @Serializable(with = TimeControlSerializer::class) TimeControl
-
-internal object LiveDurationSerializer : KSerializer<LiveDuration> {
-    private val delegate = DurationAsMillisecondsSerializer
-    override val descriptor = delegate.descriptor
-
-    override fun serialize(encoder: Encoder, value: LiveDuration) = throw UnsupportedOperationException()
-    override fun deserialize(decoder: Decoder) = LiveDuration(delegate.deserialize(decoder), Clock.System.now())
-}
 
 internal object DurationAsMillisecondsSerializer : KSerializer<Duration> {
     override val descriptor = PrimitiveSerialDescriptor("Duration", PrimitiveKind.LONG)
@@ -53,7 +42,7 @@ internal object TimeControlSerializer : KSerializer<TimeControl> {
 @OptIn(ExperimentalSerializationApi::class)
 @JsonClassDiscriminator("mode")
 @Serializable
-internal sealed interface TimeControlDto {
+private sealed interface TimeControlDto {
     val model: TimeControl
 
     @Serializable

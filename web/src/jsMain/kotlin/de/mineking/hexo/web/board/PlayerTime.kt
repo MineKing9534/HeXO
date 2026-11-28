@@ -9,87 +9,55 @@ import androidx.compose.runtime.setValue
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.DEFAULT_MOVES_PER_TURN
 import de.mineking.hexo.board.take
-import de.mineking.hexo.game.model.LiveDuration
+import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.FinishedGameWithPosition
 import de.mineking.hexo.game.model.game.GameWithPosition
 import de.mineking.hexo.game.model.game.Player
-import de.mineking.hexo.game.model.session.LiveSessionPlayer
+import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.web.audio.SoundEffect
 import de.mineking.hexo.web.rememberSoundPlayer
 import de.mineking.hexo.web.settings.SettingsKey
 import de.mineking.hexo.web.settings.collectAsState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-internal interface PlayerTimeProvider {
-    @Composable
-    fun remainingTime(player: Player, current: Boolean): Duration?
+@Composable
+internal fun rememberPlayerClock(game: GameWithPosition, move: Int, player: Player): PlayerClock? {
+    if (game !is FinishedGameWithPosition) return (player as? GameSessionPlayer)?.clock
+
+    val selectedMove = move.coerceIn(0, game.moveCount)
+    val clocks = remember(game, selectedMove) {
+        reconstructPlayerTimes(game, selectedMove).mapValues { PlayerClock.Stopped(it.value) }
+    }
+    return clocks[player.color]
 }
 
 @Composable
-internal fun rememberPlayerTimeProvider(game: GameWithPosition, move: Int): PlayerTimeProvider =
-    if (game is FinishedGameWithPosition) {
-        val selectedMove = move.coerceIn(0, game.moveCount)
-        remember(game, selectedMove) { FinishedPlayerTimeProvider(game, selectedMove) }
-    } else {
-        remember(game) { LivePlayerTimeProvider(game.position.nextTurn.player, game.result == null) }
-    }
+internal fun PlayerClock.rememberRemainingTime(): Duration {
+    if (this is PlayerClock.Stopped) return remaining.coerceAtLeast(Duration.ZERO)
 
-private class LivePlayerTimeProvider(
-    private val activePlayer: CellOwner,
-    private val running: Boolean,
-) : PlayerTimeProvider {
-    @Composable
-    override fun remainingTime(player: Player, current: Boolean): Duration? {
-        val livePlayer = player as? LiveSessionPlayer ?: return null
-        val source = livePlayer.timeRemaining ?: return null
-        val ticking = running && player.color == activePlayer
-        val remaining = source.rememberRemainingTime(ticking)
-
-        CountdownWarning(remaining, ticking, current)
-
-        return remaining
-    }
-}
-
-private class FinishedPlayerTimeProvider(game: FinishedGameWithPosition, move: Int) : PlayerTimeProvider {
-    private val remaining = reconstructPlayerTimes(game, move)
-
-    @Composable
-    override fun remainingTime(player: Player, current: Boolean) = remaining[player.color]
-}
-
-@Composable
-private fun LiveDuration.rememberRemainingTime(ticking: Boolean): Duration {
-    if (!ticking) return duration.coerceAtLeast(Duration.ZERO)
-
-    var remaining by remember(this) { mutableStateOf(remainingNow()) }
+    var remaining by remember(this) { mutableStateOf(this.remaining) }
     LaunchedEffect(this) {
         while (isActive) {
-            remaining = remainingNow()
+            remaining = this@rememberRemainingTime.remaining
             delay(100.milliseconds)
         }
     }
+    CountdownWarning(remaining)
     return remaining
 }
 
-private fun LiveDuration.remainingNow(): Duration {
-    val elapsed = (Clock.System.now() - timestamp).coerceAtLeast(Duration.ZERO)
-    return (duration - elapsed).coerceAtLeast(Duration.ZERO)
-}
-
 @Composable
-private fun CountdownWarning(remaining: Duration, ticking: Boolean, current: Boolean) {
+private fun CountdownWarning(remaining: Duration) {
     val soundPlayer = rememberSoundPlayer()
     val enabled by SettingsKey.SessionViewTimerSounds.collectAsState()
 
-    LaunchedEffect(remaining.inWholeSeconds, ticking) {
-        if (enabled && ticking && current && remaining > Duration.ZERO && remaining <= 10.seconds) {
+    LaunchedEffect(remaining.inWholeSeconds) {
+        if (enabled && remaining > Duration.ZERO && remaining <= 10.seconds) {
             soundPlayer.play(SoundEffect.CountdownWarning)
         }
     }

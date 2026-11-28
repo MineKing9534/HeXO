@@ -7,6 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideDownload
 import de.mineking.hexo.board.Board
 import de.mineking.hexo.board.HexoNotationException
 import de.mineking.hexo.board.parse.RemoteBoardParser
@@ -19,7 +23,6 @@ import de.mineking.hexo.web.components.Dialog
 import de.mineking.hexo.web.components.LoadingIndicator
 import de.mineking.hexo.web.components.LoadingIndicatorSize
 import de.mineking.hexo.web.components.TextInput
-import de.mineking.hexo.web.icons.DownloadIcon
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.dom.Div
@@ -137,9 +140,9 @@ private fun ImportButton(
         if (loading) {
             LoadingIndicator(LoadingIndicatorSize.Medium)
         } else {
-            DownloadIcon {
+            LucideDownload(Modifier.ariaHidden().attrsModifier {
                 classes("size-4", "shrink-0")
-            }
+            })
             Text("Import")
         }
     }

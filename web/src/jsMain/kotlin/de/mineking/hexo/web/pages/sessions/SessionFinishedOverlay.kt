@@ -5,13 +5,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideAward
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideBan
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronDown
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideFlag
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideHandshake
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideOctagonX
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideWifiOff
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.game.GameWithPosition
 import de.mineking.hexo.game.model.game.Player
-import de.mineking.hexo.game.model.session.LiveSession
-import de.mineking.hexo.game.model.session.LiveSessionPlayer
+import de.mineking.hexo.game.model.session.GameSession
+import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.RatingAdjustment
 import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.web.board.PlayerName
@@ -21,14 +32,6 @@ import de.mineking.hexo.web.components.EloBadge
 import de.mineking.hexo.web.components.SubCard
 import de.mineking.hexo.web.components.SubCardVariant
 import de.mineking.hexo.web.formatCompact
-import de.mineking.hexo.web.icons.AbortedIcon
-import de.mineking.hexo.web.icons.ChevronDownIcon
-import de.mineking.hexo.web.icons.DisconnectIcon
-import de.mineking.hexo.web.icons.HandshakeIcon
-import de.mineking.hexo.web.icons.MedalIcon
-import de.mineking.hexo.web.icons.SurrenderIcon
-import de.mineking.hexo.web.icons.TerminatedIcon
-import de.mineking.hexo.web.icons.TimeControlIcon
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Span
@@ -50,7 +53,7 @@ private val collapsePositionTransition = listOf(
 )
 
 @Composable
-fun SessionFinishedOverlay(session: LiveSession, state: SessionState.Detailed.Finished) {
+fun SessionFinishedOverlay(session: GameSession, state: SessionState.Detailed.Finished) {
     FinishedGameOverlay(
         game = session.game,
         result = state.result,
@@ -115,7 +118,7 @@ private fun SessionFinishedOverlayHeader(
     }) {
         if (collapsed) CollapsedFinishedTitle(result) else ExpandedFinishedTitle(result)
 
-        ChevronDownIcon {
+        LucideChevronDown(Modifier.ariaHidden().attrsModifier {
             classes(
                 "size-5", "shrink-0", "rounded-md", "p-1", "box-content", "text-slate-400",
                 "transition-all", "group-hover:text-slate-100",
@@ -126,7 +129,7 @@ private fun SessionFinishedOverlayHeader(
             } else {
                 classes("absolute", "right-4", "top-4", "sm:right-5", "sm:top-5")
             }
-        }
+        })
     }
 }
 
@@ -154,14 +157,17 @@ private fun CollapsedFinishedTitle(result: GameResult) {
 
 @Composable
 private fun FinishedReasonIcon(reason: GameFinishReason) {
+    val modifier = Modifier.ariaHidden().attrsModifier {
+        classes("size-5")
+    }
     when (reason) {
-        is GameFinishReason.Regular -> MedalIcon { classes("size-5") }
-        is GameFinishReason.Timeout -> TimeControlIcon { classes("size-5") }
-        is GameFinishReason.Surrender -> SurrenderIcon { classes("size-5") }
-        is GameFinishReason.Disconnect -> DisconnectIcon { classes("size-5") }
-        is GameFinishReason.DrawAgreement -> HandshakeIcon { classes("size-5") }
-        is GameFinishReason.Terminated -> TerminatedIcon { classes("size-5") }
-        is GameFinishReason.Aborted -> AbortedIcon { classes("size-5") }
+        is GameFinishReason.Regular -> LucideAward(modifier)
+        is GameFinishReason.Timeout -> LucideClock(modifier)
+        is GameFinishReason.Surrender -> LucideFlag(modifier)
+        is GameFinishReason.Disconnect -> LucideWifiOff(modifier)
+        is GameFinishReason.DrawAgreement -> LucideHandshake(modifier)
+        is GameFinishReason.Terminated -> LucideBan(modifier)
+        is GameFinishReason.Aborted -> LucideOctagonX(modifier)
     }
 }
 
@@ -299,12 +305,14 @@ private fun SessionFinishedPlayerHeader(result: GameResult, player: Player, rate
                 classes("font-semibold")
                 if (player == result.winner) classes("text-emerald-200!")
             })
-            if (player is LiveSessionPlayer) {
-                SessionPlayerMeta(
-                    player = player,
-                    eloAdjustment = eloAdjustment,
-                    rematchAccepted = rematchAccepted,
-                )
+            if (player is GameSessionPlayer) {
+                Div({ classes("mt-2") }) {
+                    SessionPlayerMeta(
+                        player = player,
+                        eloAdjustment = eloAdjustment,
+                        rematchAccepted = rematchAccepted,
+                    )
+                }
             } else {
                 player.elo?.let { elo ->
                     Div({ classes("mt-2") }) { EloBadge(elo, eloAdjustment) }
@@ -316,11 +324,11 @@ private fun SessionFinishedPlayerHeader(result: GameResult, player: Player, rate
 
 private fun Player.eloAdjustment(winner: Player?) = when (this) {
     is FinishedGamePlayer -> eloChange
-    is LiveSessionPlayer -> ratingAdjustment?.let { eloAdjustment(winner, it) }
+    is GameSessionPlayer -> ratingAdjustment?.let { eloAdjustment(winner, it) }
     else -> null
 }
 
-private fun LiveSessionPlayer.eloAdjustment(
+private fun GameSessionPlayer.eloAdjustment(
     winner: Player?,
     ratingAdjustment: RatingAdjustment,
 ) = when (winner) {

@@ -5,11 +5,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.core.Page
 import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
 import com.varabyte.kobweb.navigation.BasePath
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideArrowRight
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideEye
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideEyeOff
+import com.varabyte.kobweb.silk.components.icons.lucide.LucidePlus
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideWifi
 import de.mineking.hexo.watchparty.model.WatchPartyId
 import de.mineking.hexo.web.components.Anchor
 import de.mineking.hexo.web.components.CopyButton
@@ -17,11 +25,6 @@ import de.mineking.hexo.web.components.LoadingIndicator
 import de.mineking.hexo.web.components.LoadingIndicatorSize
 import de.mineking.hexo.web.components.StatusCard
 import de.mineking.hexo.web.components.TextInput
-import de.mineking.hexo.web.icons.BroadcastIcon
-import de.mineking.hexo.web.icons.EyeIcon
-import de.mineking.hexo.web.icons.EyeOffIcon
-import de.mineking.hexo.web.icons.PlusIcon
-import de.mineking.hexo.web.icons.RightArrowIcon
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.rememberWatchPartyController
@@ -120,9 +123,13 @@ private fun VisibleButton(visible: Boolean, onVisibleChange: (Boolean) -> Unit) 
         onClick { onVisibleChange(!visible) }
     }) {
         if (visible) {
-            EyeOffIcon { classes("size-4") }
+            LucideEyeOff(Modifier.ariaHidden().attrsModifier {
+                classes("size-4")
+            })
         } else {
-            EyeIcon { classes("size-4") }
+            LucideEye(Modifier.ariaHidden().attrsModifier {
+                classes("size-4")
+            })
         }
     }
 }
@@ -151,7 +158,9 @@ internal fun WatchPartyHero(title: String, description: String) {
                 "bg-emerald-500/15", "text-emerald-300", "shadow-lg", "shadow-emerald-950/20", "sm:size-12",
             )
         }) {
-            BroadcastIcon { classes("size-6") }
+            LucideWifi(Modifier.ariaHidden().attrsModifier {
+                classes("size-6")
+            })
         }
         Div {
             P({ classes("mb-1", "text-xs", "font-bold", "uppercase", "tracking-[0.2em]", "text-emerald-400") }) {
@@ -241,7 +250,9 @@ private fun CreateWatchPartyButton(loading: Boolean, onClick: () -> Unit) {
             LoadingIndicator(LoadingIndicatorSize.Small)
             Text("Creating...")
         } else {
-            PlusIcon { classes("size-4", "shrink-0") }
+            LucidePlus(Modifier.ariaHidden().attrsModifier {
+                classes("size-4", "shrink-0")
+            })
             Text("Create watch party")
         }
     }
@@ -287,10 +298,10 @@ private fun JoinSessionInput() {
             Span({ classes("whitespace-nowrap", "font-semibold") }) {
                 Text("Join watch party")
             }
-            RightArrowIcon {
+            LucideArrowRight(Modifier.ariaHidden().attrsModifier {
                 classes("size-4", "shrink-0", "transition-transform", "duration-200")
                 if (valid) classes("group-hover:translate-x-0.5")
-            }
+            })
         }
     }
 }

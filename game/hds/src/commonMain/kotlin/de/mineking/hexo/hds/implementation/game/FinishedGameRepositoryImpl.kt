@@ -44,7 +44,7 @@ internal class FinishedGameRepositoryImpl(private val client: HdsApiClient) : Fi
             parameter("rated", when (filter?.rated) {
                 true -> "rated"
                 false -> "unrated"
-                else -> "all"
+                null -> "all"
             })
         },
     ) { response ->

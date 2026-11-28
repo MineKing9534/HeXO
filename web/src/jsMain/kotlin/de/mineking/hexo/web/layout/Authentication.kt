@@ -7,13 +7,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.css.ariaLabel
+import com.varabyte.kobweb.compose.css.role
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronDown
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideLogOut
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideTriangleAlert
 import de.mineking.hexo.discord.oauth2.model.OAuth2Flow
 import de.mineking.hexo.game.model.profile.Profile
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.web.components.LoadingIndicator
 import de.mineking.hexo.web.components.LoadingIndicatorSize
-import de.mineking.hexo.web.icons.ChevronDownIcon
-import de.mineking.hexo.web.icons.DisconnectIcon
+import de.mineking.hexo.web.components.Tooltip
 import de.mineking.hexo.web.icons.DiscordIcon
 import de.mineking.hexo.web.rememberAuthenticationController
 import de.mineking.hexo.web.rememberDiscordOAuth2Client
@@ -40,7 +47,8 @@ fun AuthenticationControl() {
 
     when (val state = state?.value ?: EntityState.Loading) {
         is EntityState.Loading -> LoadingState()
-        is EntityState.NotFound -> LogInButton()
+        is EntityState.Error -> LogInButton()
+        is EntityState.Failed -> FailedState()
         is EntityState.Data -> LoggedInState(state.value, coroutineScope)
     }
 }
@@ -88,10 +96,10 @@ private fun AccountMenuButton(profile: Profile, menuOpen: Boolean, onClick: () -
                 Text(profile.displayName)
             }
         }
-        ChevronDownIcon {
+        LucideChevronDown(Modifier.ariaHidden().attrsModifier {
             classes("size-3.5", "shrink-0", "text-slate-500", "transition-transform")
             if (menuOpen) classes("rotate-180", "text-slate-300")
-        }
+        })
     }
 }
 
@@ -173,7 +181,9 @@ private fun LogOutButton(coroutineScope: CoroutineScope, closeMenu: () -> Unit) 
                 }
             }
         }) {
-            DisconnectIcon { classes("size-4", "shrink-0") }
+            LucideLogOut(Modifier.ariaHidden().attrsModifier {
+                classes("size-4", "shrink-0")
+            })
             Text(if (loading) "Logging out…" else "Log out")
         }
     }
@@ -192,6 +202,28 @@ private fun LoadingState() {
     }) {
         LoadingIndicator(LoadingIndicatorSize.Tiny) { classes("border-t-slate-300!") }
         Text("Checking session…")
+    }
+}
+
+@Composable
+private fun FailedState() {
+    val message = "Unable to check your account. Refresh the page to try again."
+    Tooltip(message, attrs = { classes("shrink-0") }) {
+        Div({
+            classes(
+                "inline-flex", "items-center", "justify-center", "gap-2", "rounded-lg", "border", "border-rose-500/30",
+                "bg-rose-500/10", "px-3", "py-2", "text-xs", "font-semibold", "text-rose-300", "shadow-sm",
+                "shadow-black/20", "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-rose-400/50",
+            )
+            role("alert")
+            ariaLabel(message)
+            tabIndex(0)
+        }) {
+            LucideTriangleAlert(Modifier.ariaHidden().attrsModifier {
+                classes("size-4", "shrink-0")
+            })
+            Text("Account unavailable")
+        }
     }
 }
 

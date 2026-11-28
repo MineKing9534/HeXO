@@ -7,17 +7,30 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.css.ariaLabel
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.core.Page
 import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronRight
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideCircleMinus
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideEye
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideStar
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideTrophy
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideX
 import de.mineking.hexo.game.model.game.FinishedGame
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.FinishedGameWithPosition
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.TournamentMatchSnapshot
 import de.mineking.hexo.game.model.game.rated
+import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.utils.types.Selector
+import de.mineking.hexo.utils.types.loadValue
 import de.mineking.hexo.utils.types.page
 import de.mineking.hexo.web.board.GameBoardPane
 import de.mineking.hexo.web.board.PlayerName
@@ -37,14 +50,8 @@ import de.mineking.hexo.web.components.Pagination
 import de.mineking.hexo.web.components.RatedFilter
 import de.mineking.hexo.web.components.RatedFilterControl
 import de.mineking.hexo.web.components.ScrollableView
+import de.mineking.hexo.web.components.TechnicalErrorState
 import de.mineking.hexo.web.formatCompact
-import de.mineking.hexo.web.icons.CasualGameIcon
-import de.mineking.hexo.web.icons.ChevronRightIcon
-import de.mineking.hexo.web.icons.CloseIcon
-import de.mineking.hexo.web.icons.EyeIcon
-import de.mineking.hexo.web.icons.StarIcon
-import de.mineking.hexo.web.icons.TimeControlIcon
-import de.mineking.hexo.web.icons.TournamentIcon
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.map
@@ -70,31 +77,35 @@ private const val MAX_GAMES = 500
 private class GamePreviewState {
     var selection by mutableStateOf<FinishedGame?>(null)
         private set
-    var game by mutableStateOf<FinishedGameWithPosition?>(null)
+    private var revision = 0
+    var game by mutableStateOf<EntityState<FinishedGameWithPosition, Nothing>>(EntityState.Loading)
         private set
     var closing by mutableStateOf(false)
         private set
 
     suspend fun open(selectedGame: FinishedGame) {
+        val requestRevision = ++revision
         selection = selectedGame
-        game = null
+        game = EntityState.Loading
         closing = false
 
-        val positionedGame = selectedGame.withPosition()
-        if (selection?.id == selectedGame.id) {
-            game = positionedGame
+        val result = loadValue { selectedGame.withPosition() }
+        if (revision == requestRevision && selection?.id == selectedGame.id) {
+            game = result
         }
     }
 
     suspend fun close() {
+        val closeRevision = ++revision
         closing = true
         delay(180.milliseconds)
-        reset()
+        if (revision == closeRevision) reset()
     }
 
     fun reset() {
+        revision++
         selection = null
-        game = null
+        game = EntityState.Loading
         closing = false
     }
 }
@@ -151,22 +162,24 @@ private fun GameList(
 ) {
     val coroutineScope = rememberCoroutineScope()
 
-    var games by remember { mutableStateOf(emptyList<FinishedGame>()) }
-    var totalGameCount by remember { mutableStateOf<Int?>(null) }
-    var loading by remember { mutableStateOf(true) }
+    var state by remember { mutableStateOf<EntityState<Pair<List<FinishedGame>, Int>, Nothing>>(EntityState.Loading) }
+    var previousGames by remember { mutableStateOf(emptyList<FinishedGame>()) }
+    val history = (state as? EntityState.Data)?.value
+    val games = history?.first ?: previousGames
+    val totalGameCount = history?.second
     val preview = remember { GamePreviewState() }
 
     LaunchedEffect(finishedGameRepository, page, filter) {
-        loading = true
-        totalGameCount = null
+        previousGames = games
+        state = EntityState.Loading
         preview.reset()
-        val result = finishedGameRepository.getGlobalHistory(
-            Selector.page(page, PAGE_SIZE)
-                .rated(filter.rated),
-        )
-        games = result.toList()
-        totalGameCount = result.totalCount
-        loading = false
+        state = loadValue {
+            val result = finishedGameRepository.getGlobalHistory(
+                Selector.page(page, PAGE_SIZE)
+                    .rated(filter.rated),
+            )
+            result.toList() to result.totalCount
+        }
     }
 
     Div({ classes("lg:h-12") })
@@ -183,8 +196,8 @@ private fun GameList(
             filter = filter,
             page = page,
             totalGameCount = totalGameCount,
+            state = state,
             games = games,
-            loading = loading,
             previewGame = preview.selection,
             onFilterChange = onFilterChange,
             onPageChange = onPageChange,
@@ -208,8 +221,8 @@ private fun GameListCard(
     filter: RatedFilter,
     page: Int,
     totalGameCount: Int?,
+    state: EntityState<Pair<List<FinishedGame>, Int>, Nothing>,
     games: List<FinishedGame>,
-    loading: Boolean,
     previewGame: FinishedGame?,
     onFilterChange: (RatedFilter) -> Unit,
     onPageChange: (Int) -> Unit,
@@ -218,9 +231,10 @@ private fun GameListCard(
     GameListShell(expanded = games.isNotEmpty()) {
         GameListHeader(filter, totalGameCount, onFilterChange)
         when {
-            loading && games.isEmpty() -> CardLoadingState("Loading finished games")
+            state is EntityState.Error || state is EntityState.Failed -> TechnicalErrorState()
+            state == EntityState.Loading && games.isEmpty() -> CardLoadingState("Loading finished games")
             games.isEmpty() -> EmptyGameState(filter, page, onPageChange)
-            else -> LoadedGameList(games, page, totalGameCount, loading, previewGame, onPageChange, onPreview)
+            else -> LoadedGameList(games, page, totalGameCount, state == EntityState.Loading, previewGame, onPageChange, onPreview)
         }
     }
 }
@@ -270,7 +284,7 @@ private fun LoadedGameList(
                     "absolute", "inset-0", "z-10", "grid", "place-items-center", "rounded-xl",
                     "bg-slate-900/70", "backdrop-blur-[2px]",
                 )
-                attr("aria-label", "Loading games")
+                ariaLabel("Loading games")
             }) {
                 LoadingIndicator()
             }
@@ -297,7 +311,9 @@ private fun GameListHeader(
             supportingText = supportingText,
             iconAttrs = { classes("border-sky-400/25", "bg-sky-400/10", "text-sky-300") },
         ) {
-            TimeControlIcon { classes("size-4", "fill-none", "stroke-current") }
+            LucideClock(Modifier.ariaHidden().attrsModifier {
+                classes("size-4", "fill-none", "stroke-current")
+            })
         }
 
         Div({ classes("flex", "w-full", "justify-end", "sm:w-auto") }) {
@@ -336,7 +352,7 @@ private fun GameRow(game: FinishedGame, previewing: Boolean, onPreview: () -> Un
             classes(
                 "bg-slate-800/70", "shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]", "hover:bg-slate-800/80",
             )
-            attr("aria-label", "Currently previewing this game")
+            ariaLabel("Currently previewing this game")
         }
     }) {
         if (previewing) {
@@ -397,9 +413,9 @@ private fun GameRowActions(game: FinishedGame, previewing: Boolean, onPreview: (
             )
         }) {
             Text("Review game")
-            ChevronRightIcon {
+            LucideChevronRight(Modifier.ariaHidden().attrsModifier {
                 classes("size-4", "shrink-0", "transition-transform", "group-hover:translate-x-0.5")
-            }
+            })
         }
         Button({
             classes(
@@ -419,7 +435,9 @@ private fun GameRowActions(game: FinishedGame, previewing: Boolean, onPreview: (
             onClick { onPreview() }
         }) {
             Text(if (previewing) "Hide preview" else "Preview")
-            EyeIcon { classes("size-4", "shrink-0") }
+            LucideEye(Modifier.ariaHidden().attrsModifier {
+                classes("size-4", "shrink-0")
+            })
         }
     }
 }
@@ -427,7 +445,7 @@ private fun GameRowActions(game: FinishedGame, previewing: Boolean, onPreview: (
 @Composable
 private fun GamePreview(
     game: FinishedGame,
-    positionedGame: FinishedGameWithPosition?,
+    positionedGame: EntityState<FinishedGameWithPosition, Nothing>,
     closing: Boolean,
     onClose: () -> Unit,
 ) {
@@ -435,20 +453,24 @@ private fun GamePreview(
         classes("hidden", "min-h-0", "min-w-0", "game-preview-enter", "md:flex")
         if (closing) classes("game-preview-exit")
     }) {
-        if (positionedGame == null) {
+        if (positionedGame !is EntityState.Data) {
             Div({
                 classes(
                     "relative", "grid", "min-h-96", "min-w-0", "flex-1", "place-items-center", "rounded-2xl",
                     "border", "border-slate-800", "bg-slate-900", "shadow-2xl",
                 )
-                attr("aria-label", "Loading game preview")
+                ariaLabel(if (positionedGame == EntityState.Loading) "Loading game preview" else "Could not load game preview")
             }) {
-                LoadingIndicator()
+                when (positionedGame) {
+                    EntityState.Loading -> LoadingIndicator()
+                    is EntityState.Error, is EntityState.Failed -> TechnicalErrorState()
+                    is EntityState.Data -> Unit
+                }
                 GamePreviewHeader(game, onClose)
             }
         } else {
             val boardViewManager = rememberGameBoardViewManager(watchParty = null)
-            GameBoardPane(game = positionedGame, isLive = false, plain = true, boardViewManager = boardViewManager) {
+            GameBoardPane(game = positionedGame.value, isLive = false, plain = true, boardViewManager = boardViewManager) {
                 GamePreviewHeader(game, onClose)
             }
         }
@@ -465,7 +487,9 @@ private fun GamePreviewHeader(game: FinishedGame, onClose: () -> Unit) {
         )
     }) {
         Div({ classes("mb-0.5", "flex", "items-center", "gap-1.5") }) {
-            EyeIcon { classes("size-3", "text-sky-300") }
+            LucideEye(Modifier.ariaHidden().attrsModifier {
+                classes("size-3", "text-sky-300")
+            })
             Span({ classes("text-[0.65rem]", "font-bold", "tracking-widest", "text-sky-300", "uppercase") }) {
                 Text("Previewing")
             }
@@ -476,7 +500,7 @@ private fun GamePreviewHeader(game: FinishedGame, onClose: () -> Unit) {
     }
 
     Button({
-        attr("aria-label", "Hide preview")
+        ariaLabel("Hide preview")
         classes(
             "grid", "size-8", "shrink-0", "cursor-pointer", "place-items-center", "rounded-md",
             "text-slate-400", "transition", "hover:bg-slate-800", "hover:text-rose-400",
@@ -485,7 +509,7 @@ private fun GamePreviewHeader(game: FinishedGame, onClose: () -> Unit) {
         )
         onClick { onClose() }
     }) {
-        CloseIcon()
+        LucideX(Modifier.ariaHidden())
     }
 }
 
@@ -507,15 +531,21 @@ fun GameTypeBadge(
     ) {
         when {
             tournament != null -> {
-                TournamentIcon { classes("size-4", "text-current") }
+                LucideTrophy(Modifier.ariaHidden().attrsModifier {
+                    classes("size-4", "text-current")
+                })
                 Text("Tournament")
             }
             options.rated -> {
-                StarIcon { classes("size-4", "text-amber-300") }
+                LucideStar(Modifier.ariaHidden().attrsModifier {
+                    classes("fill-current", "size-4", "text-amber-300")
+                })
                 Text("Rated")
             }
             else -> {
-                CasualGameIcon { classes("size-4", "text-current") }
+                LucideCircleMinus(Modifier.ariaHidden().attrsModifier {
+                    classes("size-4", "text-current")
+                })
                 Text("Casual")
             }
         }

@@ -11,8 +11,12 @@ import de.mineking.hexo.utils.types.adjustFilter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
 
+@Serializable
 sealed interface SessionQueryError : IError
+
+@Serializable
 data object SessionNotFoundError : SessionQueryError
 
 data class SessionFilter(val rated: Boolean? = null) : SelectorFilter<Session>
@@ -25,7 +29,7 @@ interface SessionRepository : EntityRepository<Session> {
 
     suspend fun getSessions(selector: SessionSelector = Selector): QueryResult<Session>
     suspend fun getSession(id: SessionId): Result<Session, SessionQueryError>
-    fun observeSession(id: SessionId): StateFlow<EntityState<DetailedSession>>
+    fun observeSession(id: SessionId): StateFlow<EntityState<DetailedSession, SessionQueryError>>
 
     companion object Empty : SessionRepository {
         override val url = ""
@@ -33,6 +37,6 @@ interface SessionRepository : EntityRepository<Session> {
 
         override suspend fun getSessions(selector: SessionSelector) = QueryResult.Empty
         override suspend fun getSession(id: SessionId) = Result.Error(SessionNotFoundError)
-        override fun observeSession(id: SessionId) = MutableStateFlow(EntityState.NotFound).asStateFlow()
+        override fun observeSession(id: SessionId) = MutableStateFlow(EntityState.Error(SessionNotFoundError)).asStateFlow()
     }
 }

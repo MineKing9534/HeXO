@@ -38,7 +38,7 @@ open class CachingTournamentRepository(
         }
     }
 
-    override fun observeTournament(id: TournamentId): StateFlow<EntityState<Tournament>> {
+    override fun observeTournament(id: TournamentId): StateFlow<EntityState<Tournament, TournamentQueryError>> {
         cache.getIfAvailable(id)?.let { return MutableStateFlow(EntityState.Data(it)) }
         return delegate.observeTournament(id)
     }

@@ -5,6 +5,7 @@ import de.mineking.hexo.game.model.session.Session
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.session.SessionNotFoundError
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
+import de.mineking.hexo.game.model.session.SessionQueryError
 import de.mineking.hexo.game.model.session.SessionRepository
 import de.mineking.hexo.game.model.session.SessionSelector
 import de.mineking.hexo.hds.implementation.HdsApiClient
@@ -38,10 +39,10 @@ private val logger = KotlinLogging.logger {}
 internal class SessionRepositoryImpl(private val client: HdsApiClient) : SessionRepository {
     override val url = "${client.publicUrl}/session"
 
-    override val sessions = MutableStateFlow(emptyMap<SessionId, SessionImpl>())
+    override val sessions = MutableStateFlow(emptyMap<SessionId, ListSessionImpl>())
 
     private val sessionsLock = SynchronizedObject()
-    private val sessionFlows = mutableMapOf<SessionId, MutableStateFlow<EntityState<ObservedSessionImpl>>>()
+    private val sessionFlows = mutableMapOf<SessionId, MutableStateFlow<EntityState<ObservedSessionImpl, SessionQueryError>>>()
 
     private val requester = client.entityRequesterFactory.createEntityRequester<SessionId, Session?>(client.coroutineScope) { id ->
         val response = client.request("/session") {
@@ -49,15 +50,15 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
         }
 
         response.parseBodyOrNull<SessionDto, Session> {
-            DetailedSessionImpl(client, it)
+            RetrievedSessionImpl(client, it)
         }
     }
 
-    private val listRequester = client.entityRequesterFactory.createEntityRequester<Unit, List<SessionImpl>>(client.coroutineScope) {
+    private val listRequester = client.entityRequesterFactory.createEntityRequester<Unit, List<ListSessionImpl>>(client.coroutineScope) {
         val response = client.request("/sessions")
         val lobbies = response.body<List<LobbyInfoDto>>()
 
-        lobbies.map { SessionImpl(client, it) }
+        lobbies.map { ListSessionImpl(client, it) }
     }
 
     init {
@@ -91,7 +92,7 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
 
     private fun HdsSocketClient.registerLobbyListeners() {
         listen<LobbyUpdated> { (event) ->
-            val newLobby = SessionImpl(client, event.data)
+            val newLobby = ListSessionImpl(client, event.data)
             sessions.update { it + (event.id to newLobby) }
         }
         listen<LobbyRemoved> { (event) ->
@@ -102,12 +103,12 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
     override suspend fun getSession(id: SessionId) = requester.fetch(id)
         .successIfNotNullOrElse(SessionNotFoundError)
 
-    override fun observeSession(id: SessionId): StateFlow<EntityState<DetailedSession>> {
+    override fun observeSession(id: SessionId): StateFlow<EntityState<DetailedSession, SessionQueryError>> {
         val socketClient = client.client.socketClient ?: error("Cannot observe sessions without a SocketIO connection")
         var created = false
 
         val flow = sessionsLock.withLock {
-            sessionFlows[id] ?: MutableStateFlow<EntityState<ObservedSessionImpl>>(EntityState.Loading).also {
+            sessionFlows[id] ?: MutableStateFlow<EntityState<ObservedSessionImpl, SessionQueryError>>(EntityState.Loading).also {
                 sessionFlows[id] = it
                 created = true
             }
@@ -152,7 +153,7 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
             val flow = sessionFlow(event.sessionId) ?: return@listen
 
             logger.warn { "Failed to watch session ${event.sessionId.value}: ${event.message}" }
-            flow.value = EntityState.NotFound
+            flow.value = EntityState.Error(SessionNotFoundError)
             cleanupSession(event.sessionId)
         }
     }
@@ -203,7 +204,7 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
                     return@update state
                 }
 
-                val value = state.value as? LiveSessionImpl ?: return@update state
+                val value = state.value as? ObservedGameSessionImpl ?: return@update state
 
                 EntityState.Data(ObservedSessionImpl.of(
                     client = client,

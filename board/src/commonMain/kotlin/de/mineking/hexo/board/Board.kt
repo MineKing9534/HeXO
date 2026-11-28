@@ -68,7 +68,7 @@ fun Board.isEmpty(includeHighlights: Boolean): Boolean {
     return cells.all { (_, cell) -> cell.isEmpty(includeHighlights) }
 }
 
-fun Board.findWinningRows(requiredLength: Int = Board.WIN_MIN_LENGTH): List<BoardLine> {
+fun Board.findWinningLines(requiredLength: Int = Board.WIN_MIN_LENGTH): List<BoardLine> {
     val result = mutableListOf<BoardLine>()
 
     for ((coordinate, cell) in cells) {
@@ -100,8 +100,8 @@ fun Board.findWinningRows(requiredLength: Int = Board.WIN_MIN_LENGTH): List<Boar
 }
 
 @IgnorableReturnValue
-fun MutableBoard.focusWinningRows() = apply {
-    findWinningRows().forEach {
+fun MutableBoard.focusWinningLines() = apply {
+    findWinningLines().forEach {
         it.forEach { coordinate ->
             this[coordinate].focused = true
         }

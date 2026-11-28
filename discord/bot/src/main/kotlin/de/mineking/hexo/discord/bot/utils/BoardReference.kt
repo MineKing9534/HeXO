@@ -26,7 +26,7 @@ suspend inline fun BoardReference.decode(
     notFound: () -> Nothing,
 ) = when (this) {
     is BoardReference.Game -> gameRepository.getGame(gameId)
-        .orElse(notFound)
+        .orElse { notFound() }
         .position
         .take(move)
         .toBoard()

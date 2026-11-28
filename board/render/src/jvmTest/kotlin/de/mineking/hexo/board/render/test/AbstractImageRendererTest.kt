@@ -7,7 +7,7 @@ import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.Direction
 import de.mineking.hexo.board.MutableBoard
 import de.mineking.hexo.board.copy
-import de.mineking.hexo.board.focusWinningRows
+import de.mineking.hexo.board.focusWinningLines
 import de.mineking.hexo.board.parse.notation.parseBKENotation
 import de.mineking.hexo.board.parse.notation.parseHTTTXNotation
 import de.mineking.hexo.board.parse.notation.parseTytoNotation
@@ -113,7 +113,7 @@ abstract class AbstractImageRendererTest(private val extension: String, private 
         val board = "AgQEBgYBBAICCAIGBQYFEAIKBgYCAAIMBAgIBAEOCgIGBAQEAQQKBAgCCAYBBgEMCgAMAQ"
             .parseTytoNotation()
             .copy()
-            .focusWinningRows()
+            .focusWinningLines()
 
         test("game", board, theme)
     }

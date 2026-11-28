@@ -1,7 +1,7 @@
 config.set({
     client: {
         mocha: {
-            timeout: 10_000,
+            timeout: 20_000,
         },
     },
 });

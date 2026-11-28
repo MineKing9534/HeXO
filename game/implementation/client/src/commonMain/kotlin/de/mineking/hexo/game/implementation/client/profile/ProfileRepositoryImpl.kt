@@ -15,14 +15,12 @@ import de.mineking.hexo.game.model.profile.ProfileStatistics
 import de.mineking.hexo.game.model.profile.ProfileWithStatistics
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.utils.types.Result
+import de.mineking.hexo.utils.types.loadResult
 import de.mineking.hexo.utils.types.map
-import de.mineking.hexo.utils.types.orElse
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.call.body
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.parameter
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -32,7 +30,7 @@ import kotlinx.coroutines.sync.withLock
 private val logger = KotlinLogging.logger {}
 
 interface HmdProfileRepository : ProfileRepository {
-    val currentProfile: StateFlow<EntityState<Profile>>
+    val currentProfile: StateFlow<EntityState<Profile, ProfileQueryError>>
 
     override suspend fun getProfile(id: ProfileIdentifier): Result<ProfileWithStatistics, ProfileQueryError>
     override suspend fun getProfilesByName(name: String): List<Profile>
@@ -47,8 +45,8 @@ internal class ProfileRepositoryImpl(
 
     override val url = "${client.publicUrl}/profiles"
 
-    override val currentProfile: StateFlow<EntityState<Profile>>
-        field = MutableStateFlow<EntityState<Profile>>(EntityState.Loading)
+    override val currentProfile: StateFlow<EntityState<Profile, ProfileQueryError>>
+        field = MutableStateFlow<EntityState<Profile, ProfileQueryError>>(EntityState.Loading)
 
     init {
         client.client.httpClient.launch {
@@ -80,27 +78,20 @@ internal class ProfileRepositoryImpl(
             .map { ProfileImpl(client, it) }
     }
 
-    private suspend fun fetchCurrentProfile(): EntityState<Profile> {
+    private suspend fun fetchCurrentProfile(): Result<Profile, ProfileQueryError> {
         val response = client.request("/profiles/@me")
-        if (response.status.isAuthenticationError()) return EntityState.NotFound
+        if (response.status.isAuthenticationError()) return Result.Error(ProfileNotFoundError)
 
-        return response.body<Result<ProfileDto, ProfileNotFoundError>>()
-            .map { EntityState.Data(ProfileImpl(client, it)) }
-            .orElse { EntityState.NotFound }
+        return response.body<Result<ProfileDto, ProfileQueryError>>()
+            .map { ProfileImpl(client, it) }
     }
 
     internal suspend fun updateCurrentProfile() {
         currentProfileUpdateLock.withLock {
-            currentProfile.value = EntityState.Loading
-
-            @Suppress("TooGenericExceptionCaught")
-            try {
-                currentProfile.value = fetchCurrentProfile()
-            } catch (e: Exception) {
-                currentCoroutineContext().ensureActive()
-                logger.warn(e) { "Failed to fetch current profile" }
-                currentProfile.value = EntityState.NotFound
-            }
+            currentProfile.loadResult(
+                onFailure = { logger.warn(it) { "Failed to fetch current profile" } },
+                request = { fetchCurrentProfile() },
+            )
         }
     }
 

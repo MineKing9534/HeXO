@@ -62,7 +62,7 @@ fun Tooltip(
             if (showArrow) {
                 Span({
                     classes(
-                        "absolute", "-bottom-1", "left-1/2", "size-2", "-translate-x-1/2", "rotate-45",
+                        "absolute", "left-1/2", "size-2",
                         "border-r", "border-b", "border-white/10", "bg-slate-800",
                     )
                     attr("aria-hidden", "true")
@@ -78,20 +78,40 @@ fun Tooltip(
 private fun keepTooltipVisible(element: HTMLSpanElement, trigger: HTMLDivElement) {
     val triggerBounds = trigger.getBoundingClientRect()
     val viewportPadding = 8.0
+    val gap = 8.0
 
     element.style.left = "0"
     element.style.top = "0"
     element.style.maxWidth = "min(16rem, calc(100vw - 16px))"
+    element.style.maxHeight = ""
+    element.style.overflowY = ""
+
+    val naturalHeight = element.getBoundingClientRect().height
+    val spaceAbove = (triggerBounds.top - gap - viewportPadding).coerceAtLeast(0.0)
+    val spaceBelow = (window.innerHeight - triggerBounds.bottom - gap - viewportPadding).coerceAtLeast(0.0)
+    val above = naturalHeight <= spaceAbove || (naturalHeight > spaceBelow && spaceAbove >= spaceBelow)
+    val availableHeight = if (above) spaceAbove else spaceBelow
+    if (naturalHeight > availableHeight) {
+        element.style.maxHeight = "${availableHeight}px"
+        element.style.overflowY = "auto"
+    }
 
     val tooltipBounds = element.getBoundingClientRect()
     val centeredLeft = triggerBounds.left + (triggerBounds.width - tooltipBounds.width) / 2
-    val left = centeredLeft.coerceIn(viewportPadding, window.innerWidth - tooltipBounds.width - viewportPadding)
-    val top = (triggerBounds.top - tooltipBounds.height - viewportPadding).coerceAtLeast(viewportPadding)
+    val maxLeft = (window.innerWidth - tooltipBounds.width - viewportPadding).coerceAtLeast(viewportPadding)
+    val left = centeredLeft.coerceIn(viewportPadding, maxLeft)
+    val top = if (above) triggerBounds.top - tooltipBounds.height - gap else triggerBounds.bottom + gap
     element.style.left = "${left}px"
     element.style.top = "${top}px"
 
     val arrow = element.querySelector("[aria-hidden='true']") as? HTMLSpanElement
-    arrow?.style?.left = "${(triggerBounds.left + triggerBounds.width / 2 - left).coerceIn(8.0, tooltipBounds.width - 8)}px"
+    if (arrow != null) {
+        val maxArrowLeft = (tooltipBounds.width - 8).coerceAtLeast(8.0)
+        arrow.style.left = "${(triggerBounds.left + triggerBounds.width / 2 - left).coerceIn(8.0, maxArrowLeft)}px"
+        arrow.style.top = if (above) "auto" else "-4px"
+        arrow.style.bottom = if (above) "-4px" else "auto"
+        arrow.style.transform = "translateX(-50%) rotate(${if (above) 45 else 225}deg)"
+    }
 }
 
 private fun registerTooltipEvents(

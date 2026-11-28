@@ -10,11 +10,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import com.varabyte.kobweb.compose.css.borderColor
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronDown
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronLeft
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronRight
 import de.mineking.hexo.board.BoardAttribute
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.DEFAULT_MOVES_PER_TURN
 import de.mineking.hexo.board.Move
-import de.mineking.hexo.board.focusWinningRows
+import de.mineking.hexo.board.focusWinningLines
 import de.mineking.hexo.board.plus
 import de.mineking.hexo.board.render.compose.BoardContentBuilder
 import de.mineking.hexo.board.render.compose.BoardInteraction
@@ -22,20 +28,18 @@ import de.mineking.hexo.board.render.compose.BoardScope
 import de.mineking.hexo.board.render.compose.BoardViewport
 import de.mineking.hexo.board.render.image.theme.withAlpha
 import de.mineking.hexo.board.toBoard
+import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
 import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.GameWithPosition
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.playerWithColor
-import de.mineking.hexo.game.model.session.LiveSessionPlayer
+import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.tournament.requiredWins
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.web.components.Slider
 import de.mineking.hexo.web.components.Tooltip
 import de.mineking.hexo.web.css
-import de.mineking.hexo.web.icons.ChevronDownIcon
-import de.mineking.hexo.web.icons.ChevronLeftIcon
-import de.mineking.hexo.web.icons.ChevronRightIcon
 import de.mineking.hexo.web.layout.rememberAppLayout
 import de.mineking.hexo.web.playerColor
 import de.mineking.hexo.web.playerCssColor
@@ -56,7 +60,6 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLSpanElement
 import org.w3c.dom.events.EventListener
 import org.w3c.dom.events.KeyboardEvent
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.time.Duration
@@ -83,7 +86,6 @@ fun GameBoardPane(
     }
 
     val position = game.rememberPosition(boardViewManager.currentMove)
-    val playerTimeProvider = rememberPlayerTimeProvider(game, boardViewManager.currentMove)
     val allowAnalyzerOverlay = !(isLive && game.options.rated)
 
     val shouldAnalyze by SettingsKey.SessionAnalyzer.collectAsState()
@@ -94,9 +96,9 @@ fun GameBoardPane(
     }
 
     val board = remember(position, boardViewManager.overlay) {
-        val board = position.toBoard(focusWinningRows = false)
+        val board = position.toBoard(focusWinningLines = false)
         (board + boardViewManager.overlay).apply {
-            focusWinningRows()
+            focusWinningLines()
             attributes[BoardAttribute.ShowTurnNumbers] = false
         }
     }
@@ -127,7 +129,7 @@ fun GameBoardPane(
                 game.playerWithColor(position.nextTurn.player)
                     .takeIf { (!isLive && boardViewManager.currentMove != Int.MAX_VALUE) || game.result == null },
                 position.nextTurn.placementsRemaining,
-                playerTimeProvider,
+                boardViewManager.currentMove,
             )
             MoveKeyboardShortcuts(
                 boardViewManager = boardViewManager,
@@ -147,13 +149,21 @@ private fun MoveControls(boardViewManager: GameBoardViewManager, totalMoves: Int
             enabled = boardViewManager.currentMove > 0,
             tooltip = "Previous move",
             onClick = { boardViewManager.currentMove = previousMove(boardViewManager.currentMove, totalMoves) },
-        ) { ChevronLeftIcon { classes("size-4") } }
+        ) {
+            LucideChevronLeft(Modifier.ariaHidden().attrsModifier {
+                classes("size-4")
+            })
+        }
 
         BoardActionButton(
             enabled = boardViewManager.currentMove < totalMoves,
             tooltip = "Next move",
             onClick = { boardViewManager.currentMove = nextMove(boardViewManager.currentMove, totalMoves) },
-        ) { ChevronRightIcon { classes("size-4") } }
+        ) {
+            LucideChevronRight(Modifier.ariaHidden().attrsModifier {
+                classes("size-4")
+            })
+        }
     }
     MoveSliderPanel(boardViewManager, totalMoves)
 }
@@ -277,8 +287,8 @@ private fun previousMove(move: Int, totalMoves: Int) = max(0, min(move, totalMov
 private fun nextMove(move: Int, totalMoves: Int) = if (move >= totalMoves - 1) Int.MAX_VALUE else move + 1
 
 @Composable
-private fun PlayerTimer(player: Player, current: Boolean, timeProvider: PlayerTimeProvider) {
-    val timer = timeProvider.remainingTime(player, current) ?: return
+private fun PlayerTimer(clock: PlayerClock?, current: Boolean) {
+    val timer = clock?.rememberRemainingTime() ?: return
     val decimalDisplay by SettingsKey.TimerDecimalDisplay.collectAsState()
     Div({
         classes("font-extrabold", "text-lg", "leading-none", "tabular-nums")
@@ -301,7 +311,7 @@ private fun Duration.formatTimer(showTenths: Boolean): String {
     val totalTenths = if (showTenths) {
         inWholeMilliseconds / 100
     } else {
-        ceil(inWholeMilliseconds / 1000.0).toLong() * 10
+        inWholeSeconds * 10
     }
     val minutes = totalTenths / 600
     val seconds = totalTenths / 10 % 60
@@ -315,10 +325,10 @@ private fun Duration.formatTimer(showTenths: Boolean): String {
 
 @Composable
 private fun TurnIndicator(
-    game: Game,
+    game: GameWithPosition,
     currentPlayer: Player?,
     placementsRemaining: Int,
-    timeProvider: PlayerTimeProvider,
+    move: Int,
 ) {
     val theme by rememberTheme()
 
@@ -347,7 +357,7 @@ private fun TurnIndicator(
                         if (isCurrentTurn) "text-slate-100" else "text-slate-300",
                     )
                 }
-                PlayerTimer(player, isCurrentTurn, timeProvider)
+                PlayerTimer(rememberPlayerClock(game, move, player), isCurrentTurn)
             }
             if (isCurrentTurn) PlacementsRemainingIndicator(player.color, placementsRemaining)
         }
@@ -461,10 +471,10 @@ private fun HudInfoCard(accent: String, header: @Composable () -> Unit, content:
             Div({ classes("flex", "min-w-0", "flex-1", "items-center", "justify-between", "gap-3") }) {
                 header()
             }
-            ChevronDownIcon {
+            LucideChevronDown(Modifier.ariaHidden().attrsModifier {
                 classes("size-4", "shrink-0", "text-slate-400", "transition-transform", "duration-200")
                 if (collapsed) classes("-rotate-90")
-            }
+            })
         }
         Div({
             classes("grid", "transition-[grid-template-rows,opacity]", "duration-200")
@@ -513,7 +523,7 @@ private fun RatedPlayerElo(player: Player) {
     Span({ classes("shrink-0", "text-xs", "font-semibold", "tabular-nums", "text-slate-300") }) {
         Text("$elo")
         when (player) {
-            is LiveSessionPlayer -> player.ratingAdjustment?.let {
+            is GameSessionPlayer -> player.ratingAdjustment?.let {
                 RatingChange(it.eloGain)
                 Span({ classes("mx-0.5", "text-slate-600") }) { Text("/") }
                 RatingChange(it.eloLoss)

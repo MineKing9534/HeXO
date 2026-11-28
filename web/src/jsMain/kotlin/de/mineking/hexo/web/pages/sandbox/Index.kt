@@ -7,10 +7,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.core.Page
 import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronDown
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideTriangleAlert
 import de.mineking.hexo.board.Board
 import de.mineking.hexo.board.BoardAttribute
 import de.mineking.hexo.board.Cell
@@ -35,8 +40,6 @@ import de.mineking.hexo.web.components.ActionButton
 import de.mineking.hexo.web.components.ButtonSize
 import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.Dialog
-import de.mineking.hexo.web.icons.AlertTriangleIcon
-import de.mineking.hexo.web.icons.ChevronDownIcon
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.layout.PageStyle
@@ -126,7 +129,9 @@ private fun InvalidPositionDialog(message: String, onClose: () -> Unit) {
                 Div({
                     classes("grid", "size-9", "shrink-0", "place-items-center", "rounded-lg", "bg-rose-400/10", "text-rose-300")
                 }) {
-                    AlertTriangleIcon { classes("size-5") }
+                    LucideTriangleAlert(Modifier.ariaHidden().attrsModifier {
+                        classes("size-5")
+                    })
                 }
                 Div({ classes("min-w-0", "space-y-1") }) {
                     Div({ classes("text-sm", "font-semibold", "text-rose-200") }) {
@@ -163,10 +168,10 @@ private fun InvalidPositionDetails(message: String) {
             attr("aria-controls", "sandbox-position-error-details")
             onClick { detailsExpanded = !detailsExpanded }
         }) {
-            ChevronDownIcon {
+            LucideChevronDown(Modifier.ariaHidden().attrsModifier {
                 classes("size-3.5", "shrink-0", "transition-transform", "motion-reduce:transition-none")
                 if (!detailsExpanded) classes("-rotate-90")
-            }
+            })
             Text("Technical details")
         }
         Div({

@@ -6,6 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.core.AppGlobals
 import com.varabyte.kobweb.core.Page
 import com.varabyte.kobweb.core.PageContext
@@ -16,6 +19,8 @@ import com.varabyte.kobweb.core.isExporting
 import com.varabyte.kobweb.core.rememberPageContext
 import com.varabyte.kobweb.navigation.Anchor
 import com.varabyte.kobweb.navigation.BasePath
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideCheck
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideTriangleAlert
 import de.mineking.hexo.discord.oauth2.model.OAuth2CallbackResponse
 import de.mineking.hexo.discord.oauth2.model.OAuth2Flow
 import de.mineking.hexo.web.components.CardHeader
@@ -24,8 +29,6 @@ import de.mineking.hexo.web.components.LoadingIndicatorSize
 import de.mineking.hexo.web.components.StatusCard
 import de.mineking.hexo.web.components.SubCard
 import de.mineking.hexo.web.components.SubCardVariant
-import de.mineking.hexo.web.icons.AlertTriangleIcon
-import de.mineking.hexo.web.icons.CheckIcon
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.rememberAuthenticationController
 import de.mineking.hexo.web.rememberDiscordOAuth2Client
@@ -194,7 +197,15 @@ private fun OAuth2ResultCard(
                     }
                 },
             ) {
-                if (success) CheckIcon { classes("size-5") } else AlertTriangleIcon { classes("size-5") }
+                if (success) {
+                    LucideCheck(Modifier.ariaHidden().attrsModifier {
+                        classes("size-5")
+                    })
+                } else {
+                    LucideTriangleAlert(Modifier.ariaHidden().attrsModifier {
+                        classes("size-5")
+                    })
+                }
             }
 
             SubCard({ classes("mt-5", "p-4", "sm:p-5") }, SubCardVariant.Inset) {

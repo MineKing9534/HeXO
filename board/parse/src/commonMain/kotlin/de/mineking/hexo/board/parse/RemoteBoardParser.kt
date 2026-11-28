@@ -27,7 +27,7 @@ class RemoteBoardParser(
 class FormationLinkBoardParser(private val repository: FormationRepository) : LinkParser(prefix = repository.urlOf(FormationId(""))) {
     override suspend fun parseLink(param: String): Board {
         return repository.getFormation(FormationId(param))
-            .map { it.position.toBoard(focusWinningRows = false) }
+            .map { it.position.toBoard(focusWinningLines = false) }
             .orThrow { HexoNotationException("Formation $param not found") }
     }
 }
@@ -39,7 +39,7 @@ class GameLinkBoardParser(private val repository: FinishedGameRepository) : Link
             .map {
                 it.position
                     .take(maxMoves ?: Int.MAX_VALUE)
-                    .toBoard(focusWinningRows = false)
+                    .toBoard(focusWinningLines = false)
             }
             .orThrow { HexoNotationException("Game $param not found") }
     }

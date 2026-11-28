@@ -11,13 +11,14 @@ import com.varabyte.kobweb.browser.storage.getItem
 import com.varabyte.kobweb.browser.storage.setItem
 import com.varabyte.kobweb.navigation.BasePath
 import de.mineking.hexo.utils.types.EntityState
-import de.mineking.hexo.utils.types.Result
+import de.mineking.hexo.utils.types.loadResult
 import de.mineking.hexo.utils.types.orNull
 import de.mineking.hexo.watchparty.client.WatchParty
 import de.mineking.hexo.watchparty.client.WatchPartyClient
 import de.mineking.hexo.watchparty.client.createAndConnectWatchParty
 import de.mineking.hexo.watchparty.model.WatchPartyConnectionId
 import de.mineking.hexo.watchparty.model.WatchPartyId
+import de.mineking.hexo.watchparty.model.WatchPartyNotFoundError
 import de.mineking.hexo.web.onSet
 import de.mineking.hexo.web.settings.SettingsController
 import de.mineking.hexo.web.settings.SettingsKey
@@ -35,7 +36,7 @@ class WatchPartyController(host: String, private val settingsController: Setting
     var hostWatchParty by mutableStateOf<WatchParty?>(null).interceptWatchPartyHost()
         private set
 
-    var subscribedWatchParty by mutableStateOf<EntityState<WatchParty>?>(null).interceptWatchPartySubscriber()
+    var subscribedWatchParty by mutableStateOf<EntityState<WatchParty, WatchPartyNotFoundError>?>(null).interceptWatchPartySubscriber()
         private set
 
     val currentWatchParty get() = hostWatchParty
@@ -75,27 +76,24 @@ class WatchPartyController(host: String, private val settingsController: Setting
     private fun connect(id: WatchPartyId) {
         subscribedWatchParty = EntityState.Loading
         GlobalScope.launch {
-            subscribedWatchParty = when (
-                val watchParty = watchPartyClient.connectWatchParty(
+            subscribedWatchParty = loadResult {
+                watchPartyClient.connectWatchParty(
                     id = id,
                     detachOnClose = false,
                     connectionId = connectionId,
                 )
-            ) {
-                is Result.Error -> EntityState.NotFound
-                is Result.Success -> EntityState.Data(watchParty.value)
             }
         }
     }
 
     @Composable
-    fun rememberWatchParty(id: WatchPartyId): EntityState<WatchParty> {
+    fun rememberWatchParty(id: WatchPartyId): EntityState<WatchParty, WatchPartyNotFoundError> {
         DisposableEffect(id) {
             connect(id)
             onDispose { subscribedWatchParty = null }
         }
 
-        return subscribedWatchParty ?: EntityState.NotFound
+        return subscribedWatchParty ?: EntityState.Error(WatchPartyNotFoundError)
     }
 
     private fun MutableState<WatchParty?>.interceptWatchPartyHost() = onSet { new ->
@@ -110,7 +108,7 @@ class WatchPartyController(host: String, private val settingsController: Setting
         }
     }
 
-    private fun MutableState<EntityState<WatchParty>?>.interceptWatchPartySubscriber() = onSet { new ->
+    private fun MutableState<EntityState<WatchParty, WatchPartyNotFoundError>?>.interceptWatchPartySubscriber() = onSet { new ->
         val current = value
         if (current is EntityState.Data) {
             current.value.close()
@@ -118,7 +116,7 @@ class WatchPartyController(host: String, private val settingsController: Setting
 
         if (new is EntityState.Data) {
             new.value.onClose { reason ->
-                if (reason.closedByServer && value === new) value = EntityState.NotFound
+                if (reason.closedByServer && value === new) value = EntityState.Error(WatchPartyNotFoundError)
             }
         }
     }
