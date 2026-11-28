@@ -17,8 +17,8 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideEye
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.Player
-import de.mineking.hexo.game.model.session.Session
 import de.mineking.hexo.game.model.session.SessionRepository
+import de.mineking.hexo.game.model.session.SessionSnapshot
 import de.mineking.hexo.game.model.session.hasStarted
 import de.mineking.hexo.web.components.Anchor
 import de.mineking.hexo.web.components.Badge
@@ -78,9 +78,7 @@ private fun LobbyList(
     onFilterChange: (RatedFilter) -> Unit,
 ) {
     val sessions by sessionRepository.sessions.collectAsState()
-    val sortedLobbies = sessions.values
-        .filter { filter.rated == null || it.gameOptions.rated == filter.rated }
-        .sortedBy { it.hasStarted() }
+    val sortedLobbies = sessions.filter { filter.rated == null || it.gameOptions.rated == filter.rated }
 
     LobbyListCard(expanded = sortedLobbies.isNotEmpty()) {
         LobbyListHeader(sortedLobbies.size, filter, onFilterChange)
@@ -163,7 +161,7 @@ private fun EmptyLobbyState(filter: RatedFilter) {
 }
 
 @Composable
-private fun LobbyRow(lobby: Session, divided: Boolean) {
+private fun LobbyRow(lobby: SessionSnapshot, divided: Boolean) {
     Div({
         classes(
             "grid", "gap-4", "p-4", "transition-[background-color]", "duration-200", "hover:bg-slate-800/20",
@@ -227,7 +225,7 @@ private fun LobbyPlayers(players: List<Player>) {
 }
 
 @Composable
-private fun StatusBadge(lobby: Session) {
+private fun StatusBadge(lobby: SessionSnapshot) {
     val isLive = lobby.hasStarted()
     val status = if (isLive) "Live" else "Open"
 

@@ -11,7 +11,6 @@ import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.utils.types.map
 import de.mineking.hexo.utils.types.orThrow
-import de.mineking.hexo.utils.types.urlOf
 
 class RemoteBoardParser(
     formationRepository: FormationRepository,

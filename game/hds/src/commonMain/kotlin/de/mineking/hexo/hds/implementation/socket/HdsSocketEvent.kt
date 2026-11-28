@@ -13,12 +13,32 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SealedSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
 @Serializable
 sealed interface HdsSocketEvent
+
+@Serializable
+@SerialName("initialized")
+internal data object Initialized : HdsSocketEvent
+
+@Serializable(with = LobbyList.LobbyListSerializer::class)
+internal data class LobbyList(val lobbies: List<LobbyInfoDto>) : HdsSocketEvent {
+    object LobbyListSerializer : KSerializer<LobbyList> {
+        private val delegate = ListSerializer(LobbyInfoDto.serializer())
+
+        @OptIn(SealedSerializationApi::class)
+        override val descriptor = object : SerialDescriptor by delegate.descriptor {
+            override val serialName = "lobby-list"
+        }
+
+        override fun deserialize(decoder: Decoder) = LobbyList(delegate.deserialize(decoder))
+        override fun serialize(encoder: Encoder, value: LobbyList) = delegate.serialize(encoder, value.lobbies)
+    }
+}
 
 @Serializable
 @SerialName("tournament-updated")

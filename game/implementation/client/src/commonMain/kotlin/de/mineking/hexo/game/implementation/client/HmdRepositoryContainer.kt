@@ -5,7 +5,7 @@ import de.mineking.hexo.game.model.RepositoryContainer
 import de.mineking.hexo.game.model.formation.FormationRepository
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.leaderboard.LeaderboardRepository
-import de.mineking.hexo.game.model.session.SessionRepository
+import de.mineking.hexo.game.model.session.MutableSessionRepository
 import de.mineking.hexo.game.model.tournament.TournamentRepository
 
 interface HmdRepositoryContainer : RepositoryContainer {
@@ -13,6 +13,6 @@ interface HmdRepositoryContainer : RepositoryContainer {
     override val finishedGameRepository: FinishedGameRepository
     override val leaderboardRepository: LeaderboardRepository
     override val profileRepository: HmdProfileRepository
-    override val sessionRepository: SessionRepository
+    override val sessionRepository: MutableSessionRepository
     override val tournamentRepository: TournamentRepository
 }

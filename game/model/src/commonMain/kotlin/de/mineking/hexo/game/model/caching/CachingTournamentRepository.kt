@@ -24,7 +24,8 @@ open class CachingTournamentRepository(
     open val delegate: TournamentRepository,
     config: CacheConfiguration<TournamentId, Tournament>,
 ) : TournamentRepository {
-    override val url by delegate::url
+    override val url get() = delegate.url
+    override fun urlOf(id: TournamentId) = delegate.urlOf(id)
 
     private val cache = InMemoryCache(config)
 

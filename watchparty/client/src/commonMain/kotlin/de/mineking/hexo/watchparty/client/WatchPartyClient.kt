@@ -1,7 +1,7 @@
 package de.mineking.hexo.watchparty.client
 
 import de.mineking.hexo.utils.socketio.client.SocketIOClient
-import de.mineking.hexo.utils.socketio.client.awaitConnect
+import de.mineking.hexo.utils.socketio.client.connectAwait
 import de.mineking.hexo.utils.types.EntityNotFoundException
 import de.mineking.hexo.utils.types.Result
 import de.mineking.hexo.utils.types.map
@@ -104,6 +104,12 @@ class WatchPartyClient(
             }
         }
 
+        socket.onServerDisconnect {
+            initial.completeExceptionally(WatchPartyRequestException("Socket.IO disconnected before watchparty initialization"))
+            synchronized(lock) { watchParty }?.onClosed(WatchPartyCloseReason(closedByServer = true))
+            lifetime.cancel()
+        }
+
         socket.listen<WatchPartyClosedResponse> { event ->
             initial.completeExceptionally(WatchPartyRequestException(event.data.message))
             synchronized(lock) { watchParty }?.onClosed(WatchPartyCloseReason(closedByServer = true))
@@ -112,7 +118,7 @@ class WatchPartyClient(
 
         @Suppress("TooGenericExceptionCaught")
         try {
-            socket.awaitConnect()
+            socket.connectAwait()
             return Result.Success(initial.await())
         } catch (cause: CancellationException) {
             lifetime.cancel()

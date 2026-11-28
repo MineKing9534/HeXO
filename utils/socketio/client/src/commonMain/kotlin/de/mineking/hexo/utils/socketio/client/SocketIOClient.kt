@@ -21,8 +21,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -36,13 +39,14 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.encoding.AbstractDecoder
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.serializer
 import kotlin.reflect.KClass
+import kotlin.reflect.KType
 
 private val logger = KotlinLogging.logger {}
 private val errorHandler = CoroutineExceptionHandler { context, cause ->
@@ -51,10 +55,22 @@ private val errorHandler = CoroutineExceptionHandler { context, cause ->
 
 class ConnectErrorException(override val message: String) : Exception(message)
 
-class SocketIOEvent<out T>(val data: T, val raw: Array<out Any>) {
+class SocketIOEvent<out T : Any>(val data: T, val raw: Array<out Any>, val connectionId: Long = 0) {
     operator fun component1() = data
     operator fun component2() = raw
 }
+
+private sealed interface IncomingMessage<out T> {
+    val connectionId: Long
+}
+
+private class IncomingPacket<T>(
+    val serializer: DeserializationStrategy<T>,
+    val args: Array<out Any>,
+    override val connectionId: Long,
+) : IncomingMessage<T>
+
+private class ServerDisconnect(override val connectionId: Long) : IncomingMessage<Nothing>
 
 interface SocketListener {
     fun remove()
@@ -87,9 +103,11 @@ class SocketIOClient<Incoming : Any, Outgoing : Any>(
     private val query: Map<String, String> = emptyMap(),
     private val headers: Map<String, String?> = emptyMap(),
     private val connectionData: Any = Unit,
-    val format: Json,
-) {
+    override val format: Json,
+) : AbstractSocketIOClient<Incoming, Outgoing>() {
     companion object {
+        private const val SERVER_DISCONNECT_REASON = "io server disconnect"
+
         init {
             @Suppress("EmptyFunctionBlock")
             Logging.init(object : LoggingImpl {
@@ -107,9 +125,13 @@ class SocketIOClient<Incoming : Any, Outgoing : Any>(
     private val job = SupervisorJob(client.coroutineContext[Job])
     private val scope = CoroutineScope(client.coroutineContext + job + errorHandler)
 
-    private val outgoing = Channel<Pair<SocketIOEvent<Outgoing>, Ack?>>(Channel.BUFFERED)
+    private val incoming = Channel<IncomingMessage<Incoming>>(Channel.UNLIMITED)
+    private val outgoing = Channel<Pair<SocketIOEvent<Outgoing>, Ack?>>(Channel.UNLIMITED)
 
     private val lock = SynchronizedObject()
+    private var started = false
+    private var serverDisconnectPending = false
+    private var terminatedByServer = false
     private val pendingAcks = mutableSetOf<CompletableDeferred<*>>()
 
     private fun failAcknowledgements() {
@@ -125,19 +147,54 @@ class SocketIOClient<Incoming : Any, Outgoing : Any>(
 
     private val handlers = mutableListOf<suspend (SocketIOEvent<Incoming>) -> Unit>()
 
-    val connected: StateFlow<Boolean>
+    override val connectionStarted: Boolean
+        get() = synchronized(lock) { started }
+
+    override val connected: StateFlow<Boolean>
         field = MutableStateFlow(false)
 
+    // Local transport generation, including reconnects; application readiness belongs to one generation.
+    override val connectionId: StateFlow<Long>
+        field = MutableStateFlow(0L)
+
+    private val connection = CompletableDeferred<SocketIOClient<Incoming, Outgoing>>(job)
+    private val serverDisconnect = CompletableDeferred<Unit>()
+
+    override suspend fun awaitServerDisconnect() = serverDisconnect.await()
+
+    override fun onServerDisconnect(block: () -> Unit) {
+        serverDisconnect.invokeOnCompletion {
+            if (it == null) block()
+        }
+    }
+
     init {
+        connection.invokeOnCompletion { cause ->
+            if (cause != null && job.isActive) disconnect()
+        }
         job.invokeOnCompletion {
             synchronized(lock) { connected.value = false }
+            incoming.cancel()
+            outgoing.cancel()
+        }
+        // Snapshots and deltas must be dispatched in packet order.
+        scope.launch(CoroutineName("receiver")) {
+            for (message in incoming) {
+                when (message) {
+                    is IncomingPacket -> dispatchPacket(message)
+                    is ServerDisconnect -> finishServerDisconnect(message.connectionId)
+                }
+            }
         }
     }
 
     @IgnorableReturnValue
-    fun request(request: Outgoing, vararg raw: Any) = outgoing.trySend(SocketIOEvent(request, raw) to null).isSuccess
+    override fun request(request: Outgoing, vararg raw: Any) {
+        val result = outgoing.trySend(SocketIOEvent(request, raw) to null)
+        check(result.isSuccess)
+    }
 
-    suspend fun <A : Any> requestAwait(request: Outgoing, vararg raw: Any, ack: DeserializationStrategy<A>): A {
+    override suspend fun <A : Any> requestAwait(request: Outgoing, vararg raw: Any, ack: DeserializationStrategy<A>): A {
         val result = CompletableDeferred<A>()
         synchronized(lock) {
             check(connected.value) { "Socket.IO is not connected" }
@@ -152,17 +209,8 @@ class SocketIOClient<Incoming : Any, Outgoing : Any>(
         }
     }
 
-    suspend inline fun <reified A : Any> requestAwait(request: Outgoing, vararg raw: Any) =
-        requestAwait(request, raw = raw, ack = format.serializersModule.serializer<A>())
-
     @IgnorableReturnValue
-    inline fun <reified T : Incoming> listen(noinline handler: suspend (SocketIOEvent<T>) -> Unit) = listenAll {
-        if (it.data !is T) return@listenAll
-        handler(SocketIOEvent(it.data, it.raw))
-    }
-
-    @IgnorableReturnValue
-    fun listenAll(handler: suspend (SocketIOEvent<Incoming>) -> Unit): SocketListener {
+    override fun listenAll(handler: suspend (SocketIOEvent<Incoming>) -> Unit): SocketListener {
         synchronized(lock) {
             handlers += handler
         }
@@ -176,91 +224,112 @@ class SocketIOClient<Incoming : Any, Outgoing : Any>(
         }
     }
 
-    fun connect(): Deferred<SocketIOClient<Incoming, Outgoing>> = connection
+    override suspend fun awaitEvent(
+        expected: KType,
+        failOnOther: Boolean,
+        matches: (Incoming) -> Boolean,
+    ): SocketIOEvent<Incoming> {
+        val result = CompletableDeferred<SocketIOEvent<Incoming>>(job)
+        val listener = listenAll { event ->
+            if (matches(event.data)) {
+                result.complete(event)
+            } else if (failOnOther) {
+                result.completeExceptionally(UnexpectedSocketIOEventException(event, expected))
+            }
+        }
 
-    fun disconnect() {
+        try {
+            return result.await()
+        } finally {
+            listener.remove()
+            result.cancel()
+        }
+    }
+
+    override fun connect(): Deferred<SocketIOClient<Incoming, Outgoing>> {
+        synchronized(lock) {
+            if (started) return connection
+            started = true
+        }
+        @Suppress("TooGenericExceptionCaught")
+        try {
+            startConnection()
+        } catch (cause: Exception) {
+            connection.completeExceptionally(cause)
+        }
+        return connection
+    }
+
+    override fun disconnect() {
         failAcknowledgements()
         scope.cancel()
+        connection.cancel()
         synchronized(lock) { connected.value = false }
         outgoing.cancel()
     }
 
-    private val connection: Deferred<SocketIOClient<Incoming, Outgoing>> by lazy {
-        val status = CompletableDeferred<SocketIOClient<Incoming, Outgoing>>(job)
-        status.invokeOnCompletion { cause ->
-            if (cause != null) disconnect()
-        }
-        job.invokeOnCompletion { outgoing.cancel() }
+    private fun startConnection() {
+        if (!scope.isActive) return
 
-        IO.socket(url.protocolWithAuthority, IO.Options().also {
-            it.forceNew = true
-            it.httpClient = client
-            it.transports = listOf("websocket")
-            it.path = "${url.encodedPath.trimEnd('/')}/socket.io/"
-            it.query = query.toMutableMap()
-            it.extraHeaders = headers.mapValues { (_, value) -> listOfNotNull(value) }
-            it.auth = format.encodeToJsonElement(
-                serializer = format.serializersModule.serializer(connectionData::class),
-                value = connectionData,
-            ).jsonObject.mapValues { (_, value) -> value.jsonPrimitive.content }
-        }) { socket ->
+        IO.socket(url.protocolWithAuthority, createOptions()) { socket ->
             if (!scope.isActive) {
                 socket.close()
                 return@socket
             }
 
-            incomingSerializers.forEach { (name, serializer) ->
-                socket.on(name) { args ->
-                    scope.launch(CoroutineName("event $name")) {
-                        val parsed = format.decodeFromSocketIO(serializer, args)
-
-                        dispatchListeners(SocketIOEvent(parsed, args))
-                    }
-                }
+            incomingSerializers.keys.forEach { name ->
+                socket.on(name) { args -> receiveEvent(name, args) }
             }
 
             scope.launch(CoroutineName("sender")) {
-                socket.open(status)
-                status.await()
-                for ((request, ack) in outgoing) {
-                    if (ack is CoroutineAck<*> && !ack.isActive) continue
-                    if (ack != null && !connected.value) {
-                        failAcknowledgements()
-                        continue
-                    }
-
-                    val serializer = format.serializersModule.serializer(request.data::class)
-                    val encoded = format.encodeToJsonElement(serializer, request.data)
-
-                    @Suppress("SpreadOperator")
-                    socket.emit(serializer.descriptor.serialName, encoded, *request.raw, *if (ack == null) emptyArray() else arrayOf(ack))
-                }
+                socket.openConnection()
+                connection.await()
+                sendOutgoing(socket)
             }.invokeOnCompletion { cause ->
                 if (cause != null) {
-                    status.completeExceptionally(cause)
+                    connection.completeExceptionally(cause)
                     disconnect()
                 }
                 socket.close()
             }
         }
-
-        status
     }
 
-    private fun Socket.open(status: CompletableDeferred<SocketIOClient<Incoming, Outgoing>>) {
-        // Socket.IO emits connect for both the initial connection and reconnections.
-        on(Socket.EVENT_CONNECT) {
-            synchronized(lock) {
-                this@SocketIOClient.connected.value = job.isActive
-            }
-            status.complete(this@SocketIOClient)
-        }
+    private fun createOptions() = IO.Options().also {
+        it.forceNew = true
+        it.httpClient = client
+        it.transports = listOf("websocket")
+        it.path = "${url.encodedPath.trimEnd('/')}/socket.io/"
+        it.query = query.toMutableMap()
+        it.extraHeaders = headers.mapValues { (_, value) -> listOfNotNull(value) }
+        it.auth = format.encodeToJsonElement(
+            serializer = format.serializersModule.serializer(connectionData::class),
+            value = connectionData,
+        ).jsonObject.mapValues { (_, value) -> value.jsonPrimitive.content }
+    }
 
-        on(Socket.EVENT_DISCONNECT) {
-            failAcknowledgements()
-            synchronized(lock) {
-                this@SocketIOClient.connected.value = false
+    private suspend fun sendOutgoing(socket: Socket) {
+        for ((request, ack) in outgoing) {
+            if (ack is CoroutineAck<*> && !ack.isActive) continue
+            if (ack != null && !connected.value) {
+                failAcknowledgements()
+                continue
             }
+
+            val serializer = format.serializersModule.serializer(request.data::class)
+            val encoded = format.encodeToJsonElement(serializer, request.data)
+
+            @Suppress("SpreadOperator")
+            socket.emit(serializer.descriptor.serialName, encoded, *request.raw, *if (ack == null) emptyArray() else arrayOf(ack))
+        }
+    }
+
+    private fun Socket.openConnection() {
+        // Socket.IO emits connect for both the initial connection and reconnections.
+        on(Socket.EVENT_CONNECT) { transportConnected() }
+
+        on(Socket.EVENT_DISCONNECT) { args ->
+            transportDisconnected(args.singleOrNull() == SERVER_DISCONNECT_REASON)
         }
 
         on(Socket.EVENT_CONNECT_ERROR) { args ->
@@ -272,14 +341,70 @@ class SocketIOClient<Incoming : Any, Outgoing : Any>(
                 is Throwable -> arg.message.orEmpty()
                 else -> arg?.toString().orEmpty()
             }
-            status.completeExceptionally(ConnectErrorException(message))
+            connection.completeExceptionally(ConnectErrorException(message))
         }
+
+        open()
+    }
+
+    internal fun receiveEvent(name: String, args: Array<out Any>) {
+        synchronized(lock) {
+            val generation = connectionId.value + if (connected.value || serverDisconnectPending) 0 else 1
+            incoming.trySend(IncomingPacket(incomingSerializers.getValue(name), args, generation))
+        }
+    }
+
+    internal fun transportConnected() {
+        synchronized(lock) {
+            if (serverDisconnectPending || terminatedByServer || !job.isActive) return
+            connectionId.value += 1
+            connected.value = true
+        }
+        connection.complete(this)
+    }
+
+    private fun finishServerDisconnect(generation: Long) {
+        val terminate = synchronized(lock) {
+            if (generation != connectionId.value || terminatedByServer || !serverDisconnectPending || !job.isActive) {
+                false
+            } else {
+                serverDisconnectPending = false
+                terminatedByServer = true
+                true
+            }
+        }
+        if (terminate) {
+            serverDisconnect.complete(Unit)
+            disconnect()
+        }
+    }
+
+    internal fun transportDisconnected(byServer: Boolean) {
+        failAcknowledgements()
+        synchronized(lock) {
+            connected.value = false
+            if (byServer) {
+                serverDisconnectPending = true
+                // Do not cancel the receiver until preceding application packets have been dispatched.
+                incoming.trySend(ServerDisconnect(connectionId.value))
+            }
+        }
+    }
+
+    private suspend fun dispatchPacket(packet: IncomingPacket<Incoming>) {
+        // The transport can flush buffered events before emitting its connect callback.
+        if (packet.connectionId > connectionId.value) {
+            connectionId.first { it >= packet.connectionId }
+        }
+        if (packet.connectionId != connectionId.value) return
 
         @Suppress("TooGenericExceptionCaught")
         try {
-            open()
-        } catch (e: Exception) {
-            status.completeExceptionally(e)
+            val parsed = format.decodeFromSocketIO(packet.serializer, packet.args)
+            dispatchListeners(SocketIOEvent(parsed, packet.args, packet.connectionId))
+        } catch (cause: Exception) {
+            currentCoroutineContext().ensureActive()
+            logger.error(cause) { "Socket.IO event failed" }
         }
     }
 
@@ -298,13 +423,9 @@ class SocketIOClient<Incoming : Any, Outgoing : Any>(
     }
 }
 
-@IgnorableReturnValue
-suspend fun <Incoming : Any, Outgoing : Any> SocketIOClient<Incoming, Outgoing>.awaitConnect() = connect().await()
-
-@PublishedApi
 @Suppress("UNCHECKED_CAST")
 @OptIn(ExperimentalSerializationApi::class)
-internal fun <T : Any> SerializersModule.serializer(type: KClass<out T>) = serializer(type, emptyList(), false) as KSerializer<T>
+fun <T : Any> SerializersModule.serializer(type: KClass<out T>) = serializer(type, emptyList(), false) as KSerializer<T>
 
 @OptIn(InternalSerializationApi::class, ExperimentalSerializationApi::class)
 internal fun <T : Any> SealedClassSerializer<T>.eventSerializers(module: SerializersModule): Map<String, DeserializationStrategy<T>> {
@@ -327,7 +448,7 @@ private fun <T> Json.decodeFromSocketIO(serializer: DeserializationStrategy<T>, 
 
         decodeFromJsonElement(serializer, encodeToJsonElement(Message(raw)))
     }
-    is JsonObject -> decodeFromJsonElement(serializer, raw)
+    is JsonElement -> decodeFromJsonElement(serializer, raw)
     null -> decodeFromString(serializer, "{}")
     else -> error("Unexpected event parameter type $raw")
 }
@@ -346,3 +467,8 @@ private class CoroutineAck<T>(
             .onFailure { result.completeExceptionally(it) }
     }
 }
+
+class UnexpectedSocketIOEventException(
+    val event: SocketIOEvent<*>,
+    val expected: KType,
+) : RuntimeException("Expected event of type $expected, but got ${event.data::class}")

@@ -2,11 +2,16 @@ package de.mineking.hexo.hds.implementation.socket
 
 import de.mineking.hexo.hds.implementation.HEXO_USER_AGENT
 import de.mineking.hexo.hds.implementation.json
+import de.mineking.hexo.utils.socketio.client.AbstractSocketIOClient
 import de.mineking.hexo.utils.socketio.client.SocketIOClient
-import de.mineking.hexo.utils.socketio.client.awaitConnect
-import io.github.oshai.kotlinlogging.KotlinLogging
+import de.mineking.hexo.utils.socketio.client.SocketIOConnection
 import io.ktor.client.HttpClient
 import io.ktor.http.Url
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlin.uuid.Uuid
 
@@ -16,8 +21,6 @@ internal data class AuthData(val deviceId: String, val ephemeralClientId: String
         const val DEFAULT_VERSION_HASH = "HeXO-Kotlin"
     }
 }
-
-internal val logger = KotlinLogging.logger {}
 
 data class HdsSocketOptions(
     val url: Url,
@@ -38,28 +41,50 @@ data class HdsSocketOptions(
     }
 }
 
-typealias HdsSocketClient = SocketIOClient<HdsSocketEvent, HdsSocketRequest>
+class HdsSocketClient internal constructor(
+    socket: SocketIOConnection<HdsSocketEvent, HdsSocketRequest>,
+) : AbstractSocketIOClient<HdsSocketEvent, HdsSocketRequest>(),
+    SocketIOConnection<HdsSocketEvent, HdsSocketRequest> by socket {
+    private val initializedConnection = MutableStateFlow(0L)
+    internal val readyConnections = combine(
+        connected,
+        connectionId,
+        initializedConnection,
+    ) { connected, connectionId, initialized ->
+        connectionId.takeIf { connected && it != 0L && it == initialized }
+    }.distinctUntilChanged()
 
-suspend fun connectHdsSocket(
+    init {
+        listen<Initialized> { event ->
+            initializedConnection.value = event.connectionId
+        }
+    }
+
+    internal fun isInitialized(connectionId: Long) =
+        connected.value && this.connectionId.value == connectionId && initializedConnection.value == connectionId
+
+    internal suspend fun awaitInitialized() {
+        readyConnections.filterNotNull().first()
+    }
+}
+
+internal fun createHdsSocket(
     client: HttpClient,
     options: HdsSocketOptions,
 ): HdsSocketClient {
-    logger.info { "Connecting HDS SocketIO..." }
-
     val authData = AuthData(
         deviceId = Uuid.random().toString(),
         ephemeralClientId = Uuid.random().toString(),
         versionHash = AuthData.DEFAULT_VERSION_HASH,
     )
 
-    return SocketIOClient<HdsSocketEvent, HdsSocketRequest>(
+    val socket = SocketIOClient<HdsSocketEvent, HdsSocketRequest>(
         client = client,
         url = options.url,
         query = options.query,
         headers = options.headers,
         connectionData = authData,
         format = json,
-    ).awaitConnect().also {
-        logger.info { "Connected" }
-    }
+    )
+    return HdsSocketClient(socket)
 }

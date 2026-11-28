@@ -25,8 +25,8 @@ import de.mineking.hexo.board.render.compose.BoardViewport
 import de.mineking.hexo.board.render.compose.DEFAULT_CELL_HOVER_COlOR
 import de.mineking.hexo.board.render.image.BoardRenderingHook
 import de.mineking.hexo.board.take
+import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.GameMove
-import de.mineking.hexo.game.model.game.GameWithPosition
 import de.mineking.hexo.web.components.ActionButton
 import de.mineking.hexo.web.components.ButtonSize
 import de.mineking.hexo.web.components.Color
@@ -46,7 +46,7 @@ import org.w3c.dom.HTMLDivElement
 import org.w3c.dom.url.URL
 
 @Composable
-fun GameWithPosition.rememberPosition(move: Int): GamePosition<GameMove> {
+fun Game.rememberPosition(move: Int): GamePosition<GameMove> {
     return remember(this, move) { position.take(move) }
 }
 

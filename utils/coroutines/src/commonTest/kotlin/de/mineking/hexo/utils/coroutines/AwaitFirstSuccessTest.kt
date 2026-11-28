@@ -1,0 +1,125 @@
+package de.mineking.hexo.utils.coroutines
+
+import de.mineking.hexo.utils.types.IError
+import de.mineking.hexo.utils.types.Result
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class AwaitFirstSuccessTest {
+    private data object RequestError : IError
+
+    @Test
+    fun `success wins when the other request returns an error`() = runTest {
+        val result = awaitFirstSuccess(
+            { Result.Error(RequestError) },
+            {
+                delay(1)
+                Result.Success("success")
+            },
+        )
+
+        assertEquals(Result.Success("success"), result)
+    }
+
+    @Test
+    fun `success wins when the other request throws`() = runTest {
+        val result = awaitFirstSuccess(
+            { throw IllegalStateException("request failed") },
+            {
+                delay(1)
+                Result.Success("success")
+            },
+        )
+
+        assertEquals(Result.Success("success"), result)
+    }
+
+    @Test
+    fun `await both or one preserves the successful request`() = runTest {
+        val (first, second) = awaitBothOrOne(
+            { throw IllegalStateException("request failed") },
+            {
+                delay(1)
+                "success"
+            },
+        )
+
+        assertEquals(null, first)
+        assertEquals("success", second)
+    }
+
+    @Test
+    fun `await both with failures retains partial failure information`() = runTest {
+        val result = awaitBothWithFailures(
+            { throw IllegalStateException("request failed") },
+            {
+                delay(1)
+                "success"
+            },
+        )
+
+        assertEquals(null, result.first)
+        assertEquals("success", result.second)
+        assertEquals("request failed", result.failures.single().message)
+    }
+
+    @Test
+    fun `await both or one treats a request cancellation as a failure`() = runTest {
+        val (first, second) = awaitBothOrOne(
+            { throw CancellationException("request cancelled") },
+            {
+                delay(1)
+                "success"
+            },
+        )
+
+        assertEquals(null, first)
+        assertEquals("success", second)
+    }
+
+    @Test
+    fun `await both or one returns both successful requests`() = runTest {
+        val result = awaitBothOrOne({ "first" }, { "second" })
+
+        assertEquals("first" to "second", result)
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `caller cancellation still cancels requests`() = runTest {
+        val request = launch {
+            val result = awaitBothOrOne(
+                { awaitCancellation() },
+                { awaitCancellation() },
+            )
+            error("Cancelled requests unexpectedly returned $result")
+        }
+        runCurrent()
+
+        request.cancel()
+        request.join()
+
+        assertTrue(request.isCancelled)
+    }
+
+    @Test
+    fun `await both or one rethrows when both requests fail`() = runTest {
+        val exception = assertFailsWith<IllegalStateException> {
+            awaitBothOrOne(
+                { throw IllegalStateException("first failed") },
+                { throw IllegalStateException("second failed") },
+            )
+        }
+
+        assertEquals("second failed", exception.message)
+    }
+}

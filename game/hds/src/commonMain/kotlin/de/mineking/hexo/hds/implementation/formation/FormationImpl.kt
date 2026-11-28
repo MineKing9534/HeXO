@@ -5,7 +5,6 @@ import de.mineking.hexo.board.NextTurnMetaData
 import de.mineking.hexo.board.toTurns
 import de.mineking.hexo.game.model.formation.Formation
 import de.mineking.hexo.hds.implementation.HdsApiClient
-import de.mineking.hexo.utils.types.urlOf
 
 internal class FormationImpl(
     client: HdsApiClient,

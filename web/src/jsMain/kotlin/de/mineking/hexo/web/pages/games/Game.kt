@@ -14,7 +14,7 @@ import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
 import com.varabyte.kobweb.core.isExporting
-import de.mineking.hexo.game.model.game.FinishedGameWithPosition
+import de.mineking.hexo.game.model.game.FinishedGame
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameQueryError
 import de.mineking.hexo.utils.types.EntityState
@@ -74,7 +74,7 @@ fun Game(id: GameId, boardViewManager: GameBoardViewManager) {
         return
     }
 
-    var state by remember { mutableStateOf<EntityState<FinishedGameWithPosition, GameQueryError>>(EntityState.Loading) }
+    var state by remember { mutableStateOf<EntityState<FinishedGame, GameQueryError>>(EntityState.Loading) }
     LaunchedEffect(id) {
         state = EntityState.Loading
 

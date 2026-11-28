@@ -16,7 +16,6 @@ import de.mineking.hexo.game.model.tournament.TournamentMatchState
 import de.mineking.hexo.game.model.tournament.TournamentParticipant
 import de.mineking.hexo.game.model.tournament.TournamentStanding
 import de.mineking.hexo.hds.implementation.HdsApiClient
-import de.mineking.hexo.utils.types.urlOf
 
 internal class TournamentImpl(
     private val client: HdsApiClient,

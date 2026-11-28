@@ -2,6 +2,9 @@ package de.mineking.hexo.utils.socketio.server
 
 import de.mineking.hexo.utils.types.EntityId
 import io.github.oshai.kotlinlogging.KotlinLogging
+import io.ktor.server.application.ApplicationCall
+import io.socket.engineio.server.EngineIoSocket
+import io.socket.engineio.server.transport.WebSocket
 import io.socket.socketio.server.SocketIoNamespace
 import io.socket.socketio.server.SocketIoSocket
 import kotlinx.coroutines.CancellationException
@@ -30,6 +33,7 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.serializer
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.collections.get
 import kotlin.coroutines.CoroutineContext
 import kotlin.reflect.KClass
 
@@ -87,7 +91,7 @@ class SocketIOConfig<Incoming : Any, Outgoing : Any>(
 
     override fun send(response: Outgoing, vararg raw: Any) = send(null, response, raw = raw)
 
-    fun to(room: RoomId) = object : SocketIOEmitter<Outgoing> {
+    fun inRoom(room: RoomId) = object : SocketIOEmitter<Outgoing> {
         override val format = this@SocketIOConfig.format
         override fun send(response: Outgoing, vararg raw: Any) = send(room, response, raw = raw)
     }
@@ -182,10 +186,14 @@ class SocketIOConfig<Incoming : Any, Outgoing : Any>(
             }
 
             val worker = socket.launch(start = CoroutineStart.LAZY) {
-                socket.dispatch(
-                    listeners = synchronized(handlers) { connectHandlers.toList() },
-                    event = SocketIOEvent(format, Connect, args),
-                )
+                try {
+                    socket.dispatch(
+                        listeners = synchronized(handlers) { connectHandlers.toList() },
+                        event = SocketIOEvent(format, Connect, args),
+                    )
+                } catch (_: Exception) {
+                    socket.disconnect()
+                }
 
                 if (!useIncoming) {
                     for (event in events) {
@@ -227,6 +235,7 @@ open class Socket<Incoming : Any, Outgoing : Any> internal constructor(
     override val coroutineContext: CoroutineContext,
 ) : SocketIOEmitter<Outgoing>, CoroutineScope {
     val id = SocketId(socket.id)
+    val call = socket.applicationCall()
 
     inline fun <reified T : Any> connectionData() = connectionData(format.serializersModule.serializer<T>())
     fun <T : Any> connectionData(serializer: DeserializationStrategy<T>) =
@@ -236,12 +245,12 @@ open class Socket<Incoming : Any, Outgoing : Any> internal constructor(
         socket.disconnect(true)
     }
 
-    fun joinRoom(room: String) {
-        socket.joinRoom(room)
+    fun joinRoom(room: RoomId) {
+        socket.joinRoom(room.value)
     }
 
-    fun leaveRoom(room: String) {
-        socket.leaveRoom(room)
+    fun leaveRoom(room: RoomId) {
+        socket.leaveRoom(room.value)
     }
 
     fun leaveAllRooms() {
@@ -257,7 +266,7 @@ open class Socket<Incoming : Any, Outgoing : Any> internal constructor(
 @PublishedApi
 @Suppress("UNCHECKED_CAST")
 @OptIn(ExperimentalSerializationApi::class)
-internal fun <T : Any> SerializersModule.serializer(type: KClass<out T>) = serializer(type, emptyList(), false) as KSerializer<T>
+internal fun <T : Any> SerializersModule.serializer(type: KClass<out T>) = this.serializer(type, emptyList(), false) as KSerializer<T>
 
 internal fun Json.encodeEvent(event: Any): Pair<String, JSONObject> {
     val serializer = serializersModule.serializer(event::class)
@@ -293,4 +302,24 @@ internal fun <T : Any> SealedClassSerializer<T>.eventSerializers(module: Seriali
             "No serializer found for Socket.IO event $name"
         }
     }
+}
+
+private val engineTransportField = EngineIoSocket::class.java
+    .getDeclaredField("mTransport")
+    .apply { isAccessible = true }
+
+private val webSocketConnectionField = WebSocket::class.java
+    .getDeclaredField("mConnection")
+    .apply { isAccessible = true }
+
+private fun SocketIoSocket.applicationCall(): ApplicationCall {
+    val engineSocket = client.connection
+
+    val transport = engineTransportField.get(engineSocket) as? WebSocket
+        ?: error("Expected WebSocket transport, got ${engineTransportField.get(engineSocket)?.javaClass?.name}")
+
+    val connection = webSocketConnectionField.get(transport) as? KtorEngineIOWebSocket
+        ?: error("Expected KtorEngineIOWebSocket, got ${webSocketConnectionField.get(transport)?.javaClass?.name}")
+
+    return connection.session.call
 }

@@ -7,7 +7,11 @@ import org.jetbrains.exposed.v1.core.vendors.currentDialect
 import io.viascom.nanoid.NanoId as NanoIdGenerator
 
 @JvmInline
-value class NanoId(val value: String)
+value class NanoId(val value: String) {
+    companion object {
+        fun generate(config: NanoIdConfig = NanoIdConfig.Default) = NanoId(NanoIdGenerator.generate(config.size, config.alphabet))
+    }
+}
 
 data class NanoIdConfig(
     val size: Int,
@@ -30,7 +34,7 @@ abstract class NanoIdTable<T : Any>(
     protected abstract fun T.unwrapId(): NanoId
 
     final override val id = nanoIdColumn(idColumnName)
-        .clientDefault { NanoId(NanoIdGenerator.generate(config.size, config.alphabet)) }
+        .clientDefault { NanoId.generate(config) }
         .transform(wrap = { it.wrapId() }, unwrap = { it.unwrapId() })
         .entityId()
 

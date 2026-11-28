@@ -31,7 +31,6 @@ import de.mineking.hexo.board.toBoard
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
 import de.mineking.hexo.game.model.game.Game
-import de.mineking.hexo.game.model.game.GameWithPosition
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.playerWithColor
 import de.mineking.hexo.game.model.session.GameSessionPlayer
@@ -67,7 +66,7 @@ import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun GameBoardPane(
-    game: GameWithPosition,
+    game: Game,
     isLive: Boolean,
     plain: Boolean = false,
     boardViewManager: GameBoardViewManager,
@@ -325,7 +324,7 @@ private fun Duration.formatTimer(showTenths: Boolean): String {
 
 @Composable
 private fun TurnIndicator(
-    game: GameWithPosition,
+    game: Game,
     currentPlayer: Player?,
     placementsRemaining: Int,
     move: Int,

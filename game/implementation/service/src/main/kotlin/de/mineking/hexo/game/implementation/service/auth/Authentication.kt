@@ -11,10 +11,13 @@ import io.ktor.http.Cookie
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.util.AttributeKey
 import io.ktor.util.date.GMTDate
 
 internal const val ACCESS_COOKIE = "__Secure-hexo_access"
 internal const val REFRESH_COOKIE = "__Secure-hexo_refresh"
+private const val CLIENT_ID_COOKIE = "client_id"
+private val userKey = AttributeKey<User>("SessionUser")
 
 class AuthenticationFailedException(status: HttpStatusCode = HttpStatusCode.Unauthorized) : HttpResponseException(status, null)
 
@@ -26,6 +29,23 @@ internal fun <T : Any> either(first: T?, second: T?) = when {
     else -> error("")
 }
 
+private fun ApplicationCall.clientId(): ClientId {
+    return request.cookies[CLIENT_ID_COOKIE]
+        ?.let { ClientId(it) }
+        ?: ClientId.generate().also {
+            response.cookies.append(
+                Cookie(
+                    name = CLIENT_ID_COOKIE,
+                    value = it.value,
+                    path = attributes[moduleKey].authSessionManager.cookiePath,
+                    secure = true,
+                    httpOnly = true,
+                    extensions = mapOf("SameSite" to "Strict"),
+                ),
+            )
+        }
+}
+
 private fun ApplicationCall.accessToken(): AccessToken? {
     val header = request.headers[HttpHeaders.Authorization]
     val cookie = request.cookies[ACCESS_COOKIE]
@@ -34,13 +54,16 @@ private fun ApplicationCall.accessToken(): AccessToken? {
 }
 
 private suspend fun ApplicationCall.user0(): User {
-    val manager = attributes[moduleKey].sessionManager
-    val token = accessToken() ?: return User.Anonymous
+    attributes.getOrNull(userKey)?.let { return it }
+    val manager = attributes[moduleKey].authSessionManager
+    val clientId = clientId()
+    val user = when (val token = accessToken()) {
+        null -> User.Anonymous(clientId)
+        else -> User.Authenticated(clientId, manager.validateSession(token).orThrow { AuthenticationFailedException() })
+    }
 
-    val profile = manager.validateSession(token)
-        .orThrow { AuthenticationFailedException() }
-
-    return User.Authenticated(profile)
+    attributes.put(userKey, user)
+    return user
 }
 
 internal suspend inline fun <reified T : User> ApplicationCall.user() = user0() as? T

@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal class KtorEngineIOWebSocket(private val session: DefaultWebSocketServerSession) : EngineIoWebSocket() {
+internal class KtorEngineIOWebSocket(internal val session: DefaultWebSocketServerSession) : EngineIoWebSocket() {
     private val outgoing = Channel<Frame>(Channel.BUFFERED)
     private val disposed = AtomicBoolean()
 

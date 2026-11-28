@@ -14,7 +14,7 @@ import de.mineking.discord.localization.LocalizationBundle
 import de.mineking.discord.menu.message.MessageMenu
 import de.mineking.hexo.discord.bot.HeXODiscordBot
 import de.mineking.hexo.discord.bot.menus.GameMenuParameter
-import de.mineking.hexo.game.model.game.FinishedGame
+import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.utils.cache.CacheConfiguration
 import de.mineking.hexo.utils.cache.EvictionStrategy
@@ -51,7 +51,7 @@ private fun <T> SlashCommandBuilder.gameOption(
     description: LocalizedString,
     requirement: OptionRequirement<GameId, T>,
 ): CommandOption<T> {
-    val cache = InMemoryCache<String, List<FinishedGame>>(CacheConfiguration(
+    val cache = InMemoryCache<String, List<FinishedGameSnapshot>>(CacheConfiguration(
         sizeLimit = 20.entries,
         expiration = ExpirationStrategy.AfterWrite(3.minutes),
         evictionStrategy = EvictionStrategy.LeastFrequentlyUsed,

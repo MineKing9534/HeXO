@@ -24,7 +24,7 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideTrophy
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideX
 import de.mineking.hexo.game.model.game.FinishedGame
 import de.mineking.hexo.game.model.game.FinishedGameRepository
-import de.mineking.hexo.game.model.game.FinishedGameWithPosition
+import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.TournamentMatchSnapshot
 import de.mineking.hexo.game.model.game.rated
@@ -75,15 +75,15 @@ private const val PAGE_SIZE = 10
 private const val MAX_GAMES = 500
 
 private class GamePreviewState {
-    var selection by mutableStateOf<FinishedGame?>(null)
+    var selection by mutableStateOf<FinishedGameSnapshot?>(null)
         private set
     private var revision = 0
-    var game by mutableStateOf<EntityState<FinishedGameWithPosition, Nothing>>(EntityState.Loading)
+    var game by mutableStateOf<EntityState<FinishedGame, Nothing>>(EntityState.Loading)
         private set
     var closing by mutableStateOf(false)
         private set
 
-    suspend fun open(selectedGame: FinishedGame) {
+    suspend fun open(selectedGame: FinishedGameSnapshot) {
         val requestRevision = ++revision
         selection = selectedGame
         game = EntityState.Loading
@@ -162,8 +162,8 @@ private fun GameList(
 ) {
     val coroutineScope = rememberCoroutineScope()
 
-    var state by remember { mutableStateOf<EntityState<Pair<List<FinishedGame>, Int>, Nothing>>(EntityState.Loading) }
-    var previousGames by remember { mutableStateOf(emptyList<FinishedGame>()) }
+    var state by remember { mutableStateOf<EntityState<Pair<List<FinishedGameSnapshot>, Int>, Nothing>>(EntityState.Loading) }
+    var previousGames by remember { mutableStateOf(emptyList<FinishedGameSnapshot>()) }
     val history = (state as? EntityState.Data)?.value
     val games = history?.first ?: previousGames
     val totalGameCount = history?.second
@@ -221,12 +221,12 @@ private fun GameListCard(
     filter: RatedFilter,
     page: Int,
     totalGameCount: Int?,
-    state: EntityState<Pair<List<FinishedGame>, Int>, Nothing>,
-    games: List<FinishedGame>,
-    previewGame: FinishedGame?,
+    state: EntityState<Pair<List<FinishedGameSnapshot>, Int>, Nothing>,
+    games: List<FinishedGameSnapshot>,
+    previewGame: FinishedGameSnapshot?,
     onFilterChange: (RatedFilter) -> Unit,
     onPageChange: (Int) -> Unit,
-    onPreview: (FinishedGame) -> Unit,
+    onPreview: (FinishedGameSnapshot) -> Unit,
 ) {
     GameListShell(expanded = games.isNotEmpty()) {
         GameListHeader(filter, totalGameCount, onFilterChange)
@@ -251,13 +251,13 @@ private fun GameListShell(expanded: Boolean, content: @Composable () -> Unit) {
 
 @Composable
 private fun LoadedGameList(
-    games: List<FinishedGame>,
+    games: List<FinishedGameSnapshot>,
     page: Int,
     totalGameCount: Int?,
     loading: Boolean,
-    previewGame: FinishedGame?,
+    previewGame: FinishedGameSnapshot?,
     onPageChange: (Int) -> Unit,
-    onPreview: (FinishedGame) -> Unit,
+    onPreview: (FinishedGameSnapshot) -> Unit,
 ) {
     Div({ classes("relative", "flex", "min-h-0", "flex-1", "flex-col", "gap-4") }) {
         ScrollableView({ classes("flex-1", "pr-2") }) {
@@ -342,7 +342,7 @@ private fun EmptyGameState(filter: RatedFilter, page: Int, onPageChange: (Int) -
 }
 
 @Composable
-private fun GameRow(game: FinishedGame, previewing: Boolean, onPreview: () -> Unit) {
+private fun GameRow(game: FinishedGameSnapshot, previewing: Boolean, onPreview: () -> Unit) {
     Div({
         classes(
             "relative", "grid", "gap-4", "p-4", "transition-colors", "duration-200", "hover:bg-slate-800/20",
@@ -402,7 +402,7 @@ private fun GameRowPreviewIndicator() {
 }
 
 @Composable
-private fun GameRowActions(game: FinishedGame, previewing: Boolean, onPreview: () -> Unit) {
+private fun GameRowActions(game: FinishedGameSnapshot, previewing: Boolean, onPreview: () -> Unit) {
     Div({ classes("flex", "w-full", "flex-col", "items-stretch", "justify-end", "gap-2", "md:w-auto") }) {
         Anchor(AppRoute.FinishedGame(game.id), {
             classes(
@@ -444,8 +444,8 @@ private fun GameRowActions(game: FinishedGame, previewing: Boolean, onPreview: (
 
 @Composable
 private fun GamePreview(
-    game: FinishedGame,
-    positionedGame: EntityState<FinishedGameWithPosition, Nothing>,
+    game: FinishedGameSnapshot,
+    positionedGame: EntityState<FinishedGame, Nothing>,
     closing: Boolean,
     onClose: () -> Unit,
 ) {
@@ -478,7 +478,7 @@ private fun GamePreview(
 }
 
 @Composable
-private fun GamePreviewHeader(game: FinishedGame, onClose: () -> Unit) {
+private fun GamePreviewHeader(game: FinishedGameSnapshot, onClose: () -> Unit) {
     Div({
         classes(
             "absolute", "left-3", "top-3", "z-20", "min-w-0", "max-w-[calc(100%-4.5rem)]",

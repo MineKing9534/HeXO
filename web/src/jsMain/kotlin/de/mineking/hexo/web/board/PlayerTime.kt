@@ -11,8 +11,8 @@ import de.mineking.hexo.board.DEFAULT_MOVES_PER_TURN
 import de.mineking.hexo.board.take
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.TimeControl
-import de.mineking.hexo.game.model.game.FinishedGameWithPosition
-import de.mineking.hexo.game.model.game.GameWithPosition
+import de.mineking.hexo.game.model.game.FinishedGame
+import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.web.audio.SoundEffect
@@ -26,8 +26,8 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
-internal fun rememberPlayerClock(game: GameWithPosition, move: Int, player: Player): PlayerClock? {
-    if (game !is FinishedGameWithPosition) return (player as? GameSessionPlayer)?.clock
+internal fun rememberPlayerClock(game: Game, move: Int, player: Player): PlayerClock? {
+    if (game !is FinishedGame) return (player as? GameSessionPlayer)?.clock
 
     val selectedMove = move.coerceIn(0, game.moveCount)
     val clocks = remember(game, selectedMove) {
@@ -63,7 +63,7 @@ private fun CountdownWarning(remaining: Duration) {
     }
 }
 
-private fun reconstructPlayerTimes(game: FinishedGameWithPosition, move: Int): Map<CellOwner, Duration> {
+private fun reconstructPlayerTimes(game: FinishedGame, move: Int): Map<CellOwner, Duration> {
     val control = game.options.timeControl
     val initialTime = when (control) {
         TimeControl.Unlimited -> return emptyMap()

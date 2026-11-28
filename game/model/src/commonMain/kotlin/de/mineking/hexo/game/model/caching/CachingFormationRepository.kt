@@ -19,7 +19,8 @@ open class CachingFormationRepository(
     open val delegate: FormationRepository,
     config: CacheConfiguration<FormationId, Result<Formation, FormationQueryError>>,
 ) : FormationRepository {
-    override val url by delegate::url
+    override val url get() = delegate.url
+    override fun urlOf(id: FormationId) = delegate.urlOf(id)
 
     private val cache = InMemoryCache(config)
 

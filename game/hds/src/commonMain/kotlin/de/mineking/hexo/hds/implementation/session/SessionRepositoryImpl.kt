@@ -1,55 +1,56 @@
 package de.mineking.hexo.hds.implementation.session
 
-import de.mineking.hexo.game.model.session.DetailedSession
 import de.mineking.hexo.game.model.session.Session
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.session.SessionNotFoundError
-import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
 import de.mineking.hexo.game.model.session.SessionQueryError
 import de.mineking.hexo.game.model.session.SessionRepository
 import de.mineking.hexo.game.model.session.SessionSelector
+import de.mineking.hexo.game.model.session.SessionSnapshot
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.hds.implementation.appendPathSegments
 import de.mineking.hexo.hds.implementation.parseBodyOrNull
 import de.mineking.hexo.hds.implementation.socket.GameCellPlace
 import de.mineking.hexo.hds.implementation.socket.GameStateUpdated
 import de.mineking.hexo.hds.implementation.socket.HdsSocketClient
-import de.mineking.hexo.hds.implementation.socket.HdsSocketRequest
+import de.mineking.hexo.hds.implementation.socket.LobbyList
 import de.mineking.hexo.hds.implementation.socket.LobbyRemoved
 import de.mineking.hexo.hds.implementation.socket.LobbyUpdated
 import de.mineking.hexo.hds.implementation.socket.SessionUpdated
 import de.mineking.hexo.hds.implementation.socket.SessionWatchError
 import de.mineking.hexo.hds.implementation.socket.SessionWatchStarted
 import de.mineking.hexo.hds.implementation.utils.withLock
+import de.mineking.hexo.utils.socketio.client.connectAwait
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.utils.types.QueryResult
 import de.mineking.hexo.utils.types.successIfNotNullOrElse
-import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.call.body
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-private val logger = KotlinLogging.logger {}
 
 internal class SessionRepositoryImpl(private val client: HdsApiClient) : SessionRepository {
     override val url = "${client.publicUrl}/session"
 
-    override val sessions = MutableStateFlow(emptyMap<SessionId, ListSessionImpl>())
+    override val sessions = MutableStateFlow(emptyList<SessionSnapshot>())
 
-    private val sessionsLock = SynchronizedObject()
-    private val sessionFlows = mutableMapOf<SessionId, MutableStateFlow<EntityState<ObservedSessionImpl, SessionQueryError>>>()
+    private val observationsLock = SynchronizedObject()
 
-    private val requester = client.entityRequesterFactory.createEntityRequester<SessionId, Session?>(client.coroutineScope) { id ->
+    // Nonterminal entries retain identity for this client, including across idle periods.
+    // Evicting idle entries while callers retain their StateFlows would allow duplicate watches.
+    private val observations = mutableMapOf<SessionId, SessionObservation>()
+
+    private val requester = client.entityRequesterFactory.createEntityRequester<SessionId, SessionSnapshot?>(client.coroutineScope) { id ->
         val response = client.request("/session") {
             appendPathSegments(id.value)
         }
 
-        response.parseBodyOrNull<SessionDto, Session> {
+        response.parseBodyOrNull<SessionDto, SessionSnapshot> {
             RetrievedSessionImpl(client, it)
         }
     }
@@ -58,18 +59,45 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
         val response = client.request("/sessions")
         val lobbies = response.body<List<LobbyInfoDto>>()
 
-        lobbies.map { ListSessionImpl(client, it) }
+        lobbies.map { ListSessionImpl(client, it) }.sorted()
     }
 
     init {
-        client.client.socketClient?.run {
-            registerLobbyListeners()
-            registerSessionListeners()
+        val socket = client.client.socketClient
+        if (socket == null) {
+            populateLobbyList()
+        } else {
+            socket.registerLobbyListeners()
+            socket.registerSessionListeners()
+
+            // Connect socket if sessions are observed
+            client.coroutineScope.launch {
+                sessions.subscriptionCount.first { it > 0 }
+                socket.connectAwait()
+            }
         }
-        client.coroutineScope.launch { populateLobbyList() }
     }
 
-    override suspend fun getSessions(selector: SessionSelector): QueryResult<Session> {
+    private fun populateLobbyList() {
+        client.coroutineScope.launch {
+            sessions.value = listRequester.fetch(Unit)
+        }
+    }
+
+    private fun HdsSocketClient.registerLobbyListeners() {
+        listen<LobbyList> { (event) ->
+            sessions.value = event.lobbies.map { ListSessionImpl(client, it) }.sorted()
+        }
+        listen<LobbyUpdated> { (event) ->
+            val lobby = ListSessionImpl(client, event.data)
+            sessions.update { known -> (known.filterNot { it.id == event.id } + lobby).sorted() }
+        }
+        listen<LobbyRemoved> { (event) ->
+            sessions.update { known -> known.filterNot { it.id == event.id } }
+        }
+    }
+
+    override suspend fun getSessions(selector: SessionSelector): QueryResult<SessionSnapshot> {
         val sessions = listRequester.fetch(Unit)
             .filter {
                 val filter = selector.filter?.rated ?: return@filter true
@@ -80,159 +108,65 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
             .drop(selector.offset ?: 0)
             .take(selector.limit ?: Int.MAX_VALUE)
 
-        return object : QueryResult<Session>, Flow<Session> by result.asFlow() {
+        return object : QueryResult<SessionSnapshot>, Flow<SessionSnapshot> by result.asFlow() {
             override val totalCount = sessions.size
-        }
-    }
-
-    private suspend fun populateLobbyList() {
-        this.sessions.value = listRequester.fetch(Unit)
-            .associateBy { it.id }
-    }
-
-    private fun HdsSocketClient.registerLobbyListeners() {
-        listen<LobbyUpdated> { (event) ->
-            val newLobby = ListSessionImpl(client, event.data)
-            sessions.update { it + (event.id to newLobby) }
-        }
-        listen<LobbyRemoved> { (event) ->
-            sessions.update { it - event.id }
         }
     }
 
     override suspend fun getSession(id: SessionId) = requester.fetch(id)
         .successIfNotNullOrElse(SessionNotFoundError)
 
-    override fun observeSession(id: SessionId): StateFlow<EntityState<DetailedSession, SessionQueryError>> {
-        val socketClient = client.client.socketClient ?: error("Cannot observe sessions without a SocketIO connection")
-        var created = false
+    override fun observeSession(id: SessionId): StateFlow<EntityState<Session, SessionQueryError>> {
+        check(client.client.socketClient != null) { "Cannot observe sessions without a SocketIO connection" }
 
-        val flow = sessionsLock.withLock {
-            sessionFlows[id] ?: MutableStateFlow<EntityState<ObservedSessionImpl, SessionQueryError>>(EntityState.Loading).also {
-                sessionFlows[id] = it
-                created = true
+        val observation = observationsLock.withLock {
+            observations.getOrPut(id) {
+                SessionObservation(client, id) { removeObservation(id, it) }
             }
         }
-        if (created) {
-            logger.info { "Watching session ${id.value}..." }
-            socketClient.request(HdsSocketRequest.WatchSession(id))
+        // Lifecycle callbacks may acquire observationsLock, so start only after insertion and unlock.
+        observation.start()
+        return observation.flow
+    }
+
+    private fun removeObservation(id: SessionId, observation: SessionObservation) {
+        observationsLock.withLock {
+            if (observations[id] === observation) observations.remove(id)
         }
-        return flow
     }
 
-    private fun sessionFlow(id: SessionId) = sessionsLock.withLock { sessionFlows[id] }
-
-    private fun HdsSocketClient.cleanupSession(id: SessionId) {
-        request(HdsSocketRequest.UnwatchSession(id))
-        sessionsLock.withLock { sessionFlows -= id }
-    }
+    private fun observation(id: SessionId) = observationsLock.withLock { observations[id] }
 
     private fun HdsSocketClient.registerSessionListeners() {
-        registerSessionWatchStartedListener()
-        registerSessionWatchErrorListener()
-        registerSessionUpdatedListener()
-        registerGameCellPlaceListener()
-        registerGameStateUpdatedListener()
-    }
-
-    private fun HdsSocketClient.registerSessionWatchStartedListener() {
-        listen<SessionWatchStarted> { (event) ->
-            val flow = sessionFlow(event.session.id) ?: return@listen
-
-            logger.info { "Successfully joined session ${event.session.id.value}" }
-            flow.value = EntityState.Data(ObservedSessionImpl.of(
-                client = client,
-                dto = event.session,
-                gameState = event.gameState,
-            ))
+        listen<SessionWatchStarted> { event ->
+            observation(event.data.session.id)?.watchStarted(event.connectionId, event.data)
         }
-    }
 
-    private fun HdsSocketClient.registerSessionWatchErrorListener() {
-        listen<SessionWatchError> { (event) ->
-            val flow = sessionFlow(event.sessionId) ?: return@listen
-
-            logger.warn { "Failed to watch session ${event.sessionId.value}: ${event.message}" }
-            flow.value = EntityState.Error(SessionNotFoundError)
-            cleanupSession(event.sessionId)
+        listen<SessionWatchError> { event ->
+            observation(event.data.sessionId)?.watchFailed(event.connectionId, event.data.message)
         }
-    }
 
-    private fun HdsSocketClient.registerSessionUpdatedListener() {
-        listen<SessionUpdated> { (event) ->
-            val flow = sessionFlow(event.sessionId) ?: return@listen
-            var cleanup = false
-
-            flow.update { state ->
-                if (state !is EntityState.Data) {
-                    logger.warn { "Received session-updated event for unconnected session ${event.sessionId.value}" }
-                    return@update state
-                }
-
-                val session = ObservedSessionImpl.of(
-                    client = client,
-                    dto = state.value.dto.copy(
-                        state = event.session.state ?: state.value.dto.state,
-                        players = event.session.players ?: state.value.dto.players,
-                    ),
-                    gameState = state.value.gameState,
-                )
-
-                if (
-                    event.session.state is SessionStateDto.Finished &&
-                    session.players.all { it.connectionStatus == SessionPlayerConnectionStatus.Disconnected }
-                ) {
-                    cleanup = true
-                }
-
-                EntityState.Data(session)
-            }
-            if (cleanup) {
-                logger.info { "Session ${event.sessionId.value} removed because it has finished" }
-                cleanupSession(event.sessionId)
-            }
-        }
-    }
-
-    private fun HdsSocketClient.registerGameCellPlaceListener() {
-        listen<GameCellPlace> { (event) ->
-            val flow = sessionFlow(event.sessionId) ?: return@listen
-
-            flow.update { state ->
-                if (state !is EntityState.Data || event.sessionId != state.value.id) {
-                    logger.warn { "Received game-cell-place event for unconnected session ${event.sessionId.value}" }
-                    return@update state
-                }
-
-                val value = state.value as? ObservedGameSessionImpl ?: return@update state
-
-                EntityState.Data(ObservedSessionImpl.of(
-                    client = client,
-                    dto = value.dto,
-                    gameState = event.state.copy(
-                        cells = (value.gameState.cells ?: emptyList()) + event.cell,
-                        playerTiles = value.gameState.playerTiles,
-                    ),
+        listen<SessionUpdated> { event ->
+            observation(event.data.sessionId)?.update(event.connectionId) { snapshot ->
+                snapshot.copy(dto = snapshot.dto.copy(
+                    state = event.data.session.state ?: snapshot.dto.state,
+                    players = event.data.session.players ?: snapshot.dto.players,
                 ))
             }
         }
-    }
 
-    private fun HdsSocketClient.registerGameStateUpdatedListener() {
-        listen<GameStateUpdated> { (event) ->
-            val flow = sessionFlow(event.sessionId) ?: return@listen
-
-            flow.update { state ->
-                if (state !is EntityState.Data || event.sessionId != state.value.id) {
-                    logger.warn { "Received game-state event for unconnected session ${event.sessionId.value}" }
-                    return@update state
-                }
-
-                EntityState.Data(ObservedSessionImpl.of(
-                    client = client,
-                    dto = state.value.dto,
-                    gameState = event.gameState,
+        listen<GameCellPlace> { event ->
+            observation(event.data.sessionId)?.update(event.connectionId) { snapshot ->
+                snapshot.copy(gameState = event.data.state.copy(
+                    cells = (snapshot.gameState.cells ?: emptyList()) + event.data.cell,
+                    playerTiles = snapshot.gameState.playerTiles,
                 ))
+            }
+        }
+
+        listen<GameStateUpdated> { event ->
+            observation(event.data.sessionId)?.update(event.connectionId) { snapshot ->
+                snapshot.copy(gameState = event.data.gameState)
             }
         }
     }

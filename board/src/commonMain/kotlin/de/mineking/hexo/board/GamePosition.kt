@@ -42,6 +42,10 @@ data class GamePosition<out M : Move>(
 
     override val numberOfStates = moves.size
     override fun getState(index: Int) = take(index + 1).toBoard()
+
+    companion object {
+        fun <M : Move> empty() = emptyList<M>().toGamePosition()
+    }
 }
 
 fun <M : Move> GamePosition<M>.take(maxMoves: Int): GamePosition<M> {
@@ -80,6 +84,8 @@ operator fun <M : Move> GamePosition<M>.plus(other: GamePosition<M>): GamePositi
         movesPerTurn = other.movesPerTurn,
     )
 }
+
+operator fun <M : Move> GamePosition<M>.plus(move: M) = (moves + move).toGamePosition(movesPerTurn)
 
 private fun GamePosition<*>.remainingAfter(turn: Turn<*>, selectedMoves: Int): Int {
     val originalRemaining = nextTurn.placementsRemaining

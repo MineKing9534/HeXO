@@ -29,7 +29,7 @@ class GameReference(
         .orThrow { EntityNotFoundException() }
 }
 
-interface Game {
+interface GameSnapshot {
     val id: GameId
     val startedAt: Instant
     val result: GameResult?
@@ -39,11 +39,11 @@ interface Game {
     val players: List<Player>
 }
 
-fun Game.playerWithColor(color: CellOwner) = players.first { it.color == color }
+fun GameSnapshot.playerWithColor(color: CellOwner) = players.first { it.color == color }
 
-val Game.endedAt get() = result?.let { startedAt + it.duration }
+val GameSnapshot.finishedAt get() = result?.let { startedAt + it.duration }
 
-interface GameWithPosition : Game {
+interface Game : GameSnapshot {
     val position: GamePosition<GameMove>
 }
 

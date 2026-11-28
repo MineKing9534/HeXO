@@ -9,9 +9,18 @@ import de.mineking.hexo.game.model.profile.ProfileRatingHistory
 import de.mineking.hexo.game.model.profile.ProfileRatingHistoryPoint
 import de.mineking.hexo.game.model.profile.ProfileStatistics
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
+
+@Serializable
+data class ProfileReferenceDto(
+    val id: ProfileId?,
+    val discordId: DiscordUserId?,
+    val displayName: String,
+    val avatarUrl: String?,
+)
 
 @Serializable
 data class ProfileDto(
@@ -28,6 +37,7 @@ data class ProfileStatisticsDto(
     override val totalGames: ProfileGameStatisticsDto,
     override val ratedGames: ProfileGameStatisticsWithStreakDto,
 ) : ProfileStatistics {
+    @Transient
     override val rating: ProfileRatingHistory = DummyRatingHistory()
 }
 

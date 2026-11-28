@@ -2,14 +2,15 @@ package de.mineking.hexo.hds.implementation.session
 
 import de.mineking.hexo.board.CellCoordinate
 import de.mineking.hexo.board.CellOwner
+import de.mineking.hexo.board.GamePosition
 import de.mineking.hexo.board.toGamePosition
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileId
-import de.mineking.hexo.game.model.session.DetailedSession
 import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.RatingAdjustment
@@ -17,6 +18,7 @@ import de.mineking.hexo.game.model.session.Session
 import de.mineking.hexo.game.model.session.SessionGame
 import de.mineking.hexo.game.model.session.SessionPlayer
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
+import de.mineking.hexo.game.model.session.SessionSnapshot
 import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.game.model.session.SessionTurn
 import de.mineking.hexo.game.model.session.hasStarted
@@ -28,10 +30,9 @@ import de.mineking.hexo.hds.implementation.game.GameResultDto
 import de.mineking.hexo.hds.implementation.game.PlayerImpl
 import de.mineking.hexo.hds.implementation.game.TournamentMatchSnapshotDto
 import de.mineking.hexo.hds.implementation.game.toModel
-import de.mineking.hexo.utils.types.urlOf
 import kotlin.time.Duration
 
-internal abstract class BaseSessionImpl : Session {
+internal abstract class BaseSessionImpl : SessionSnapshot {
     internal abstract val client: HdsApiClient
 
     override val url get() = client.sessionRepository.urlOf(id)
@@ -77,28 +78,31 @@ internal class RetrievedSessionImpl(
     override val players = createPlayerList(client, dto.tournament, dto.players)
 }
 
-internal abstract class ObservedSessionImpl : BaseSessionImpl(), DetailedSession {
-    internal abstract val dto: SessionDto
-    internal abstract val gameState: SessionGameStateDto
+private class MissingSessionPlayerException : RuntimeException("Session player is unavailable")
 
+internal fun <T : Session> terminalSessionOrNull(construct: () -> T): T? = try {
+    construct()
+} catch (_: MissingSessionPlayerException) {
+    null
+}
+
+internal abstract class ObservedSessionImpl : BaseSessionImpl(), Session {
     companion object {
         internal fun of(
             client: HdsApiClient,
             dto: SessionDto,
             gameState: SessionGameStateDto,
-        ) = when {
-            dto.state is SessionStateDto.Lobby -> ObservedLobbySessionImpl(client, dto, dto.state, gameState)
-            dto.state is SessionStateDto.GameSessionState -> ObservedGameSessionImpl(client, dto, dto.state, gameState)
-            else -> error("impossible")
+        ) = when (dto.state) {
+            is SessionStateDto.Lobby -> ObservedLobbySessionImpl(client, dto, dto.state)
+            is SessionStateDto.GameSessionState -> ObservedGameSessionImpl(client, dto, dto.state, gameState)
         }
     }
 }
 
 internal class ObservedLobbySessionImpl(
     override val client: HdsApiClient,
-    override val dto: SessionDto,
+    dto: SessionDto,
     stateDto: SessionStateDto.Lobby,
-    override val gameState: SessionGameStateDto,
 ) : ObservedSessionImpl() {
     override val id = dto.id
     override val createdAt = stateDto.createdAt
@@ -110,13 +114,13 @@ internal class ObservedLobbySessionImpl(
     override val players = createPlayerList(client, dto.tournament, dto.players)
 }
 
-internal class ObservedGameSessionImpl(
+private class ObservedGameSessionImpl(
     override val client: HdsApiClient,
-    override val dto: SessionDto,
+    dto: SessionDto,
     stateDto: SessionStateDto.GameSessionState,
-    override val gameState: SessionGameStateDto,
+    gameState: SessionGameStateDto,
 ) : ObservedSessionImpl(), GameSession {
-    internal fun getPlayerById(id: PlayerId) = players.first { it.id == id }
+    fun getPlayerById(id: PlayerId) = players.firstOrNull { it.id == id } ?: throw MissingSessionPlayerException()
 
     override val id = dto.id
     override val gameOptions = dto.gameOptions
@@ -125,7 +129,7 @@ internal class ObservedGameSessionImpl(
     override val createdAt = stateDto.createdAt
     override val startedAt = stateDto.startedAt
 
-    override val players = dto.players.mapIndexed { index, data ->
+    override val players = dto.players.ifEmpty { throw MissingSessionPlayerException() }.mapIndexed { index, data ->
         val color = gameState.playerTiles?.get(data.id)?.color ?: CellOwner.entries[index]
 
         GameSessionPlayerImpl(
@@ -139,34 +143,51 @@ internal class ObservedGameSessionImpl(
                     else -> error("Inconsistent tournament snapshot")
                 }
             },
-            clock = playerClock(data.id, stateDto),
+            clock = playerClock(data.id, stateDto, gameState),
         )
     }
 
     override val state = when (stateDto) {
-        is SessionStateDto.InGame -> object : SessionState.Detailed.InGame {
-            override val currentTurn = SessionTurn(
-                player = getPlayerById(gameState.currentTurnPlayerId!!),
-                placementsRemaining = gameState.placementsRemaining,
-                clock = getPlayerById(gameState.currentTurnPlayerId).clock as? PlayerClock.Running,
-            )
+        is SessionStateDto.InGame -> {
+            val player = getPlayerById(gameState.currentTurnPlayerId!!)
+            object : SessionState.Detailed.InGame {
+                override fun canAbort() = tournament != null && game.position.moves.size <= 3
+                override val currentTurn = SessionTurn(
+                    player = player,
+                    placementsRemaining = gameState.placementsRemaining,
+                    clock = player.clock as? PlayerClock.Running,
+                )
+            }
         }
 
         is SessionStateDto.Finished -> object : SessionState.Detailed.Finished {
-            override val result = GameResultDto(
-                winningPlayerId = stateDto.winningPlayerId,
-                abortedByPlayerId = stateDto.abortedByPlayerId,
-                duration = stateDto.finishedAt - stateDto.startedAt,
-                reason = stateDto.finishReason,
-            ).toModel(players)
+            override val result = try {
+                GameResultDto(
+                    winningPlayerId = stateDto.winningPlayerId,
+                    abortedByPlayerId = stateDto.abortedByPlayerId,
+                    duration = stateDto.finishedAt - stateDto.startedAt,
+                    reason = stateDto.finishReason,
+                ).toModel(players)
+            } catch (_: NoSuchElementException) {
+                throw MissingSessionPlayerException()
+            }
 
             override val rematchAcceptedPlayers = stateDto.rematchAcceptedPlayerIds.map { getPlayerById(it) }
         }
     }
 
-    override val game: SessionGame = SessionGameImpl(this)
+    override val game: SessionGame = SessionGameImpl(
+        session = this,
+        id = stateDto.gameId,
+        position = gameState.cells!!.map { move ->
+            GameMove(
+                coordinate = CellCoordinate(move.q, move.r),
+                player = getPlayerById(move.occupiedBy),
+            )
+        }.toGamePosition(),
+    )
 
-    private fun playerClock(playerId: PlayerId, state: SessionStateDto.GameSessionState): PlayerClock? {
+    private fun playerClock(playerId: PlayerId, state: SessionStateDto.GameSessionState, gameState: SessionGameStateDto): PlayerClock? {
         val control = gameOptions.timeControl
         if (control is TimeControl.Unlimited) return null
 
@@ -204,19 +225,16 @@ internal class GameSessionPlayerImpl(
     override val connectionStatus = dto.connectionStatus
 }
 
-private class SessionGameImpl(session: ObservedGameSessionImpl) : SessionGame {
-    override val id = (session.dto.state as SessionStateDto.GameSessionState).gameId
+private class SessionGameImpl(
+    session: ObservedGameSessionImpl,
+    override val id: GameId,
+    override val position: GamePosition<GameMove>,
+) : SessionGame {
     override val startedAt = session.startedAt
     override val result = (session.state as? SessionState.Detailed.Finished)?.result
-    override val options = session.dto.gameOptions
+    override val options = session.gameOptions
     override val players = session.players
     override val tournament = session.tournament
-    override val position = session.gameState.cells!!.map { move ->
-        GameMove(
-            coordinate = CellCoordinate(move.q, move.r),
-            player = session.getPlayerById(move.occupiedBy),
-        )
-    }.toGamePosition()
 }
 
 private fun createPlayerList(

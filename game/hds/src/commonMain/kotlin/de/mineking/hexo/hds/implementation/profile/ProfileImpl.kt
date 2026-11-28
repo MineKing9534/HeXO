@@ -8,7 +8,6 @@ import de.mineking.hexo.game.model.profile.ProfileWithStatistics
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.utils.types.EntityNotFoundException
 import de.mineking.hexo.utils.types.orThrow
-import de.mineking.hexo.utils.types.urlOf
 
 internal class ProfileImpl(
     private val client: HdsApiClient,

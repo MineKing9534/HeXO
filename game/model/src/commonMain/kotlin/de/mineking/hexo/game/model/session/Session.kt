@@ -1,9 +1,9 @@
 package de.mineking.hexo.game.model.session
 
 import de.mineking.hexo.game.model.PlayerClock
+import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameResult
-import de.mineking.hexo.game.model.game.GameWithPosition
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.TournamentMatchSnapshot
 import de.mineking.hexo.utils.types.Entity
@@ -44,10 +44,14 @@ sealed interface SessionState {
         }
     }
 
-    data object Lobby : Detailed
+    data object Lobby : JoinedSessionState
 
     sealed interface InGame : SessionState {
-        companion object : InGame
+        fun canAbort(): Boolean
+
+        companion object : InGame {
+            override fun canAbort() = false
+        }
     }
 
     sealed interface Finished : SessionState {
@@ -55,7 +59,22 @@ sealed interface SessionState {
     }
 }
 
-interface Session : Entity<SessionId> {
+interface SessionCreation : Comparable<SessionCreation> {
+    val createdAt: Instant
+    val startedAt: Instant?
+
+    /** Non-started sessions first, then newest-created first within each group. */
+    override fun compareTo(other: SessionCreation) = compareValuesBy(
+        other,
+        this,
+        { !it.hasStarted() },
+        { it.createdAt },
+    )
+}
+
+fun SessionCreation.hasStarted() = startedAt != null
+
+interface SessionSnapshot : Entity<SessionId>, SessionCreation {
     override val id: SessionId
     override val url: String
     val gameOptions: GameOptions
@@ -64,19 +83,17 @@ interface Session : Entity<SessionId> {
     val players: List<SessionPlayer>
     val state: SessionState
 
-    val createdAt: Instant
-    val startedAt: Instant?
+    override val createdAt: Instant
+    override val startedAt: Instant?
 
-    fun observe(): StateFlow<EntityState<DetailedSession, SessionQueryError>>
+    fun observe(): StateFlow<EntityState<Session, SessionQueryError>>
 }
 
-fun Session.hasStarted() = startedAt != null
-
-interface DetailedSession : Session {
+interface Session : SessionSnapshot {
     override val state: SessionState.Detailed
 }
 
-interface GameSession : DetailedSession {
+interface GameSession : Session {
     override val players: List<GameSessionPlayer>
     override val state: SessionState.Game
 
@@ -113,7 +130,7 @@ data class SessionTurn(
     val clock: PlayerClock.Running?,
 )
 
-interface SessionGame : GameWithPosition {
+interface SessionGame : Game {
     override val players: List<GameSessionPlayer>
 
     override val moveCount get() = position.moves.size

@@ -28,7 +28,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.leftJoin
 import org.jetbrains.exposed.v1.core.stringParam
 
-class ProfileService(private val database: DatabaseManager) {
+class ProfileRepository(private val database: DatabaseManager) {
     private fun ResultRow.mapToStatistics() = ProfileStatisticsDto(
         totalGames = ProfileGameStatisticsDto(
             total = this[ProfileStatisticsTable.totalGames],

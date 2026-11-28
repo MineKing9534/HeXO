@@ -1,8 +1,8 @@
 package de.mineking.hexo.game.implementation.client.profile
 
+import de.mineking.hexo.game.implementation.client.AuthenticationException
 import de.mineking.hexo.game.implementation.client.HmdApiClient
 import de.mineking.hexo.game.implementation.client.appendPathSegments
-import de.mineking.hexo.game.implementation.client.isAuthenticationError
 import de.mineking.hexo.game.implementation.protocol.ProfileDto
 import de.mineking.hexo.game.implementation.protocol.ProfileStatisticsDto
 import de.mineking.hexo.game.model.profile.Profile
@@ -79,8 +79,11 @@ internal class ProfileRepositoryImpl(
     }
 
     private suspend fun fetchCurrentProfile(): Result<Profile, ProfileQueryError> {
-        val response = client.request("/profiles/@me")
-        if (response.status.isAuthenticationError()) return Result.Error(ProfileNotFoundError)
+        val response = try {
+            client.request("/profiles/@me")
+        } catch (_: AuthenticationException) {
+            return Result.Error(ProfileNotFoundError)
+        }
 
         return response.body<Result<ProfileDto, ProfileQueryError>>()
             .map { ProfileImpl(client, it) }

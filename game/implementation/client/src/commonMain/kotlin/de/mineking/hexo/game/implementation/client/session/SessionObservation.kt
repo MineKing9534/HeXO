@@ -1,0 +1,134 @@
+package de.mineking.hexo.game.implementation.client.session
+
+import de.mineking.hexo.game.implementation.client.HmdApiClient
+import de.mineking.hexo.game.implementation.protocol.SessionAccessDto
+import de.mineking.hexo.game.implementation.protocol.SessionDto
+import de.mineking.hexo.game.implementation.protocol.SessionSocketUnwatchRequest
+import de.mineking.hexo.game.implementation.protocol.SessionSocketWatchRequest
+import de.mineking.hexo.game.implementation.protocol.SessionStateDto
+import de.mineking.hexo.game.model.session.GameSession
+import de.mineking.hexo.game.model.session.JoinedSession
+import de.mineking.hexo.game.model.session.Session
+import de.mineking.hexo.game.model.session.SessionId
+import de.mineking.hexo.game.model.session.SessionNotFoundError
+import de.mineking.hexo.game.model.session.SessionQueryError
+import de.mineking.hexo.utils.types.EntityState
+import de.mineking.hexo.utils.types.ObservationUpdate
+import de.mineking.hexo.utils.types.Result
+import de.mineking.hexo.utils.types.SharedEntityObservation
+import de.mineking.hexo.utils.types.isSuccess
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+
+/** Session snapshots and protocol conversion; watch lifetime is shared with HDS. */
+internal class SessionObservation(
+    private val client: HmdApiClient,
+    private val socket: SessionSocketClient,
+    private val id: SessionId,
+    onUpdate: (Session) -> Unit,
+    onClosed: () -> Unit,
+) {
+    private var snapshot: SessionDto? = null
+    private var lastData: Session? = null
+    private val closed get() = snapshot?.closed == true
+    private val observation = SharedEntityObservation<Session, SessionQueryError>(
+        scope = client.coroutineScope,
+        connections = {
+            combine(socket.connected, socket.connectionId) { connected, generation -> generation.takeIf { connected } }
+        },
+        isConnected = { socket.connected.value && socket.connectionId.value == it },
+        watch = ::requestSnapshot,
+        unwatch = { unwatch() },
+        onUpdate = onUpdate,
+        onClosed = onClosed,
+    )
+    val flow = observation.flow
+
+    fun start() = observation.start()
+
+    fun joinedUpdates(): Flow<EntityState<JoinedSession, SessionQueryError>> = observation.updates().map { state ->
+        when (state) {
+            is EntityState.Data -> when (val session = state.value) {
+                is JoinedSession -> EntityState.Data(session)
+                else -> EntityState.Failed(IllegalStateException("Session access is no longer joined"))
+            }
+            is EntityState.Error -> state
+            is EntityState.Failed -> state
+            is EntityState.Loading -> state
+        }
+    }
+
+    fun update(generation: Long, dto: SessionDto) {
+        val update = reduce(dto)
+        observation.update(generation) { update }
+    }
+
+    fun acknowledge(generation: Long, dto: SessionDto) {
+        start()
+        val update = reduce(dto, refineTerminal = true)
+        observation.cache(generation) {
+            if (closed) unwatch()
+            update
+        }
+    }
+
+    private fun requestSnapshot(generation: Long, version: Long): Deferred<Unit> = client.coroutineScope.async(start = CoroutineStart.UNDISPATCHED) {
+        val result = socket.requestAwait<Result<SessionDto, SessionQueryError>>(SessionSocketWatchRequest(id))
+        currentCoroutineContext().ensureActive()
+        if (result.isSuccess()) {
+            val update = reduce(result.value)
+            observation.update(generation) { update }
+        } else {
+            observation.error(generation, version, EntityState.Error(result.error))
+        }
+    }
+
+    private fun unwatch() {
+        try {
+            socket.request(SessionSocketUnwatchRequest(id))
+        } catch (_: IllegalStateException) {
+            // The physical connection closed before cleanup could be queued.
+        }
+    }
+
+    // Revisions and joined access are independent of acknowledgement order.
+    private fun reduce(incoming: SessionDto, refineTerminal: Boolean = false): ObservationUpdate<Session, SessionQueryError>? {
+        require(incoming.id == id) { "Session acknowledgement changed session" }
+        val previous = snapshot
+
+        if (previous != null && incoming.revision < previous.revision && previous.access == incoming.access) return null
+        if (previous?.closed == true && !refineTerminal) return null
+
+        val access = (incoming.access as? SessionAccessDto.Joined) ?: (previous?.access as? SessionAccessDto.Joined) ?: incoming.access
+        val result = previous?.takeIf { it.revision > incoming.revision || (it.closed && !incoming.closed) } ?: incoming
+        val session = selectSession(result, access)
+        snapshot = result.copy(access = access)
+        lastData = session
+        return ObservationUpdate(
+            session?.let { EntityState.Data(it) } ?: EntityState.Error(SessionNotFoundError),
+            terminal = result.closed,
+        )
+    }
+
+    private fun selectSession(result: SessionDto, access: SessionAccessDto): Session? =
+        when {
+            result.closed && result.isValidTerminalGame() -> terminalSessionOrNull { createSession(result) }
+            result.closed -> lastData as? GameSession
+            else -> createSession(result.copy(access = access))
+        }
+
+    private fun createSession(dto: SessionDto): Session = when (val access = dto.access) {
+        is SessionAccessDto.Joined -> JoinedSessionImpl.of(client, dto, access.playerId, socket)
+        is SessionAccessDto.Joinable -> JoinableSessionImpl.of(client, dto)
+        is SessionAccessDto.Spectator -> SessionImpl.of(client, dto)
+    }
+
+    private fun SessionDto.isValidTerminalGame() =
+        state is SessionStateDto.Game && startedAt != null && game != null && players.isNotEmpty()
+}

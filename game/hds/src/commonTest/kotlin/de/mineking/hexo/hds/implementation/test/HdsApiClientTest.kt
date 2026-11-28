@@ -1,5 +1,7 @@
-package de.mineking.hexo.hds.implementation
+package de.mineking.hexo.hds.implementation.test
 
+import de.mineking.hexo.hds.implementation.HdsApiClient
+import de.mineking.hexo.hds.implementation.HdsHttpClient
 import de.mineking.hexo.utils.types.EntityRequestException
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngineBase

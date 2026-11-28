@@ -17,9 +17,9 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideHandshake
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideOctagonX
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideWifiOff
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
+import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameResult
-import de.mineking.hexo.game.model.game.GameWithPosition
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.GameSessionPlayer
@@ -63,7 +63,7 @@ fun SessionFinishedOverlay(session: GameSession, state: SessionState.Detailed.Fi
 
 @Composable
 fun FinishedGameOverlay(
-    game: GameWithPosition,
+    game: Game,
     result: GameResult = requireNotNull(game.result),
     rematchAcceptedPlayers: List<Player> = emptyList(),
 ) {
@@ -199,7 +199,7 @@ private fun ExpandedFinishedTitle(result: GameResult) {
 @Composable
 private fun SessionFinishedOverlayBody(
     collapsed: Boolean,
-    game: GameWithPosition,
+    game: Game,
     result: GameResult,
     rematchAcceptedPlayers: List<Player>,
 ) {
@@ -235,7 +235,7 @@ private fun SessionFinishedOverlayBody(
 
 @Composable
 private fun SessionFinishedMatchup(
-    game: GameWithPosition,
+    game: Game,
     result: GameResult,
     rematchAcceptedPlayers: List<Player>,
 ) {
@@ -252,7 +252,7 @@ private fun SessionFinishedMatchup(
 }
 
 @Composable
-private fun SessionFinishedResultSummary(game: GameWithPosition, result: GameResult) {
+private fun SessionFinishedResultSummary(game: Game, result: GameResult) {
     Div({
         classes(
             "grid", "border-t", "border-slate-800", "bg-slate-950/25",
@@ -278,7 +278,7 @@ private fun SessionFinishedResultSummary(game: GameWithPosition, result: GameRes
 @Composable
 private fun SessionFinishedPlayerCard(
     player: Player,
-    game: GameWithPosition,
+    game: Game,
     result: GameResult,
     rematchAccepted: Boolean,
 ) {
