@@ -34,23 +34,32 @@ data class DashPattern(val dashLength: Float, val gapLength: Float) {
     fun toFloatArray() = floatArrayOf(dashLength, gapLength)
 }
 
-enum class LineStyle {
-    Solid {
+sealed class LineStyle(val rounded: Boolean) {
+    class Solid(rounded: Boolean = true) : LineStyle(rounded) {
         override fun dashPattern(strokeWidth: Float): DashPattern? = null
-    },
-    Dashed {
+    }
+
+    class Dashed(
+        rounded: Boolean = true,
+        val dashLength: Float = 1.5f,
+        val gapLength: Float = 3f,
+    ) : LineStyle(rounded) {
+        init {
+            require(dashLength.isFinite() && dashLength > 0f) { "Dash length must be positive and finite" }
+            require(gapLength.isFinite() && gapLength > 0f) { "Gap length must be positive and finite" }
+        }
+
         override fun dashPattern(strokeWidth: Float): DashPattern? {
             if (strokeWidth <= 0f) return null
-            return DashPattern(dashLength = strokeWidth * 1.5f, gapLength = strokeWidth * 3f)
+            return DashPattern(dashLength = strokeWidth * dashLength, gapLength = strokeWidth * gapLength)
         }
-    },
-    ;
+    }
 
     abstract fun dashPattern(strokeWidth: Float): DashPattern?
 }
 
 interface RenderingBackend {
-    fun drawLine(from: Point, to: Point, stroke: Stroke, outline: Stroke? = null, style: LineStyle = LineStyle.Solid)
+    fun drawLine(from: Point, to: Point, stroke: Stroke, outline: Stroke? = null, style: LineStyle = LineStyle.Solid())
     fun drawPolygon(shape: Polygon, color: Color, outline: Stroke? = null, borderRadius: Float = 0f)
     fun drawString(point: Point, text: String, maxWidth: Double, fontSize: Float, font: FontType, color: Color)
 }

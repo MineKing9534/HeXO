@@ -21,8 +21,10 @@ class TytoTheme(
     val emptyCellBorderColor: Color,
     val occupiedCellBorderColor: Color,
     override val playerXColor: Color,
+    val playerXHighlightColor: Color,
     override val playerOColor: Color,
-    val lineHighlightColor: Color = Color.rgb(0xa78bfa),
+    val playerOHighlightColor: Color,
+    val neutralHighlightColor: Color,
 ) : BaseTheme() {
     companion object {
         val Default = TytoTheme(
@@ -33,7 +35,10 @@ class TytoTheme(
             emptyCellBorderColor = Color.rgb(0x2e2a1d),
             occupiedCellBorderColor = Color.rgb(0x3a423f),
             playerXColor = Color.rgb(0xf08a3c),
+            playerXHighlightColor = Color.rgb(0xf25960),
             playerOColor = Color.rgb(0x3fb6d9),
+            playerOHighlightColor = Color.rgb(0x5097f2),
+            neutralHighlightColor = Color.rgb(0xc787d4),
         )
     }
 
@@ -54,9 +59,9 @@ class TytoTheme(
     }
 
     fun CellOwner?.highlightColor() = when (this) {
-        CellOwner.X -> playerXColor.darker(0.25)
-        CellOwner.O -> playerOColor.darker(0.25)
-        null -> lineHighlightColor
+        CellOwner.X -> playerXHighlightColor
+        CellOwner.O -> playerOHighlightColor
+        null -> neutralHighlightColor
     }
 }
 
@@ -138,8 +143,8 @@ class TytoRenderer(
         backend.drawLine(
             from = start,
             to = end,
-            stroke = Stroke(color.withAlpha(196), borderThickness * 2),
-            style = LineStyle.Dashed,
+            stroke = Stroke(color.withAlpha(220), borderThickness * 6),
+            style = LineStyle.Dashed(rounded = false, dashLength = 2f, gapLength = 2f),
         )
 
         setOf(start, end).forEach { point ->

@@ -76,11 +76,11 @@ class AwtRenderingBackend(private val graphics: Graphics2D) : RenderingBackend {
         val segment = Line2D.Double(from.x, from.y, to.x, to.y)
 
         val dashPattern = if (from == to) null else style.dashPattern(stroke.width)
-        val inner = segment.stroke(stroke.width, dashPattern)
+        val inner = segment.stroke(stroke.width, dashPattern, style.rounded)
         drawLinePart(inner, stroke.color)
 
         if (outline != null) {
-            val ring = segment.stroke(stroke.width + outline.width, dashPattern).apply {
+            val ring = segment.stroke(stroke.width + outline.width, dashPattern, style.rounded).apply {
                 subtract(inner)
             }
 
@@ -175,10 +175,10 @@ class AwtRenderingBackend(private val graphics: Graphics2D) : RenderingBackend {
         graphics.composite = composite
     }
 
-    private fun Line2D.Double.stroke(width: Float, dashPattern: DashPattern?) = Area(
+    private fun Line2D.Double.stroke(width: Float, dashPattern: DashPattern?, rounded: Boolean) = Area(
         BasicStroke(
             width,
-            BasicStroke.CAP_ROUND,
+            if (rounded) BasicStroke.CAP_ROUND else BasicStroke.CAP_BUTT,
             BasicStroke.JOIN_ROUND,
             10f,
             dashPattern?.toFloatArray(),
