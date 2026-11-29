@@ -35,10 +35,10 @@ class TytoTheme(
             emptyCellBorderColor = Color.rgb(0x2e2a1d),
             occupiedCellBorderColor = Color.rgb(0x3a423f),
             playerXColor = Color.rgb(0xf08a3c),
-            playerXHighlightColor = Color.rgb(0xf25960),
+            playerXHighlightColor = Color.rgb(0xfa3740),
             playerOColor = Color.rgb(0x3fb6d9),
-            playerOHighlightColor = Color.rgb(0x5097f2),
-            neutralHighlightColor = Color.rgb(0xc787d4),
+            playerOHighlightColor = Color.rgb(0x2377e6),
+            neutralHighlightColor = Color.rgb(0xbb66cc),
         )
     }
 
