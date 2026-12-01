@@ -291,7 +291,7 @@ fun Sandbox(boardViewManager: SandboxBoardViewManager) {
 
     SandboxSounds(boardViewManager.board)
 
-    Div({ classes("min-h-0", "min-w-0", "flex-1", "flex", "flex-col", "md:flex-row") }) {
+    Div({ classes("relative", "min-h-0", "min-w-0", "flex-1", "flex", "flex-col", "md:flex-row") }) {
         Div({ classes("min-h-0", "min-w-0", "flex-1", "flex", "p-3", "md:p-6") }) {
             SandboxBoardPane(
                 boardViewManager = boardViewManager,

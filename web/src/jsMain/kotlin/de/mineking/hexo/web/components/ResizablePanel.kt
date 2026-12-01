@@ -15,34 +15,131 @@ import org.w3c.dom.HTMLDivElement
 import org.w3c.dom.events.EventListener
 import org.w3c.dom.events.MouseEvent
 
+internal const val COLLAPSED_HEIGHT = 8.0
+internal const val DEFAULT_DRAWER_HEIGHT = 75.0
+private const val MIN_EXPANDED_HEIGHT = 20.0
+private const val MAX_DRAWER_HEIGHT = 85.0
+private const val FLING_VELOCITY = 0.5
+private const val COLLAPSE_FLING_VELOCITY = 0.3
+
+private class MobileDrawerState {
+    var expanded by mutableStateOf(false)
+    var height by mutableStateOf(DEFAULT_DRAWER_HEIGHT)
+    var dragging by mutableStateOf(false)
+    var snapInstant by mutableStateOf(false)
+
+    fun toggle() {
+        if (expanded) {
+            expanded = false
+        } else {
+            height = height.coerceAtLeast(MIN_EXPANDED_HEIGHT)
+            expanded = true
+        }
+    }
+
+    fun resize(height: Double) {
+        this.height = height.coerceIn(COLLAPSED_HEIGHT, MAX_DRAWER_HEIGHT)
+        expanded = this.height > COLLAPSED_HEIGHT
+    }
+
+    fun finishDrag(velocity: Double) {
+        dragging = false
+        snapInstant = velocity >= FLING_VELOCITY || velocity <= -COLLAPSE_FLING_VELOCITY
+        if (snapInstant) window.setTimeout({ snapInstant = false }, 100)
+        when {
+            velocity >= FLING_VELOCITY -> {
+                height = MAX_DRAWER_HEIGHT
+                expanded = true
+            }
+            velocity <= -COLLAPSE_FLING_VELOCITY -> expanded = false
+            height < MIN_EXPANDED_HEIGHT -> expanded = false
+            else -> {
+                height = height.coerceAtLeast(MIN_EXPANDED_HEIGHT)
+                expanded = true
+            }
+        }
+    }
+}
+
+private fun panelClasses(drawer: MobileDrawerState, mobileDrawer: Boolean) = buildList {
+    if (!mobileDrawer) return@buildList
+    addAll(
+        listOf(
+            "absolute", "inset-x-0", if (drawer.expanded) "z-30" else "z-10",
+            "flex", "w-full", "shrink-0", "flex-col", "overflow-hidden", "overscroll-none",
+            "border", "border-slate-700/70", "bg-slate-950/95", "px-4",
+            "shadow-[0_-16px_48px_rgba(0,0,0,0.5)]", "backdrop-blur-xl", "transition-[height]",
+            drawerTransitionClass(drawer), "ease-out", "max-h-[calc(100dvh-8rem)]", "rounded-t-3xl",
+            "bottom-0",
+        ),
+    )
+    if (drawer.expanded) {
+        addAll(listOf("h-(--mobile-drawer-height)", "pt-3", "pb-[max(1rem,env(safe-area-inset-bottom))]"))
+    } else {
+        addAll(listOf("h-11", "pt-1"))
+    }
+}
+
+private fun drawerTransitionClass(drawer: MobileDrawerState) = when {
+    drawer.dragging || drawer.snapInstant -> "duration-0"
+    !drawer.expanded -> "duration-50"
+    else -> "duration-100"
+}
+
+@Composable
+private fun PanelContent(
+    mobileDrawer: Boolean,
+    drawerExpanded: Boolean,
+    content: ContentBuilder<HTMLDivElement>,
+) {
+    Div({
+        classes("flex", "min-h-0", "flex-1", "flex-col", "transition-opacity", "duration-100")
+        if (mobileDrawer && !drawerExpanded) {
+            classes("pointer-events-none", "opacity-0", "md:pointer-events-auto", "md:opacity-100", "hidden", "md:flex")
+        }
+    }) {
+        content(this)
+    }
+}
+
 @Composable
 fun ResizableTrailingPanel(
     defaultWidth: Int,
     minWidth: Int,
     maxWidth: Int,
     attrs: AttrBuilderContext<HTMLDivElement>,
+    mobileDrawer: Boolean = false,
     content: ContentBuilder<HTMLDivElement>,
 ) {
     var width by remember { mutableStateOf(defaultWidth) }
     var resizing by remember { mutableStateOf(false) }
+    val drawer = remember { MobileDrawerState() }
 
-    ResizeEffect(
-        resizing = resizing,
-        minWidth = minWidth,
-        maxWidth = maxWidth,
-        onResize = { width = it },
-        onResizeEnd = { resizing = false },
-    )
+    ResizeEffect(resizing, minWidth, maxWidth, { width = it }, { resizing = false })
 
     Div({
         attrs()
-        attr("style", "--sidebar-width: ${width}px")
+        style {
+            property("--sidebar-width", "${width}px")
+            if (mobileDrawer) property("--mobile-drawer-height", "${drawer.height}dvh")
+        }
+        classes(*panelClasses(drawer, mobileDrawer).toTypedArray())
     }) {
         ResizeHandle(resizing) { event ->
             event.preventDefault()
             resizing = true
         }
-        content(this)
+        if (mobileDrawer) {
+            MobileDrawerHandle(
+                expanded = drawer.expanded,
+                onClick = drawer::toggle,
+                onDragStart = { drawer.dragging = true },
+                onDrag = drawer::resize,
+                onDragEnd = drawer::finishDrag,
+                onDragCancel = { drawer.dragging = false },
+            )
+        }
+        PanelContent(mobileDrawer, drawer.expanded, content)
     }
 }
 

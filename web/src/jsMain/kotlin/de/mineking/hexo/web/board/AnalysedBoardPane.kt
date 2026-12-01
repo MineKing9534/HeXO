@@ -90,8 +90,8 @@ private fun AnalyzerStatusDisplay(
         onSelectedDefenseIndexChange = onSelectedDefenseIndexChange,
         attrs = {
             classes(
-                "absolute", "right-3", "bottom-28",
-                "sm:right-4", "sm:top-4", "sm:bottom-auto",
+                "absolute", "right-3", "top-3",
+                "sm:right-4", "sm:top-4",
             )
         },
     ) {

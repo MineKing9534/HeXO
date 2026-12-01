@@ -70,11 +70,12 @@ fun Sidebar(
         defaultWidth = DEFAULT_SIDEBAR_WIDTH,
         minWidth = MIN_SIDEBAR_WIDTH,
         maxWidth = MAX_SIDEBAR_WIDTH,
+        mobileDrawer = true,
         attrs = {
             classes(
-                "relative", "flex", "min-h-0", "max-h-[38dvh]", "w-full", "shrink-0", "flex-col", "gap-3",
-                "overflow-x-hidden", "overflow-y-auto", "border-t", "border-slate-800", "bg-slate-900/90", "p-3", "shadow-2xl",
-                "md:max-h-none", "md:w-(--sidebar-width)", "md:border-l", "md:border-t-0", "md:p-5",
+                "md:relative", "md:inset-auto", "md:z-auto", "md:h-auto", "md:min-h-0", "md:max-h-none",
+                "md:w-(--sidebar-width)", "md:overflow-y-auto", "md:rounded-none", "md:border-x-0", "md:border-b-0",
+                "md:border-l", "md:border-t-0", "md:bg-slate-900/90", "md:p-5", "md:shadow-2xl", "md:backdrop-blur-none",
             )
         },
     ) {
@@ -95,18 +96,25 @@ fun Sidebar(
         }
 
         SidebarHeader(parseError)
-        SidebarNotationSection(
-            repositories = repositories,
-            board = board,
-            notation = notation,
-            parseError = parseError,
-            onNotationChange = { notation = it },
-            onParseErrorChange = { parseError = it },
-            onBoardChange = onBoardChange,
-            onImportPosition = onImportPosition,
-        )
+        Div({
+            classes(
+                "flex", "min-h-0", "flex-1", "flex-col", "gap-3", "overflow-y-auto", "overscroll-contain",
+                "pt-3", "md:overflow-visible", "md:pt-0",
+            )
+        }) {
+            SidebarNotationSection(
+                repositories = repositories,
+                board = board,
+                notation = notation,
+                parseError = parseError,
+                onNotationChange = { notation = it },
+                onParseErrorChange = { parseError = it },
+                onBoardChange = onBoardChange,
+                onImportPosition = onImportPosition,
+            )
 
-        SandboxTools(placementMode, board)
+            SandboxTools(placementMode, board)
+        }
     }
 }
 
@@ -307,11 +315,7 @@ private fun CellPlacementMode.owners(board: Board) = when (this) {
 
 @Composable
 private fun SidebarHeader(parseError: String?) {
-    Div({
-        classes(
-            "flex", "shrink-0", "items-center", "justify-between", "gap-3", "px-1", "py-2",
-        )
-    }) {
+    Div({ classes("flex", "shrink-0", "items-center", "justify-between", "gap-3", "px-1", "py-1") }) {
         Div({ classes("flex", "min-w-0", "items-center", "gap-3") }) {
             Div({
                 classes(

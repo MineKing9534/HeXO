@@ -107,9 +107,13 @@ class SoundPlayer(settingsController: SettingsController) {
         if (volume == 0f) return
 
         val context = audioContext ?: AudioContext().also { audioContext = it }
-        context.resume()
+        val _ = context.resume()
+            .then { sounds[sound]?.play(context, volume) }
+    }
 
-        sounds[sound]?.play(context, volume)
+    fun unlock() {
+        val context = audioContext ?: AudioContext().also { audioContext = it }
+        val _ = context.resume()
     }
 
     // We define this locally here instead of in Utils because using this e.g. in composable functions would break state management
