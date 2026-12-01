@@ -1,13 +1,7 @@
 package de.mineking.hexo.web.pages.sessions
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import de.mineking.hexo.game.model.game.Player
-import de.mineking.hexo.game.model.profile.Profile
 import de.mineking.hexo.game.model.session.SessionPlayer
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
 import de.mineking.hexo.web.components.EloBadge
@@ -58,10 +52,7 @@ internal fun SessionPlayerIcon(player: Player?) {
         classes("grid", "size-11", "place-items-center", "overflow-hidden", "rounded-full", "border", "text-sm", "font-bold")
         playerIconColor(player)
     }) {
-        var profile by remember { mutableStateOf<Profile?>(null) }
-        LaunchedEffect(player) { profile = player?.profile?.retrieve() }
-
-        profile?.image?.let { Img(it) } ?: Text(player?.displayName?.take(1)?.uppercase() ?: "?")
+        player?.profile?.avatarUrl?.let { Img(it) } ?: Text(player?.profile?.displayName?.take(1)?.uppercase() ?: "?")
     }
 }
 

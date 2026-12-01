@@ -143,7 +143,7 @@ private fun CollapsedFinishedTitle(result: GameResult) {
         }
         Div({ classes("min-w-0") }) {
             Span({ classes("block", "truncate", "font-bold", "text-slate-100") }) {
-                Text(winner?.let { "${it.displayName} wins" } ?: "Game drawn")
+                Text(winner?.let { "${it.profile.displayName} wins" } ?: "Game drawn")
             }
             Span({ classes("block", "truncate", "text-xs", "text-slate-500") }) {
                 Text(result.reason.label)
@@ -182,7 +182,7 @@ private fun ExpandedFinishedTitle(result: GameResult) {
             }
         }
         Span({ classes("block", "truncate", "text-2xl", "font-extrabold", "text-slate-100", "sm:text-3xl") }) {
-            Text(winner?.let { "${it.displayName} wins" } ?: "Game drawn")
+            Text(winner?.let { "${it.profile.displayName} wins" } ?: "Game drawn")
         }
         Span({ classes("mt-1.5", "block", "text-sm", "font-medium", "text-slate-500") }) {
             Text("${result.reason.label} · ${result.duration.formatCompact()}")
@@ -336,7 +336,7 @@ private val GameFinishReason.label get() = when (this) {
     is GameFinishReason.Disconnect -> "Disconnect"
     is GameFinishReason.DrawAgreement -> "Draw agreed"
     is GameFinishReason.Terminated -> "Terminated"
-    is GameFinishReason.Aborted -> "Aborted by ${abortingPlayer.displayName}"
+    is GameFinishReason.Aborted -> "Aborted by ${abortingPlayer.profile.displayName}"
 }
 
 private val GameFinishReason.accentColor get() = when (this) {

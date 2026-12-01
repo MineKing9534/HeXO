@@ -6,6 +6,7 @@ import de.mineking.hexo.game.model.tournament.TournamentNotFoundError
 import de.mineking.hexo.game.model.tournament.TournamentRepository
 import de.mineking.hexo.game.model.tournament.isTerminal
 import de.mineking.hexo.hds.implementation.HdsApiClient
+import de.mineking.hexo.hds.implementation.appendPathSegments
 import de.mineking.hexo.hds.implementation.parseBodyOrNull
 import de.mineking.hexo.hds.implementation.socket.TournamentUpdate
 import de.mineking.hexo.hds.implementation.utils.withLock
@@ -35,7 +36,9 @@ internal class TournamentRepositoryImpl(private val client: HdsApiClient) : Tour
     private val cache = mutableMapOf<TournamentId, MutableStateFlow<EntityState<Tournament>>>()
 
     private val requester = client.entityRequesterFactory.createEntityRequester<TournamentId, Tournament?>(client.coroutineScope) { id ->
-        val response = client.request("/tournaments/${id.value}")
+        val response = client.request("/tournaments") {
+            appendPathSegments(id.value)
+        }
         val tournament = response.parseBodyOrNull<TournamentDto, Tournament> {
             TournamentImpl(client, it)
         }

@@ -17,19 +17,15 @@ import de.mineking.discord.menu.runtime.MenuRuntime
 import de.mineking.discord.menu.state.state
 import de.mineking.hexo.discord.bot.ErrorResponseMessage
 import de.mineking.hexo.discord.bot.HeXODiscordBot
+import de.mineking.hexo.discord.bot.utils.profile
 import de.mineking.hexo.discord.bot.utils.reloadAction
 import de.mineking.hexo.discord.bot.utils.reloadButton
 import de.mineking.hexo.discord.bot.utils.viewButton
-import de.mineking.hexo.discord.core.DiscordUserId
-import de.mineking.hexo.discord.core.jda
 import de.mineking.hexo.game.model.profile.ProfileGameStatistics
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.profile.ProfileWithStatistics
-import de.mineking.hexo.link.getDiscordProfile
 import de.mineking.hexo.utils.types.orElse
 import dev.freya02.jda.emojis.unicode.Emojis
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import net.dv8tion.jda.api.EmbedBuilder.ZERO_WIDTH_SPACE
 import net.dv8tion.jda.api.components.section.Section
 import net.dv8tion.jda.api.components.textdisplay.TextDisplay
@@ -49,19 +45,12 @@ fun MenuRuntime.profileMenu() = registerMessageMenu<ProfileId>("profile") {
     val id by state(fromInput { input })
 
     renderOnly {
-        val (profile, linkedAccount) = coroutineScope {
-            val profile = async {
-                context.main.repositories.profileRepository.getProfile(id).orElse {
-                    localization.profileNotFound().throwValidationError(id.value)
-                }
-            }
-            val linkedAccount = async { context.main.accountLinkRepository?.getDiscordProfile(id) }
-
-            profile.await() to linkedAccount.await()
+        val profile = context.main.repositories.profileRepository.getProfile(id).orElse {
+            localization.profileNotFound().throwValidationError(id.value)
         }
 
         container {
-            profile(profile, linkedAccount)
+            profile(profile)
 
             separator()
             actionRow {
@@ -73,11 +62,8 @@ fun MenuRuntime.profileMenu() = registerMessageMenu<ProfileId>("profile") {
 }
 
 context(_: DiscordToolKitContext<*>)
-private suspend fun ComponentScope<Section>.profile(
-    profile: ProfileWithStatistics,
-    linkedAccount: DiscordUserId?,
-) {
-    section(accessory = { thumbnail(profile.image ?: FALLBACK_IMAGE_URL) }) {
+private suspend fun ComponentScope<Section>.profile(profile: ProfileWithStatistics) {
+    section(accessory = { thumbnail(profile.avatarUrl ?: FALLBACK_IMAGE_URL) }) {
         text {
             h1 {
                 val rank = when (profile.statistics.rating.worldRank) {
@@ -88,9 +74,9 @@ private suspend fun ComponentScope<Section>.profile(
                     else -> "[#${profile.statistics.rating.worldRank}]"
                 }
 
-                text("$rank ${profile.displayName}")
+                text("$rank ")
 
-                if (linkedAccount != null) raw(" (${linkedAccount.jda.asMention})")
+                profile(profile)
 
                 text(" ".repeat(5))
                 text(ZERO_WIDTH_SPACE)
@@ -108,11 +94,7 @@ private fun ComponentScope<TextDisplay>.profileStatistics(profile: ProfileWithSt
     fun MarkdownScope.line(label: String, value: String, raw: Boolean = false) {
         line {
             bold("$label: ")
-            if (raw) {
-                raw(value)
-            } else {
-                text(value)
-            }
+            text(value, raw = raw)
         }
     }
 
@@ -128,11 +110,11 @@ private fun ComponentScope<TextDisplay>.profileStatistics(profile: ProfileWithSt
         val highestElo = profile.statistics.highestRating.elo
         line(localization.eloLabel(), localization.eloValue(currentElo, highestElo, currentElo != highestElo))
 
-        line()
+        newline()
         h3(":seedling: ${localization.overallGames()}")
         gameStats(profile.statistics.totalGames)
 
-        line()
+        newline()
         h3(":trophy: ${localization.rankedGames()}")
         gameStats(profile.statistics.ratedGames)
 

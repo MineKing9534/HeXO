@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.implementation.service
 
 import de.mineking.hexo.database.DatabaseManager
+import de.mineking.hexo.discord.core.DiscordUserId
 import de.mineking.hexo.game.implementation.protocol.AccessToken
 import de.mineking.hexo.game.implementation.protocol.AuthSessionRefreshRequest
 import de.mineking.hexo.game.implementation.protocol.AuthSessionRevokeRequest
@@ -141,6 +142,10 @@ class GameApiModule(
 
         route("by-name") {
             profileRoutes { ProfileIdentifier.Name(it) }
+        }
+
+        route("by-discord") {
+            profileRoutes { ProfileIdentifier.Discord(DiscordUserId(it.toLong())) }
         }
     }
 }

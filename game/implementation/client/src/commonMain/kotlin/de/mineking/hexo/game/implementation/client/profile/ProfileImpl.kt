@@ -18,7 +18,7 @@ internal class ProfileImpl(
     override val discordId = dto.discordId
     override val url = client.profileRepository.urlOf(id)
     override val displayName = dto.displayName
-    override val image = dto.image
+    override val avatarUrl = dto.avatarUrl
     override val registeredAt = dto.registeredAt
 
     override suspend fun retrieveStatistics(forceUpdate: Boolean) = dto.statistics ?: client.profileRepository.getProfileStatistics(id)

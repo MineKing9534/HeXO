@@ -5,7 +5,7 @@ import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.GamePosition
 import de.mineking.hexo.board.Move
 import de.mineking.hexo.game.model.TimeControl
-import de.mineking.hexo.game.model.profile.ProfileReference
+import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.game.model.tournament.TournamentMatchInfo
 import de.mineking.hexo.game.model.tournament.TournamentReference
 import de.mineking.hexo.utils.types.EntityId
@@ -53,14 +53,11 @@ value class PlayerId(val value: String)
 
 interface Player {
     val id: PlayerId
-    val profile: ProfileReference?
-    val displayName: String
+    val profile: ProfileSnapshot
     val elo: Int?
     val color: CellOwner
     val tournamentMatchWins: Int?
 }
-
-fun Player.isGuest() = profile == null
 
 @Serializable
 enum class GameVisibility {

@@ -210,7 +210,7 @@ private fun LobbyPlayers(players: List<Player>) {
                 }
             }
             Span({ classes("inline-flex", "min-w-0", "items-baseline", "gap-1.5") }) {
-                Span({ classes("truncate", "text-base", "font-semibold") }) { Text(player.displayName) }
+                Span({ classes("truncate", "text-base", "font-semibold") }) { Text(player.profile.displayName) }
                 player.elo?.let { elo ->
                     Span({ classes("shrink-0", "text-xs", "font-semibold", "tabular-nums", "text-slate-400") }) {
                         Text("$elo ELO")

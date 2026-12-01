@@ -145,33 +145,25 @@ private fun createPlayerList(
         override val profileId: ProfileId,
         override val displayName: String,
         val tournamentWins: Int,
-        override val connectionStatus: SessionPlayerConnectionStatus,
     ) : AbstractSessionPlayerDto {
+        private val profile = players.find { it.profileId == profileId }
+
         override val playerId = PlayerId("")
-        override val elo = players.find { it.profileId == profileId }?.elo ?: 0
+        override val discordId = profile?.discordId
+        override val image = profile?.image
+        override val elo = profile?.elo
+        override val connectionStatus = profile?.connectionStatus ?: SessionPlayerConnectionStatus.Disconnected
     }
 
     listOf(
-        TournamentPlayer(
-            tournament.leftProfileId,
-            tournament.leftDisplayName,
-            tournament.leftWins,
-            players.find { it.profileId == tournament.leftProfileId }?.connectionStatus
-                ?: SessionPlayerConnectionStatus.Disconnected,
-        ),
-        TournamentPlayer(
-            tournament.rightProfileId,
-            tournament.rightDisplayName,
-            tournament.rightWins,
-            players.find { it.profileId == tournament.rightProfileId }?.connectionStatus
-                ?: SessionPlayerConnectionStatus.Disconnected,
-        ),
-    ).mapIndexed { index, player ->
+        TournamentPlayer(tournament.leftProfileId, tournament.leftDisplayName, tournament.leftWins),
+        TournamentPlayer(tournament.rightProfileId, tournament.rightDisplayName, tournament.rightWins),
+    ).mapIndexed { index, data ->
         LobbySessionPlayerImpl(
             client = client,
-            dto = player,
+            dto = data,
             color = CellOwner.entries[(index + tournament.currentGameNumber + 1) % 2],
-            tournamentMatchWins = player.tournamentWins,
+            tournamentMatchWins = data.tournamentWins,
         )
     }
 }

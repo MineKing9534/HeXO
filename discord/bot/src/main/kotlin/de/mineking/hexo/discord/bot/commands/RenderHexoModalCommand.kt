@@ -96,7 +96,7 @@ private fun MenuRuntime.hexoPreviewMenu(edit: () -> ModalMenu<String?>) = regist
         content = markdown {
             components.forEach { component ->
                 when (component) {
-                    is TextDisplay -> raw(component.content)
+                    is TextDisplay -> text(component.content, raw = true)
                     is MediaGallery -> component.items.forEach {
                         val notation = it.description ?: return@forEach
                         if (it.isSpoiler) {

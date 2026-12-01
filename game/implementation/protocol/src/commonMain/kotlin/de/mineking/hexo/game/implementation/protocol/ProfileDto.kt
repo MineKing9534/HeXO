@@ -14,7 +14,7 @@ data class ProfileDto(
     val id: ProfileId,
     val discordId: DiscordUserId?,
     val displayName: String,
-    val image: String?,
+    val avatarUrl: String?,
     val registeredAt: Instant,
     val statistics: ProfileStatisticsDto? = null,
 )

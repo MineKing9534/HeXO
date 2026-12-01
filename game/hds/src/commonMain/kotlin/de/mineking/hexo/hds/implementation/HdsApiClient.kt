@@ -28,6 +28,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.KotlinxWebsocketSerializationConverter
@@ -121,3 +122,7 @@ internal suspend inline fun <reified D, T> HttpResponse.parseBodyOrNull(parse: (
 }
 
 internal expect val HEXO_USER_AGENT: String?
+
+internal fun HttpRequestBuilder.appendPathSegments(vararg components: String) = url {
+    appendPathSegments(components = components, encodeSlash = true)
+}

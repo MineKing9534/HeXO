@@ -28,9 +28,14 @@ private fun <A, B> Pair<A, B>.reversed() = second to first
 suspend fun <A, B, E : IError> awaitBoth(
     first: suspend () -> Result<A, E>,
     second: suspend () -> Result<B, E>,
+) = awaitBothInternal(first, second = { _ -> second() })
+
+suspend fun <A, B, E : IError> awaitBothInternal(
+    first: suspend () -> Result<A, E>,
+    second: suspend (first: Deferred<Result<A, E>>) -> Result<B, E>,
 ): Result<Pair<A, B>, E> = coroutineScope {
     val firstJob = async { first() }
-    val secondJob = async { second() }
+    val secondJob = async { second(firstJob) }
 
     select {
         firstJob.onAwait { first -> createResult(first, secondJob) }

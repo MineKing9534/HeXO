@@ -45,8 +45,6 @@ enum class NotationEmojis : EmojiProvider, EmojiKey {
 }
 
 enum class IconEmojis : EmojiProvider, EmojiKey {
-    Link,
-    Unlink,
     Send,
     Check,
     Selected,
@@ -54,6 +52,10 @@ enum class IconEmojis : EmojiProvider, EmojiKey {
     Create,
     Edit,
     Reload,
+    Link,
+    User,
+    Shield,
+    ShieldX,
     Back,
     View,
     Lock,

@@ -13,7 +13,6 @@ import de.mineking.discord.menu.components.text
 import de.mineking.discord.menu.message.components.actionRow
 import de.mineking.discord.menu.message.components.container
 import de.mineking.discord.menu.message.components.fileDisplay
-import de.mineking.discord.menu.message.components.section
 import de.mineking.discord.menu.message.components.separator
 import de.mineking.discord.menu.renderOnly
 import de.mineking.discord.menu.runtime.MenuRuntime
@@ -26,6 +25,8 @@ import de.mineking.hexo.discord.bot.NotationEmojis
 import de.mineking.hexo.discord.bot.utils.BoardReference
 import de.mineking.hexo.discord.bot.utils.NotationType
 import de.mineking.hexo.discord.bot.utils.decode
+import de.mineking.hexo.discord.bot.utils.heading
+import dev.freya02.jda.emojis.unicode.Emojis
 import net.dv8tion.jda.api.components.separator.Separator.Spacing
 import net.dv8tion.jda.api.entities.Message
 import net.dv8tion.jda.api.utils.FileUpload
@@ -45,12 +46,8 @@ fun MenuRuntime.notationMenu() = registerMessageMenu<NotationMenuParameter>("not
     var styled by state<Boolean>(true)
 
     container {
-        section(accessory = {
+        heading(Emojis.PENCIL, localization.title()) {
             neutralSwitch(styled.ref, label = localization.styledLabel())
-        }) {
-            text {
-                h1(":pencil: ${localization.title()}")
-            }
         }
 
         renderOnly {
@@ -68,10 +65,10 @@ fun MenuRuntime.notationMenu() = registerMessageMenu<NotationMenuParameter>("not
                         text(localization.notationTooLong())
                         fileDisplay(FileUpload.fromData(unstyledNotation.toByteArray(), "notation.txt"))
                     } else {
-                        text(unstyledNotation)
+                        text(unstyledNotation, raw = true)
                     }
                 } else {
-                    text(styledNotation)
+                    text(styledNotation, raw = true)
                 }
             } catch (e: HexoNotationException) {
                 text(localization.notationError(e.message))

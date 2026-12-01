@@ -103,7 +103,7 @@ private fun LobbySeat(player: SessionPlayer?) {
         SessionPlayerIcon(player)
         Div({ classes("min-w-0", "w-full") }) {
             P({ classes("truncate", "text-sm", "font-semibold", if (player == null) "text-slate-500" else "text-slate-100") }) {
-                Text(player?.displayName ?: "Open seat")
+                Text(player?.profile?.displayName ?: "Open seat")
             }
             if (player == null) {
                 P({ classes("mt-0.5", "text-xs", "text-slate-600") }) { Text("Waiting to join") }

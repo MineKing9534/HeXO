@@ -1,5 +1,6 @@
 package de.mineking.hexo.game.model.profile
 
+import de.mineking.hexo.discord.core.DiscordUserId
 import de.mineking.hexo.utils.types.EntityRepository
 import de.mineking.hexo.utils.types.IError
 import de.mineking.hexo.utils.types.Result
@@ -13,6 +14,7 @@ data object ProfileNotFoundError : ProfileQueryError
 
 sealed interface ProfileIdentifier {
     data class Name(val name: String) : ProfileIdentifier
+    data class Discord(val id: DiscordUserId) : ProfileIdentifier
 }
 
 interface ProfileRepository : EntityRepository<Profile> {

@@ -19,14 +19,13 @@ data class PaginatedKey<C, E : Any, F : SelectorFilter<E>>(val scope: C, val pag
 
 fun <C, E : Any, F : SelectorFilter<E>> EntityRequesterFactory.createPaginated(
     client: HdsApiClient,
-    path: (C) -> String,
-    config: HttpRequestBuilder.(F?) -> Unit = {},
+    config: HttpRequestBuilder.(C, F?) -> Unit,
     parse: suspend (HttpResponse) -> QueryResultDto<E>?,
 ) = PaginatedEntityRequester<C, E, F>(createEntityRequester(client.coroutineScope) {
-    val response = client.request(path(it.scope)) {
+    val response = client.request("") {
         parameter("page", it.page)
         parameter("pageSize", it.pageSize)
-        config(it.filter)
+        config(it.scope, it.filter)
     }
 
     parse(response)

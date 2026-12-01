@@ -3,6 +3,8 @@ package de.mineking.hexo.hds.implementation.tournament
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.game.model.game.GameReference
 import de.mineking.hexo.game.model.profile.ProfileReference
+import de.mineking.hexo.game.model.profile.ProfileSnapshot
+import de.mineking.hexo.game.model.profile.id
 import de.mineking.hexo.game.model.session.SessionReference
 import de.mineking.hexo.game.model.tournament.Tournament
 import de.mineking.hexo.game.model.tournament.TournamentInfo
@@ -53,13 +55,16 @@ internal class TournamentImpl(
 }
 
 internal class TournamentParticipantImpl(
-    private val client: HdsApiClient,
+    client: HdsApiClient,
     dto: TournamentParticipantDto,
     override val standing: TournamentStanding,
 ) : TournamentParticipant {
-    override val profile = ProfileReference(client.profileRepository, client.finishedGameRepository, dto.profileId)
-    override val displayName = dto.displayName
-    override val image = dto.image
+    override val profile = ProfileSnapshot(
+        reference = ProfileReference(client.profileRepository, client.finishedGameRepository, dto.profileId),
+        discordId = dto.discordId,
+        displayName = dto.displayName,
+        avatarUrl = dto.image,
+    )
     override val registeredAt = dto.registeredAt
     override val seed = dto.seed
 }
@@ -72,8 +77,6 @@ internal class TournamentMatchPlayerImpl(
     override val currentColor: CellOwner,
 ) : TournamentMatchPlayer.Participant {
     override val seed = dto.seed!!
-    override val profile = dto.profileId
-        ?.let { ProfileReference(client.profileRepository, client.finishedGameRepository, it) }
 }
 
 internal class TournamentMatchImpl(
@@ -125,7 +128,7 @@ internal class TournamentMatchImpl(
                 type = dto.resultType!!.model,
                 winner = players
                     .filterIsInstance<TournamentMatchPlayer.Participant>()
-                    .first { it.profile?.id == dto.winnerProfileId }.participant,
+                    .first { it.profile.id == dto.winnerProfileId }.participant,
             ),
         )
     }

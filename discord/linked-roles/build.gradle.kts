@@ -8,7 +8,6 @@ plugins {
 dependencies {
     implementation(projects.database)
     implementation(projects.discord.core)
-    implementation(projects.discord.link)
     implementation(projects.discord.oauth2.service)
     implementation(projects.game.model)
     implementation(projects.utils.coroutines)

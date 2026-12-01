@@ -17,7 +17,6 @@ import de.mineking.discord.localization.LocalizationBundle
 import de.mineking.discord.menu.ActionScope
 import de.mineking.discord.menu.Defer
 import de.mineking.discord.menu.action
-import de.mineking.discord.menu.components.onlyIf
 import de.mineking.discord.menu.components.text
 import de.mineking.discord.menu.message.components.MessageComponentScope
 import de.mineking.discord.menu.message.components.actionRow
@@ -126,7 +125,7 @@ private fun MenuRuntime.themeMenu() = registerMessageMenu("theme") {
                 style = ButtonStyle.SUCCESS,
                 emoji = context.emojis[IconEmojis.Check],
                 label = localization.selectLabel(),
-                disabled = onlyIf(current.themeId == theme),
+                disabled = current.themeId == theme,
             )
 
             deleteButton(resolvedTheme)
@@ -156,7 +155,7 @@ fun MessageComponentScope<Button>.deleteButton(theme: Theme) {
         style = ButtonStyle.DANGER,
         emoji = context.emojis[IconEmojis.Delete],
         label = localization.deleteLabel(),
-        disabled = onlyIf(theme !is CustomTheme),
+        disabled = theme !is CustomTheme,
     ) {
         check(theme is CustomTheme)
 
@@ -278,6 +277,7 @@ private fun MessageComponentScope<*>.themeParameterModal(
     label: ThemeCommandLocalization.() -> LabelLocalization<Unit>,
     parse: (String) -> ThemeOverrideValue,
 ) = submodal<String>(name, defer = Defer.Edit) {
+    // TODO use color picker once released
     val property by state(fromInput { input })
 
     val localization = translation<ThemeCommandLocalization>()
@@ -290,7 +290,11 @@ private fun MessageComponentScope<*>.themeParameterModal(
         label(localization.label()) {
             optionalTextInput(
                 it.bind().map { value ->
-                    parse(value.orEmpty().ifBlank { default })
+                    try {
+                        parse(value.orEmpty().ifBlank { default })
+                    } catch (e: IllegalArgumentException) {
+                        localization.editErrorInvalidValue().throwValidationError(InvalidValueParameter(property, e.message))
+                    }
                 },
                 value = selected.overrides[property]?.value?.toString() ?: "",
                 placeholder = default,
@@ -299,12 +303,8 @@ private fun MessageComponentScope<*>.themeParameterModal(
     }
 
     onSubmit {
-        try {
-            updateTheme(context.main, selected, property, value.value())
-            replaceParent()
-        } catch (e: IllegalArgumentException) {
-            localization.editErrorInvalidValue().throwValidationError(InvalidValueParameter(property, e.message))
-        }
+        updateTheme(context.main, selected, property, value.value())
+        replaceParent()
     }
 }
 

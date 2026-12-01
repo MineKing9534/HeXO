@@ -18,25 +18,86 @@ import kotlin.time.Instant
 @Serializable
 value class ProfileId(override val value: String) : EntityId, ProfileIdentifier
 
-class ProfileReference(
-    private val repository: ProfileRepository,
-    private val gameRepository: FinishedGameRepository,
-    val id: ProfileId,
-) {
-    suspend fun retrieve() = repository.getProfile(id)
+interface ProfileReference {
+    val id: ProfileId
+
+    suspend fun retrieve(): ProfileWithStatistics
+    suspend fun retrieveGames(selector: FinishedGameSelector = Selector): QueryResult<FinishedGame>
+}
+
+@Suppress("FunctionNaming")
+fun ProfileReference(
+    repository: ProfileRepository,
+    gameRepository: FinishedGameRepository,
+    id: ProfileId,
+) = object : ProfileReference {
+    override val id = id
+
+    override suspend fun retrieve() = repository.getProfile(id)
         .orThrow { EntityNotFoundException() }
 
-    suspend fun retrieveGames(selector: FinishedGameSelector) = gameRepository.getProfileHistory(id, selector)
+    override suspend fun retrieveGames(selector: FinishedGameSelector) = gameRepository.getProfileHistory(id, selector)
         .orThrow { EntityNotFoundException() }
 }
 
-interface Profile : Entity<ProfileId> {
+sealed interface ProfileSnapshot {
+    val displayName: String
+    val avatarUrl: String?
+    val discordId: DiscordUserId?
+
+    val reference: ProfileReference?
+
+    interface Identified : ProfileSnapshot {
+        override val reference: ProfileReference
+    }
+
+    interface Anonymous : ProfileSnapshot {
+        override val reference: Nothing? get() = null
+    }
+}
+
+val ProfileSnapshot.Identified.id get() = reference.id
+val ProfileSnapshot.id get() = reference?.id
+
+@Suppress("FunctionNaming")
+fun ProfileSnapshot(
+    reference: ProfileReference,
+    displayName: String,
+    avatarUrl: String?,
+    discordId: DiscordUserId?,
+) = object : ProfileSnapshot.Identified {
+    override val reference = reference
+    override val displayName = displayName
+    override val avatarUrl = avatarUrl
+    override val discordId = discordId
+}
+
+@Suppress("FunctionNaming")
+fun ProfileSnapshot(
+    reference: ProfileReference?,
+    displayName: String,
+    avatarUrl: String?,
+    discordId: DiscordUserId?,
+) = when (reference) {
+    null -> object : ProfileSnapshot.Anonymous {
+        override val displayName = displayName
+        override val avatarUrl = avatarUrl
+        override val discordId = discordId
+    }
+    else -> ProfileSnapshot(reference, displayName, avatarUrl, discordId)
+}
+
+interface Profile : Entity<ProfileId>, ProfileSnapshot.Identified {
     override val id: ProfileId
     override val url: String
-    val discordId: DiscordUserId?
-    val displayName: String
-    val image: String?
     val registeredAt: Instant
+
+    override val reference get() = object : ProfileReference {
+        override val id = this@Profile.id
+
+        override suspend fun retrieve() = this@Profile.withStatistics()
+        override suspend fun retrieveGames(selector: FinishedGameSelector) = this@Profile.retrieveGames(selector)
+    }
 
     suspend fun retrieveStatistics(forceUpdate: Boolean = false): ProfileStatistics
     suspend fun withStatistics(forceUpdate: Boolean = false): ProfileWithStatistics

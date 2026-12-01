@@ -1,5 +1,6 @@
 package de.mineking.hexo.hds.implementation.session
 
+import de.mineking.hexo.discord.core.DiscordUserId
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileId
@@ -19,16 +20,15 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonClassDiscriminator
 
 internal interface AbstractSessionPlayerDto : AbstractPlayerDto {
-    override val profileId: ProfileId?
-    override val displayName: String
-    override val elo: Int
     val connectionStatus: SessionPlayerConnectionStatus
 }
 
 @Serializable
 internal data class LobbyPlayerDto(
     override val profileId: ProfileId?,
+    override val discordId: DiscordUserId?,
     override val displayName: String,
+    override val image: String?,
     override val elo: Int,
 ) : AbstractSessionPlayerDto {
     override val playerId = PlayerId("")
@@ -39,7 +39,9 @@ internal data class LobbyPlayerDto(
 internal data class SessionPlayerDto(
     val id: PlayerId,
     override val profileId: ProfileId?,
+    override val discordId: DiscordUserId?,
     override val displayName: String,
+    override val image: String?,
     val rating: Rating,
     val ratingAdjustment: RatingAdjustment?,
     val connection: SessionPlayerConnectionDto,

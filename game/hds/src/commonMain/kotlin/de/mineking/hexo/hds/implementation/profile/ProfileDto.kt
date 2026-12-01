@@ -20,6 +20,7 @@ internal object ProfileSerializer : JsonUnwrapSerializer<ProfileDto>(ProfileDto.
 @Serializable(ProfileSerializer::class)
 internal data class ProfileDto(
     val id: ProfileId,
+    val discordId: String,
     val username: String,
     val image: String?,
     val registeredAt: Instant,

@@ -11,7 +11,6 @@ plugins {
 dependencies {
     implementation(projects.discord.core)
     implementation(projects.discord.config)
-    implementation(projects.discord.link)
     implementation(projects.discord.oauth2.service)
 
     implementation(projects.board)
