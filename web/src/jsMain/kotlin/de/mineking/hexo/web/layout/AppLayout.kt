@@ -4,6 +4,7 @@ package de.mineking.hexo.web.layout
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
@@ -28,8 +29,10 @@ import de.mineking.hexo.web.icons.SettingsIcon
 import de.mineking.hexo.web.map
 import de.mineking.hexo.web.pages.watchparty.WatchPartyHostOptions
 import de.mineking.hexo.web.rememberQueryParameter
+import de.mineking.hexo.web.rememberSoundPlayer
 import de.mineking.hexo.web.rememberWatchPartyController
 import de.mineking.hexo.web.settings.SettingsView
+import kotlinx.browser.window
 import org.jetbrains.compose.web.attributes.ATarget
 import org.jetbrains.compose.web.attributes.target
 import org.jetbrains.compose.web.dom.A
@@ -41,6 +44,7 @@ import org.jetbrains.compose.web.dom.Main
 import org.jetbrains.compose.web.dom.Nav
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
+import org.w3c.dom.events.EventListener
 
 private const val GITHUB_URL = "https://github.com/MineKing9534/HeXO-Renderer"
 
@@ -84,6 +88,13 @@ fun AppLayout(ctx: PageContext, content: @Composable () -> Unit) {
             supportsFullScreen = mutableStateOf(false),
             pageStyle = mutableStateOf(data.style),
         )
+    }
+
+    val soundPlayer = rememberSoundPlayer()
+    DisposableEffect(soundPlayer) {
+        val unlockAudio = EventListener { soundPlayer.unlock() }
+        window.addEventListener("pointerdown", unlockAudio, true)
+        onDispose { window.removeEventListener("pointerdown", unlockAudio, true) }
     }
 
     val fullscreen = layout.fullscreen && layout.supportsFullScreen

@@ -1,7 +1,6 @@
 import com.varabyte.kobweb.gradle.worker.util.configAsKobwebWorker
 import com.varabyte.kobweb.project.KobwebFolder
 import com.varabyte.kobweb.project.conf.KobwebConfFile
-import org.gradle.api.GradleException
 
 plugins {
     id("kotlin-common")

@@ -1,5 +1,7 @@
 package de.mineking.hexo.web.audio
 
+import kotlin.js.Promise
+
 @JsName("AudioContext")
 external class AudioContext {
     val currentTime: Double
@@ -7,7 +9,7 @@ external class AudioContext {
 
     fun createOscillator(): OscillatorNode
     fun createGain(): GainNode
-    fun resume()
+    fun resume(): Promise<Unit>
 }
 
 open external class AudioNode {
