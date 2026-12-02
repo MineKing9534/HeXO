@@ -106,9 +106,9 @@ fun Color.isDark() = red * 299 + green * 587 + blue * 114 < 128_000
 
 private const val DEFAULT_BLEND_FACTOR = 0.65
 
-private data class Hsl(val hue: Double, val saturation: Double, val lightness: Double)
+data class Hsl(val hue: Double, val saturation: Double, val lightness: Double, val alpha: Int = 255)
 
-private fun Color.toHsl(): Hsl {
+fun Color.toHsl(): Hsl {
     val r = red / 255.0
     val g = green / 255.0
     val b = blue / 255.0
@@ -126,10 +126,10 @@ private fun Color.toHsl(): Hsl {
         else -> (r - g) / delta + 4.0
     } / 6.0
 
-    return Hsl(hue, saturation, lightness)
+    return Hsl(hue, saturation, lightness, alpha)
 }
 
-private fun Hsl.toColor(alpha: Int): Color {
+fun Hsl.toColor(): Color {
     fun hueToRgb(p: Double, q: Double, hue: Double): Double {
         val h = hue.mod(1.0)
         return when {
@@ -159,7 +159,7 @@ private fun Hsl.toColor(alpha: Int): Color {
 private fun Color.adjustLightness(target: Double, factor: Double): Color {
     val hsl = toHsl()
     val lightness = hsl.lightness + (target - hsl.lightness) * factor.coerceIn(0.0, 1.0)
-    return hsl.copy(lightness = lightness).toColor(alpha)
+    return hsl.copy(lightness = lightness).toColor()
 }
 
 fun Color.darker(factor: Double = DEFAULT_BLEND_FACTOR) = adjustLightness(0.0, factor)

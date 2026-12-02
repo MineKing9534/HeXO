@@ -76,9 +76,9 @@ class TikZRenderingBackendTest {
     @Test
     fun `outlined dashed lines share their pattern and keep text fading`() {
         val backend = TikZRenderingBackend(rawLabels = false)
-        backend.drawLine(Point.Zero, Point(10, 10), Stroke(BLUE, 4f), Stroke(GREEN, 2f), LineStyle.Dashed)
+        backend.drawLine(Point.Zero, Point(10, 10), Stroke(BLUE, 4f), Stroke(GREEN, 2f), LineStyle.Dashed())
         backend.drawLine(Point.Zero, Point(10, 0), Stroke(BLUE, 4f))
-        backend.drawLine(Point.Zero, Point.Zero, Stroke(BLUE, 4f), style = LineStyle.Dashed)
+        backend.drawLine(Point.Zero, Point.Zero, Stroke(BLUE, 4f), style = LineStyle.Dashed())
         backend.drawString(Point.Zero, "label", 100.0, 12f, FontType.MonospaceRegular, BLUE)
 
         val picture = backend.render(BOUNDS, Color.Transparent).substringAfterLast("\\begin{tikzpicture}")

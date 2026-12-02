@@ -196,7 +196,7 @@ class SvgRenderingBackend(private val topLeftCorner: Point) : RenderingBackend {
 
                     stroke(stroke.color.svg)
                     strokeWidth = stroke.width.none
-                    strokeLinecap = StrokeLinecap.Round
+                    strokeLinecap = if (style.rounded) StrokeLinecap.Round else StrokeLinecap.Butt
                     if (dashPattern != null) strokeDasharray = dashPattern.toFloatArray().asList()
 
                     if (textMaskSize > 0) mask(textMaskId(textMaskSize))

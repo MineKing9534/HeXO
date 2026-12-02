@@ -69,7 +69,7 @@ class CanvasRenderingBackend(val canvas: CanvasRenderingContext2D) : RenderingBa
         if (outline == null && textExclusions.isEmpty()) {
             canvas.strokeStyle = stroke.color.css
             canvas.lineWidth = stroke.width.toDouble()
-            canvas.lineCap = CanvasLineCap.ROUND
+            canvas.lineCap = if (style.rounded) CanvasLineCap.ROUND else CanvasLineCap.BUTT
             canvas.lineJoin = CanvasLineJoin.ROUND
             canvas.drawSegment(from, to, dashPattern)
             return
@@ -85,7 +85,7 @@ class CanvasRenderingBackend(val canvas: CanvasRenderingContext2D) : RenderingBa
         if (outline != null) {
             layer.context.strokeStyle = outline.color.css
             layer.context.lineWidth = (stroke.width + outline.width).toDouble()
-            layer.context.lineCap = CanvasLineCap.ROUND
+            layer.context.lineCap = if (style.rounded) CanvasLineCap.ROUND else CanvasLineCap.BUTT
             layer.context.lineJoin = CanvasLineJoin.ROUND
             layer.context.drawSegment(from, to, dashPattern)
 
