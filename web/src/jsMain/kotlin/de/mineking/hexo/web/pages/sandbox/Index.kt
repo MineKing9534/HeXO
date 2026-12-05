@@ -44,7 +44,7 @@ import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.layout.PageStyle
 import de.mineking.hexo.web.layout.rememberAppLayout
-import de.mineking.hexo.web.rememberHdsRepositories
+import de.mineking.hexo.web.rememberEffectiveRepositories
 import de.mineking.hexo.web.rememberPrevious
 import de.mineking.hexo.web.rememberQueryParameter
 import de.mineking.hexo.web.rememberSoundPlayer
@@ -281,7 +281,7 @@ fun Sandbox(boardViewManager: SandboxBoardViewManager) {
         onDispose { appLayout.pageStyle = previousStyle }
     }
 
-    val repositories = rememberHdsRepositories()
+    val repositories = rememberEffectiveRepositories()
 
     var viewport by remember { mutableStateOf(BoardViewport()) }
 

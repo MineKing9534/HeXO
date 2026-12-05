@@ -29,6 +29,7 @@ import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.web.components.ActionButton
 import de.mineking.hexo.web.components.ButtonSize
+import de.mineking.hexo.web.components.ButtonStyle
 import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.LoadingIndicator
 import de.mineking.hexo.web.layout.AppRoute
@@ -55,6 +56,7 @@ fun BoardActionButton(
     tooltip: String,
     enabled: Boolean = true,
     color: Color = Color.Neutral,
+    style: ButtonStyle = ButtonStyle.Subtle,
     attrs: AttrBuilderContext<HTMLButtonElement>? = null,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
@@ -63,8 +65,10 @@ fun BoardActionButton(
     enabled = enabled,
     size = ButtonSize.Medium,
     color = color,
+    style = style,
     attrs = {
-        classes("shadow-lg", "@max-[40rem]/board:px-2!")
+        if (style == ButtonStyle.Subtle) classes("shadow-lg")
+        classes("@max-[40rem]/board:px-2!")
         attrs?.invoke(this)
     },
     onClick = onClick,

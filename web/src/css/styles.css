@@ -41,10 +41,56 @@
         pointer-events: none;
     }
 
+    @property --lobby-border-angle {
+        syntax: "<angle>";
+        inherits: false;
+        initial-value: 0deg;
+    }
+
+    @keyframes lobby-border-travel {
+        to {
+            --lobby-border-angle: 360deg;
+        }
+    }
+
+    .lobby-border-pulse {
+        position: relative;
+    }
+
+    .lobby-border-pulse::before {
+        content: "";
+        position: absolute;
+        inset: -2px;
+        z-index: 11;
+        border-radius: 1.125rem;
+        padding: 2.5px;
+        pointer-events: none;
+        background: conic-gradient(
+            from var(--lobby-border-angle),
+            transparent 0deg,
+            transparent 278deg,
+            rgb(56 189 248 / 18%) 298deg,
+            rgb(125 211 252 / 95%) 318deg,
+            rgb(56 189 248 / 18%) 338deg,
+            transparent 360deg
+        );
+        -webkit-mask:
+            linear-gradient(#000 0 0) content-box,
+            linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        animation: lobby-border-travel 3.8s linear infinite;
+        will-change: --lobby-border-angle;
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .game-preview-enter,
         .game-preview-exit {
             animation-duration: 1ms;
+        }
+
+        .lobby-border-pulse::before {
+            animation: none;
         }
     }
 
@@ -85,44 +131,72 @@
     }
 
     .hexo-slider {
-        @apply h-5 w-full cursor-pointer appearance-none bg-transparent outline-none;
+        --hexo-slider-fill: var(--color-emerald-500);
+        --hexo-slider-thumb: var(--color-emerald-200);
+        --hexo-slider-focus: var(--color-emerald-400);
 
-        background-image: linear-gradient(
-            to right,
-            var(--color-emerald-500) 0 var(--hexo-slider-progress),
-            var(--color-slate-700) var(--hexo-slider-progress) 100%
-        );
-        background-position: center;
-        background-repeat: no-repeat;
-        background-size: 100% 0.375rem;
+        @apply h-6 w-full cursor-pointer appearance-none bg-transparent outline-none;
+
         border-radius: 9999px;
     }
 
-    .hexo-slider::-webkit-slider-thumb {
-        @apply size-3 appearance-none rounded-full border-0 bg-emerald-200 transition-colors;
+    .hexo-slider-muted {
+        --hexo-slider-fill: var(--color-slate-400);
+        --hexo-slider-thumb: var(--color-slate-200);
+        --hexo-slider-focus: var(--color-slate-300);
+    }
 
-        box-shadow: 0 1px 3px rgb(2 6 23 / 55%);
+    .hexo-slider::-webkit-slider-thumb {
+        @apply size-3.5 appearance-none rounded-full border-2 border-slate-950;
+
+        box-sizing: border-box;
+        /* Center the 0.875rem thumb on the 0.375rem track in WebKit/Blink. */
+        margin-top: -0.25rem;
+        background-color: var(--hexo-slider-thumb);
+        box-shadow: 0 1px 4px rgb(2 6 23 / 70%);
+        transition: filter 120ms ease, box-shadow 120ms ease;
     }
 
     .hexo-slider::-moz-range-thumb {
-        @apply size-3 rounded-full border-0 bg-emerald-200 transition-colors;
+        @apply size-3.5 rounded-full border-2 border-slate-950;
 
-        box-shadow: 0 1px 3px rgb(2 6 23 / 55%);
+        background-color: var(--hexo-slider-thumb);
+        box-shadow: 0 1px 4px rgb(2 6 23 / 70%);
+        transition: filter 120ms ease, box-shadow 120ms ease;
     }
 
-    .hexo-slider:hover::-webkit-slider-thumb {
-        @apply bg-emerald-100;
+    .hexo-slider::-webkit-slider-runnable-track {
+        height: 0.375rem;
+        border-radius: 9999px;
+        background: linear-gradient(
+            to right,
+            var(--hexo-slider-fill) 0 var(--hexo-slider-progress),
+            var(--color-slate-700) var(--hexo-slider-progress) 100%
+        );
     }
 
+    .hexo-slider::-moz-range-track {
+        height: 0.375rem;
+        border-radius: 9999px;
+        background: var(--color-slate-700);
+    }
+
+    .hexo-slider::-moz-range-progress {
+        height: 0.375rem;
+        border-radius: 9999px;
+        background: var(--hexo-slider-fill);
+    }
+
+    .hexo-slider:hover::-webkit-slider-thumb,
     .hexo-slider:hover::-moz-range-thumb {
-        @apply bg-emerald-100;
+        filter: brightness(1.08);
     }
 
-    .hexo-slider:focus-visible::-webkit-slider-thumb {
-        @apply ring-2 ring-emerald-400/70 ring-offset-2 ring-offset-slate-950;
-    }
-
+    .hexo-slider:active::-webkit-slider-thumb,
+    .hexo-slider:active::-moz-range-thumb,
+    .hexo-slider:focus-visible::-webkit-slider-thumb,
     .hexo-slider:focus-visible::-moz-range-thumb {
-        @apply ring-2 ring-emerald-400/70 ring-offset-2 ring-offset-slate-950;
+        filter: brightness(1.04);
+        box-shadow: 0 0 0 1px var(--hexo-slider-focus), 0 1px 4px rgb(2 6 23 / 70%);
     }
 }

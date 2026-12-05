@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import com.varabyte.kobweb.compose.css.borderColor
 import com.varabyte.kobweb.compose.ui.Modifier
 import com.varabyte.kobweb.compose.ui.attrsModifier
 import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
@@ -48,7 +47,6 @@ import org.jetbrains.compose.web.attributes.ATarget
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.attributes.target
 import org.jetbrains.compose.web.css.backgroundColor
-import org.jetbrains.compose.web.css.color
 import org.jetbrains.compose.web.dom.A
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
@@ -245,59 +243,62 @@ private fun SandboxAnalyzerState(placementMode: CellPlacementMode) {
 @Composable
 private fun PlacementMode(placementMode: MutableState<CellPlacementMode>, board: Board) {
     var placementMode by placementMode
-    val theme by rememberTheme()
     Div({
         classes("grid", "grid-cols-2", "gap-2")
         attr("role", "group")
         attr("aria-label", "Placement mode")
     }) {
         CellPlacementMode.entries.forEach { mode ->
-            val owners = mode.owners(board)
-            Button({
-                classes(
-                    "flex", "min-w-0", "cursor-pointer", "items-center", "justify-between", "gap-2",
-                    "rounded-lg", "border", "px-3", "py-2", "text-left", "transition-colors",
-                    "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/40",
-                )
-                if (mode == placementMode) {
-                    classes("border-slate-500", "bg-slate-800/70")
-                    owners.singleOrNull()?.let { owner -> style { borderColor(theme.playerCssColor(owner)) } }
-                    attr("aria-pressed", "true")
-                } else {
-                    classes(
-                        "border-slate-700/70", "bg-slate-900/35", "hover:border-slate-600",
-                        "hover:bg-slate-800/60",
-                    )
-                    attr("aria-pressed", "false")
-                }
-                onClick { placementMode = mode }
-            }) {
-                Div({ classes("min-w-0") }) {
-                    Div({
-                        classes(
-                            "text-xs", "font-semibold",
-                            if (mode == placementMode) "text-slate-100" else "text-slate-300",
-                        )
-                        if (mode == placementMode) {
-                            owners.singleOrNull()?.let { owner -> style { color(theme.playerCssColor(owner)) } }
-                        }
-                    }) { Text(mode.toString()) }
-                    Div({ classes("mt-0.5", "truncate", "text-[10px]", "text-slate-500") }) {
-                        Text(mode.description)
-                    }
-                }
-                Div({ classes("flex", "shrink-0", "gap-1") }) {
-                    owners.forEach { owner ->
-                        Div({
-                            classes(
-                                "size-2", "rounded-full",
-                                if (mode == placementMode) "opacity-100" else "opacity-55",
-                            )
-                            style { backgroundColor(theme.playerCssColor(owner)) }
-                        })
-                    }
-                }
+            PlacementModeOption(mode, mode == placementMode, board) { placementMode = mode }
+        }
+    }
+}
+
+@Composable
+private fun PlacementModeOption(mode: CellPlacementMode, selected: Boolean, board: Board, onSelect: () -> Unit) {
+    Button({
+        attr("type", "button")
+        attr("aria-pressed", selected.toString())
+        classes(
+            "flex", "min-w-0", "cursor-pointer", "items-center", "justify-between", "gap-2",
+            "rounded-xl", "border", "px-3", "py-3", "text-left", "transition-colors",
+            "focus-visible:outline", "focus-visible:outline-2", "focus-visible:outline-offset-2",
+            "focus-visible:outline-emerald-400",
+        )
+        if (selected) {
+            classes("border-emerald-400/40", "bg-emerald-400/10", "ring-1", "ring-inset", "ring-emerald-400/10")
+        } else {
+            classes("border-slate-800", "bg-slate-950/35", "hover:border-slate-600", "hover:bg-slate-800/70")
+        }
+        onClick { onSelect() }
+    }) {
+        Div({ classes("min-w-0") }) {
+            Div({ classes("text-sm", "font-semibold", if (selected) "text-emerald-100" else "text-slate-200") }) {
+                Text(mode.toString())
             }
+            Div({ classes("mt-1", "text-[11px]", "leading-snug", if (selected) "text-emerald-200/70" else "text-slate-400") }) {
+                Text(mode.description)
+            }
+        }
+        PlacementModeOwners(mode.owners(board))
+    }
+}
+
+@Composable
+private fun PlacementModeOwners(owners: List<CellOwner>) {
+    val theme by rememberTheme()
+    Div({
+        classes(
+            "flex", "h-6", "min-w-6", "shrink-0", "items-center", "justify-center", "gap-1.5",
+            "rounded-lg", "bg-slate-950/30", "px-2", "ring-1", "ring-inset", "ring-slate-700/40",
+        )
+        attr("aria-hidden", "true")
+    }) {
+        owners.forEach { owner ->
+            Div({
+                classes("size-2", "rounded-full", "ring-1", "ring-inset", "ring-white/10")
+                style { backgroundColor(theme.playerCssColor(owner)) }
+            })
         }
     }
 }

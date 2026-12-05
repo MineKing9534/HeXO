@@ -16,12 +16,18 @@ enum class ButtonSize {
     Medium,
 }
 
+enum class ButtonStyle {
+    Subtle,
+    Solid,
+}
+
 @Composable
 fun ActionButton(
     tooltip: String,
     enabled: Boolean = true,
     size: ButtonSize = ButtonSize.Small,
     color: Color = Color.Neutral,
+    style: ButtonStyle = ButtonStyle.Subtle,
     attrs: AttrBuilderContext<HTMLButtonElement>? = null,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
@@ -34,7 +40,8 @@ fun ActionButton(
         showArrow = false,
     ) {
         Button({
-            classes("rounded-lg", "border", "text-nowrap", "font-medium", "transition")
+            classes("rounded-lg", "border", "text-nowrap", "transition")
+            classes(if (style == ButtonStyle.Solid) "font-bold" else "font-medium")
 
             if (!enabled) disabled()
             if (enabled) classes("cursor-pointer")
@@ -44,7 +51,10 @@ fun ActionButton(
                 ButtonSize.Medium -> classes("px-4", "py-1.5", "text-sm")
             }
 
-            colorButtonClasses(color, enabled)
+            when (style) {
+                ButtonStyle.Subtle -> colorButtonClasses(color, enabled)
+                ButtonStyle.Solid -> solidButtonClasses(color, enabled)
+            }
             attrs?.invoke(this)
             attr("aria-label", tooltip)
             onClick { onClick() }
@@ -61,6 +71,7 @@ fun ActionButton(
     enabled: Boolean = true,
     size: ButtonSize = ButtonSize.Small,
     color: Color = Color.Neutral,
+    style: ButtonStyle = ButtonStyle.Subtle,
     onClick: () -> Unit,
     attrs: AttrBuilderContext<HTMLButtonElement>? = null,
 ) {
@@ -69,6 +80,7 @@ fun ActionButton(
         enabled = enabled,
         size = size,
         color = color,
+        style = style,
         attrs = attrs,
         onClick = onClick,
     ) { Text(label) }

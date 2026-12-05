@@ -35,7 +35,8 @@ import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.map
 import de.mineking.hexo.web.pages.games.GameTypeBadge
-import de.mineking.hexo.web.rememberHdsRepositories
+import de.mineking.hexo.web.rememberEffectiveRepositories
+import de.mineking.hexo.web.rememberHmdRepositories
 import de.mineking.hexo.web.rememberQueryParameter
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H2
@@ -50,7 +51,7 @@ fun initLobbyListPage(ctx: InitRouteContext) {
 @Page
 @Composable
 fun LobbyListPage() {
-    val client = rememberHdsRepositories()
+    val client = rememberEffectiveRepositories()
     var filter by rememberQueryParameter("rated").map(
         transform = { RatedFilter.fromQuery(it) },
         transformBack = { it.queryValue },
@@ -59,7 +60,15 @@ fun LobbyListPage() {
     if (client == null) {
         LoadingState(filter)
     } else {
-        LobbyList(client.sessionRepository, filter) { filter = it }
+        Div({ classes("flex", "min-h-0", "flex-1", "flex-col", "gap-4", "lg:flex-none", "lg:flex-row", "lg:items-start") }) {
+            Div({ classes("min-w-0", "lg:flex-1") }) {
+                LobbyList(client.sessionRepository, filter) { filter = it }
+            }
+
+            Div({ classes("min-w-0", "lg:mt-12", "lg:flex-1") }) {
+                LobbyCreateCard(rememberHmdRepositories()?.sessionRepository)
+            }
+        }
     }
 }
 

@@ -16,7 +16,6 @@ import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
 import com.varabyte.kobweb.core.isExporting
-import com.varabyte.kobweb.core.rememberPageContext
 import com.varabyte.kobweb.navigation.Anchor
 import com.varabyte.kobweb.navigation.BasePath
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideCheck
@@ -135,13 +134,12 @@ private fun LinkedRolesOAuth2Result(success: Boolean) {
 @Composable
 private fun WebLoginOAuth2Result(success: Boolean) {
     val authenticationController = rememberAuthenticationController()
-    val context = rememberPageContext()
 
     if (success) {
         LaunchedEffect(authenticationController) {
             val controller = authenticationController ?: return@LaunchedEffect
             controller.markUpdated()
-            context.router.navigateTo(BasePath.prependTo("/"))
+            window.location.replace(BasePath.prependTo("/"))
         }
         OAuth2LoadingCard()
         return
