@@ -1,11 +1,7 @@
 memberSinceLabel: Member Since
 
-eloLabel: ELO
-eloValue: >-
-  {showHighest, select,
-    true {{current} (Highest {highest})}
-    other {{current}}
-  }
+peakLabel: Peak
+currentLabel: Current
 
 overallGames: Overall Games
 rankedGames: Ranked Games
@@ -23,5 +19,5 @@ streakValue: "{current} (Longest: {longest})"
 
 profileNotFound:
   title: Profile Not Found
-  description: The queried profile with ID **${parameter}** was not found!
+  description: The queried profile with ID **{parameter}** was not found!
 

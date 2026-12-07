@@ -1,6 +1,7 @@
 package de.mineking.hexo.discord.bot.menus
 
 import de.mineking.discord.extensions.DiscordToolKitContext
+import de.mineking.discord.extensions.localization.locale
 import de.mineking.discord.extensions.localization.localize
 import de.mineking.discord.extensions.localization.translation
 import de.mineking.discord.localization.LocalizationBundle
@@ -9,6 +10,8 @@ import de.mineking.discord.menu.components.ComponentScope
 import de.mineking.discord.menu.components.text
 import de.mineking.discord.menu.message.components.actionRow
 import de.mineking.discord.menu.message.components.container
+import de.mineking.discord.menu.message.components.mediaGallery
+import de.mineking.discord.menu.message.components.mediaGalleryItem
 import de.mineking.discord.menu.message.components.section
 import de.mineking.discord.menu.message.components.separator
 import de.mineking.discord.menu.message.components.thumbnail
@@ -17,19 +20,24 @@ import de.mineking.discord.menu.runtime.MenuRuntime
 import de.mineking.discord.menu.state.state
 import de.mineking.hexo.discord.bot.ErrorResponseMessage
 import de.mineking.hexo.discord.bot.HeXODiscordBot
+import de.mineking.hexo.discord.bot.utils.eloHistoryPlot
 import de.mineking.hexo.discord.bot.utils.profile
 import de.mineking.hexo.discord.bot.utils.reloadAction
 import de.mineking.hexo.discord.bot.utils.reloadButton
 import de.mineking.hexo.discord.bot.utils.viewButton
 import de.mineking.hexo.game.model.profile.ProfileGameStatistics
 import de.mineking.hexo.game.model.profile.ProfileId
+import de.mineking.hexo.game.model.profile.ProfileRatingHistory
 import de.mineking.hexo.game.model.profile.ProfileWithStatistics
 import de.mineking.hexo.utils.types.orElse
 import dev.freya02.jda.emojis.unicode.Emojis
-import net.dv8tion.jda.api.EmbedBuilder.ZERO_WIDTH_SPACE
+import net.dv8tion.jda.api.components.mediagallery.MediaGallery
 import net.dv8tion.jda.api.components.section.Section
+import net.dv8tion.jda.api.components.separator.Separator
 import net.dv8tion.jda.api.components.textdisplay.TextDisplay
+import net.dv8tion.jda.api.utils.FileUpload
 import net.dv8tion.jda.api.utils.TimeFormat
+import org.jetbrains.kotlinx.kandy.letsplot.export.toPNG
 import kotlin.math.roundToInt
 import kotlin.time.toJavaInstant
 
@@ -50,9 +58,11 @@ fun MenuRuntime.profileMenu() = registerMessageMenu<ProfileId>("profile") {
         }
 
         container {
-            profile(profile)
+            profileSummary(profile)
+            separator(invisible = true)
+            eloGraph(profile.statistics.rating)
 
-            separator()
+            separator(Separator.Spacing.LARGE)
             actionRow {
                 viewButton(profile.url)
                 reloadButton(reloadAction)
@@ -62,24 +72,21 @@ fun MenuRuntime.profileMenu() = registerMessageMenu<ProfileId>("profile") {
 }
 
 context(_: DiscordToolKitContext<*>)
-private suspend fun ComponentScope<Section>.profile(profile: ProfileWithStatistics) {
+private suspend fun ComponentScope<Section>.profileSummary(profile: ProfileWithStatistics) {
     section(accessory = { thumbnail(profile.avatarUrl ?: FALLBACK_IMAGE_URL) }) {
         text {
             h1 {
-                val rank = when (profile.statistics.rating.worldRank) {
+                val rank = when (profile.statistics.rating.current.worldRank) {
                     1 -> Emojis.FIRST_PLACE.formatted
                     2 -> Emojis.SECOND_PLACE.formatted
                     3 -> Emojis.THIRD_PLACE.formatted
                     null -> "[:question:]"
-                    else -> "[#${profile.statistics.rating.worldRank}]"
+                    else -> "[#${profile.statistics.rating.current.worldRank}]"
                 }
 
                 text("$rank ")
 
                 profile(profile)
-
-                text(" ".repeat(5))
-                text(ZERO_WIDTH_SPACE)
             }
         }
 
@@ -106,10 +113,6 @@ private fun ComponentScope<TextDisplay>.profileStatistics(profile: ProfileWithSt
     text {
         line(localization.memberSinceLabel(), TimeFormat.DATE_SHORT.format(profile.registeredAt.toJavaInstant()), raw = true)
 
-        val currentElo = profile.statistics.rating.elo
-        val highestElo = profile.statistics.highestRating.elo
-        line(localization.eloLabel(), localization.eloValue(currentElo, highestElo, currentElo != highestElo))
-
         newline()
         h3(":seedling: ${localization.overallGames()}")
         gameStats(profile.statistics.totalGames)
@@ -124,11 +127,24 @@ private fun ComponentScope<TextDisplay>.profileStatistics(profile: ProfileWithSt
     }
 }
 
+context(_: DiscordToolKitContext<*>)
+private fun ComponentScope<MediaGallery>.eloGraph(history: ProfileRatingHistory) {
+    if (history.history.isEmpty()) return
+
+    val plot = history.eloHistoryPlot(locale, translation())
+    val upload = FileUpload.fromData(plot.toPNG(), "elo_history.png")
+
+    // TODO wrap in "collapsible" once released
+
+    mediaGallery(mediaGalleryItem(upload))
+}
+
 @LocalizationBundle("profile")
 internal interface ProfileMenuLocalization {
     fun memberSinceLabel(): String
-    fun eloLabel(): String
-    fun eloValue(current: Int, highest: Int, showHighest: Boolean): String
+
+    fun peakLabel(): String
+    fun currentLabel(): String
 
     fun overallGames(): String
     fun rankedGames(): String

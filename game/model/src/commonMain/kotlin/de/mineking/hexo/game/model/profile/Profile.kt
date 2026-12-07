@@ -12,6 +12,7 @@ import de.mineking.hexo.utils.types.Selector
 import de.mineking.hexo.utils.types.orThrow
 import kotlinx.serialization.Serializable
 import kotlin.jvm.JvmInline
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 @JvmInline
@@ -110,8 +111,7 @@ interface ProfileWithStatistics : Profile {
 }
 
 interface ProfileStatistics {
-    val rating: ProfileRating
-    val highestRating: ProfileRating
+    val rating: ProfileRatingHistory
 
     val totalGames: ProfileGameStatistics
     val ratedGames: ProfileGameStatisticsWithStreak
@@ -149,13 +149,20 @@ fun ProfileGameStatisticsWithStreak(
     override val longestWinStreak = longestWinStreak
 }
 
-interface ProfileRating {
-    val worldRank: Int?
-    val elo: Int
+interface ProfileRatingHistory {
+    val current: ProfileRating
+    val highest: ProfileRatingHistoryPoint
+
+    val bucketSize: Duration
+    val history: List<ProfileRatingHistoryPoint>
 }
 
-@Suppress("FunctionNaming")
-fun ProfileRating(worldRank: Int?, rating: Int) = object : ProfileRating {
-    override val worldRank = worldRank
-    override val elo = rating
-}
+data class ProfileRatingHistoryPoint(
+    val timestamp: Instant,
+    val rating: ProfileRating,
+)
+
+data class ProfileRating(
+    val worldRank: Int?,
+    val elo: Int,
+)

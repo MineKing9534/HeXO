@@ -38,7 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.dv8tion.jda.api.components.section.Section
 import net.dv8tion.jda.api.components.separator.Separator
@@ -57,8 +56,7 @@ fun MenuRuntime.leaderboardMenu(profileMenu: MessageMenu<ProfileId>) = registerM
     val localization = translation<LeaderboardMenuLocalization>()
 
     val details = action<List<String>>("details", defer = Defer.Reply(false)) {
-        launch { replyMenu(profileMenu, ProfileId(it.single())) }
-        rerender() // Clear selection
+        replyMenu(profileMenu, ProfileId(it.single()))
     }
 
     container {

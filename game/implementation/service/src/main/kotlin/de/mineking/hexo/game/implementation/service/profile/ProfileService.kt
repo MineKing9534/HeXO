@@ -6,7 +6,6 @@ import de.mineking.hexo.database.throwOnDatabaseError
 import de.mineking.hexo.game.implementation.protocol.ProfileDto
 import de.mineking.hexo.game.implementation.protocol.ProfileGameStatisticsDto
 import de.mineking.hexo.game.implementation.protocol.ProfileGameStatisticsWithStreakDto
-import de.mineking.hexo.game.implementation.protocol.ProfileRatingDto
 import de.mineking.hexo.game.implementation.protocol.ProfileStatisticsDto
 import de.mineking.hexo.game.implementation.service.auth.PrincipalTable
 import de.mineking.hexo.game.model.profile.ProfileId
@@ -31,14 +30,6 @@ import org.jetbrains.exposed.v1.core.stringParam
 
 class ProfileService(private val database: DatabaseManager) {
     private fun ResultRow.mapToStatistics() = ProfileStatisticsDto(
-        rating = ProfileRatingDto(
-            worldRank = this[ProfileStatisticsTable.ratingWorldRank],
-            elo = this[ProfileStatisticsTable.ratingElo],
-        ),
-        highestRating = ProfileRatingDto(
-            worldRank = this[ProfileStatisticsTable.highestRatingWorldRank],
-            elo = this[ProfileStatisticsTable.highestRatingElo],
-        ),
         totalGames = ProfileGameStatisticsDto(
             total = this[ProfileStatisticsTable.totalGames],
             won = this[ProfileStatisticsTable.totalGamesWon],
