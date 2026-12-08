@@ -230,7 +230,7 @@ class HmdSessionObservationBehaviorTest {
         revision: Long,
         ratedOption: Boolean = true,
         access: SessionAccessDto = SessionAccessDto.Joined(PLAYER),
-        state: SessionStateDto = SessionStateDto.Lobby(),
+        state: SessionStateDto = SessionStateDto.Lobby(emptyList()),
         closed: Boolean = false,
         game: GameStateDto? = GameStateDto(emptyList()),
     ) = SessionDto(

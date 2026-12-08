@@ -15,6 +15,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
 import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
 import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.implementation.service.auth.User
+import de.mineking.hexo.game.implementation.service.game.GameTable
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameOptions
@@ -90,7 +91,7 @@ internal class ServerSession(
         if (closed) throw InvalidSessionStateException()
 
         state.stop()
-        val game = ServerSessionState.InGame(this, clock, scope)
+        val game = ServerSessionState.InGame(this, GameTable.generateId(), clock, scope)
         state = game
         startedAt = clock.now()
         game.start()
@@ -109,11 +110,27 @@ internal class ServerSession(
         currentState.resolveDrawOffer(reason)
         chat.addGameEnded(result.toDto(), clock.now())
 
-        state = ServerSessionState.Finished(this, currentState.position, currentState.clock, result, scope)
-        onChanged()
-        if (noConnectedPlayers()) closeLocked()
+        state = ServerSessionState.Finished(this, currentState.id, currentState.position, currentState.gameClock, result, scope)
 
-        // TODO record finished game
+        withContext(NonCancellable) {
+            try {
+                if (reason !is GameFinishReason.Aborted) {
+                    service.gameRepository.recordGame(
+                        currentState.id,
+                        id,
+                        checkNotNull(startedAt),
+                        options,
+                        result,
+                        players.values.toList(),
+                        currentState.position.moves,
+                    )
+                }
+            } finally {
+                // Publish only after persistence, but keep the game terminal even if storage fails.
+                onChanged()
+                if (noConnectedPlayers()) closeLocked()
+            }
+        }
     }
 
     context(user: User)
@@ -266,14 +283,17 @@ internal class ServerSession(
             state = state.toDto(viewer),
             players = players.values.map { player ->
                 val playerClock = game
-                    ?.takeIf { it.position.nextTurn.player == player.color }?.clock?.expiresAt
+                    ?.takeIf { it.position.nextTurn.player == player.color }?.gameClock?.expiresAt
                     ?.let { PlayerClockDto.Running(it) }
-                    ?: game?.clock?.playerTimeRemaining(player.color)?.let { PlayerClockDto.Stopped(it) }
+                    ?: game?.gameClock?.playerTimeRemaining(player.color)?.let { PlayerClockDto.Stopped(it) }
 
                 player.toDto(playerClock)
             },
             game = game?.let { game ->
-                GameStateDto(game.position.moves.map { GameMoveDto(it.player.id, it.coordinate) })
+                GameStateDto(
+                    id = game.id,
+                    moves = game.position.moves.map { GameMoveDto(it.player.id, it.coordinate, it.timestamp) },
+                )
             },
             closed = closed,
             chat = chat.snapshot,
@@ -329,7 +349,7 @@ internal class ServerSession(
 
     context(_: LockContext)
     private suspend fun createPlayer(user: User) = ServerSessionPlayer(
-        id = PlayerId(NanoId.generate().value),
+        id = PlayerId(NanoId.generate("P").value),
         color = CellOwner.entries.first { color -> players.values.none { it.color == color } },
         profile = createProfile(user),
     )

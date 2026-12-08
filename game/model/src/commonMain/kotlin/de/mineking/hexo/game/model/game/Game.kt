@@ -6,6 +6,7 @@ import de.mineking.hexo.board.GamePosition
 import de.mineking.hexo.board.Move
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.profile.ProfileSnapshot
+import de.mineking.hexo.game.model.session.SessionReference
 import de.mineking.hexo.game.model.tournament.TournamentMatchInfo
 import de.mineking.hexo.game.model.tournament.TournamentReference
 import de.mineking.hexo.utils.types.EntityId
@@ -31,6 +32,7 @@ class GameReference(
 
 interface GameSnapshot {
     val id: GameId
+    val session: SessionReference?
     val startedAt: Instant
     val result: GameResult?
     val options: GameOptions

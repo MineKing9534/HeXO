@@ -5,6 +5,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionDto
 import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
 import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.implementation.service.auth.User
+import de.mineking.hexo.game.implementation.service.game.GameRepository
 import de.mineking.hexo.game.implementation.service.profile.ProfileRepository
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
@@ -28,6 +29,7 @@ import kotlinx.coroutines.sync.withLock
 
 internal class SessionService(
     val profileRepository: ProfileRepository,
+    val gameRepository: GameRepository,
     private val coroutineScope: CoroutineScope,
 ) {
     private val lock = Mutex()
@@ -45,7 +47,7 @@ internal class SessionService(
         configure: suspend ServerSession.() -> Unit,
     ): Result<ServerSession, Nothing> = lock.withLock {
         val session = ServerSession(
-            id = SessionId(NanoId.generate().value),
+            id = SessionId(NanoId.generate("s").value),
             service = this,
             options = options,
             scope = coroutineScope,

@@ -12,7 +12,22 @@ interface Entity<I : EntityId> {
 interface EntityRepository<@Suppress("unused") out T : Entity<I>, I : EntityId> {
     val url: String
 
-    fun urlOf(id: I) = "$url/${id.value}"
+    fun urlOf(id: I) = "$url/${id.value.encodeUrlPathSegment()}"
+}
+
+private fun String.encodeUrlPathSegment(): String = buildString {
+    val hex = "0123456789ABCDEF"
+    for (byte in this@encodeUrlPathSegment.encodeToByteArray()) {
+        val value = byte.toInt() and 0xFF
+        val char = value.toChar()
+        if (char in 'A'..'Z' || char in 'a'..'z' || char in '0'..'9' || char in "-._~") {
+            append(char)
+        } else {
+            append('%')
+            append(hex[value ushr 4])
+            append(hex[value and 0x0F])
+        }
+    }
 }
 
 sealed interface EntityState<out T, out E : IError> {

@@ -1,9 +1,9 @@
 package de.mineking.hexo.game.implementation.client
 
+import de.mineking.hexo.game.implementation.client.game.FinishedGameRepositoryImpl
 import de.mineking.hexo.game.implementation.client.profile.ProfileRepositoryImpl
 import de.mineking.hexo.game.implementation.client.session.SessionRepositoryImpl
 import de.mineking.hexo.game.model.formation.FormationRepository
-import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.leaderboard.LeaderboardRepository
 import de.mineking.hexo.game.model.tournament.TournamentRepository
 import de.mineking.hexo.utils.coroutines.createSupervised
@@ -121,7 +121,7 @@ class HmdApiClient(
     internal val profileRepositoryImpl = ProfileRepositoryImpl(this)
 
     override val formationRepository = repositoryWrapper.run { FormationRepository.wrap() }
-    override val finishedGameRepository = repositoryWrapper.run { FinishedGameRepository.wrap() }
+    override val finishedGameRepository = repositoryWrapper.run { FinishedGameRepositoryImpl(this@HmdApiClient).wrap() }
     override val leaderboardRepository = repositoryWrapper.run { LeaderboardRepository.wrap() }
     override val profileRepository = repositoryWrapper.run { profileRepositoryImpl.wrap() }
     override val sessionRepository = repositoryWrapper.run { SessionRepositoryImpl(this@HmdApiClient).wrap() }

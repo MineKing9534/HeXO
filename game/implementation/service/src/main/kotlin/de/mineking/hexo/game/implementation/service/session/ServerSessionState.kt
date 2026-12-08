@@ -17,8 +17,9 @@ import de.mineking.hexo.game.implementation.protocol.types.GameFinishReasonDto
 import de.mineking.hexo.game.implementation.protocol.types.GameResultDto
 import de.mineking.hexo.game.implementation.service.GameClock
 import de.mineking.hexo.game.implementation.service.auth.User
+import de.mineking.hexo.game.model.game.FinishedGameMove
 import de.mineking.hexo.game.model.game.GameFinishReason
-import de.mineking.hexo.game.model.game.GameMove
+import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.session.AbortError
@@ -70,18 +71,20 @@ internal sealed class ServerSessionState {
     }
 
     sealed class GameServerSessionState : ServerSessionState() {
-        abstract val position: GamePosition<GameMove>
-        abstract val clock: GameClock
+        abstract val id: GameId
+        abstract val position: GamePosition<FinishedGameMove>
+        abstract val gameClock: GameClock
     }
 
     class InGame(
         private val session: ServerSession,
-        private val timeSource: Clock,
+        override val id: GameId,
+        private val clock: Clock,
         private val scope: CoroutineScope,
     ) : GameServerSessionState() {
-        override var position = GamePosition.empty<GameMove>()
+        override var position = GamePosition.empty<FinishedGameMove>()
             private set
-        override val clock = GameClock(session.options.timeControl, position.nextTurn.player, clock = timeSource)
+        override val gameClock = GameClock(session.options.timeControl, position.nextTurn.player, clock = clock)
         private var timeoutJob: Job? = null
         private var drawOffer: DrawOfferDto? = null
         private var drawOfferMessageId: SessionChatMessageId? = null
@@ -94,7 +97,7 @@ internal sealed class ServerSessionState {
         override fun stop() {
             timeoutJob?.cancel()
             timeoutJob = null
-            clock.stop()
+            gameClock.stop()
         }
 
         context(_: LockContext)
@@ -114,7 +117,7 @@ internal sealed class ServerSessionState {
             timeoutJob?.cancel()
             timeoutJob = null
 
-            val remaining = clock.activePlayerTimeRemaining ?: return
+            val remaining = gameClock.activePlayerTimeRemaining ?: return
             val turn = position.nextTurn.turn
 
             timeoutJob = scope.launch {
@@ -129,7 +132,7 @@ internal sealed class ServerSessionState {
         context(_: LockContext)
         private suspend fun checkTimeout(turn: Int): Duration? {
             if (position.nextTurn.turn != turn) return null
-            if (!clock.hasExpired) return clock.activePlayerTimeRemaining
+            if (!gameClock.hasExpired) return gameClock.activePlayerTimeRemaining
 
             // Finishing must not cancel this coroutine while it publishes the update.
             timeoutJob = null
@@ -140,7 +143,7 @@ internal sealed class ServerSessionState {
         @IgnorableReturnValue
         context(_: LockContext)
         suspend fun expireIfNeeded(): Boolean {
-            if (!this.clock.hasExpired) return false
+            if (!this.gameClock.hasExpired) return false
 
             session.finishWith(GameFinishReason.Timeout, session.getPlayer { it.color != position.nextTurn.player })
             return true
@@ -160,14 +163,14 @@ internal sealed class ServerSessionState {
             // Once committed, settle the clocks/result and publish the snapshot despite request cancellation.
             withContext(NonCancellable) {
                 board[coordinate].owner = player.color
-                position += GameMove(coordinate, player)
+                position += FinishedGameMove(coordinate, player, clock.now())
                 drawOfferMessageId?.let { session.resolveDrawOfferMessage(it, SessionChatDrawOfferStatusDto.Cancelled) }
                 drawOfferMessageId = null
                 drawOffer = null
 
                 if (!board.checkWin(player)) {
                     if (position.nextTurn.player != player.color) {
-                        clock.completeTurn(position.nextTurn.player)
+                        gameClock.completeTurn(position.nextTurn.player)
                         scheduleTimeout()
                     }
                     session.onChanged()
@@ -244,7 +247,7 @@ internal sealed class ServerSessionState {
 
             return withContext(NonCancellable) {
                 if (offer == null) {
-                    val newOffer = DrawOfferDto(player.id, timeSource.now())
+                    val newOffer = DrawOfferDto(player.id, clock.now())
                     drawOffer = newOffer
                     drawOfferMessageId = session.addDrawOfferMessage(player.id, newOffer.timestamp)
                     session.onChanged()
@@ -281,7 +284,7 @@ internal sealed class ServerSessionState {
             currentTurn = SessionTurnDto(
                 playerId = session.getPlayer { it.color == position.nextTurn.player }.id,
                 placementsRemaining = position.nextTurn.placementsRemaining,
-                expiresAt = clock.expiresAt,
+                expiresAt = gameClock.expiresAt,
             ),
             canAbort = canAbort(),
             canClaimWin = canClaimWin(viewer),
@@ -292,8 +295,9 @@ internal sealed class ServerSessionState {
 
     class Finished(
         private val session: ServerSession,
-        override val position: GamePosition<GameMove>,
-        override val clock: GameClock,
+        override val id: GameId,
+        override val position: GamePosition<FinishedGameMove>,
+        override val gameClock: GameClock,
         private val result: GameResult,
         scope: CoroutineScope,
     ) : GameServerSessionState() {

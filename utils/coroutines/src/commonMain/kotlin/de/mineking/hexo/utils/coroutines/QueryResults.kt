@@ -63,7 +63,8 @@ private fun <T> Flow<T>.continueOnRequestFailure(onFailure: (Throwable) -> Unit)
         try {
             this@continueOnRequestFailure.collect { send(it) }
             null
-        } catch (error: Exception) {
+        } catch (error: Throwable) {
+            if (error.isFatalRequestFailure()) throw error
             parentContext.ensureActive()
             error
         }

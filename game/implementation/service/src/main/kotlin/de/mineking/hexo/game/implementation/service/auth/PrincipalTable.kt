@@ -17,7 +17,7 @@ internal enum class PrincipalType {
     User,
 }
 
-internal data object PrincipalTable : NanoIdTable<PrincipalId>("principals") {
+internal data object PrincipalTable : NanoIdTable<PrincipalId>("principals", prefix = "i") {
     override fun NanoId.wrapId() = PrincipalId(value)
     override fun PrincipalId.unwrapId() = NanoId(value)
 

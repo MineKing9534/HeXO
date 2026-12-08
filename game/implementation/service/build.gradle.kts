@@ -1,5 +1,6 @@
 plugins {
     id("kotlin-jvm")
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
 }
 
@@ -21,4 +22,5 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation(libs.kotlin.coroutines.test)
+    testImplementation(libs.mockk)
 }

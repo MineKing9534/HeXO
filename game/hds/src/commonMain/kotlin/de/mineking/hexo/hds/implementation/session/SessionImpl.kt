@@ -2,11 +2,9 @@ package de.mineking.hexo.hds.implementation.session
 
 import de.mineking.hexo.board.CellCoordinate
 import de.mineking.hexo.board.CellOwner
-import de.mineking.hexo.board.GamePosition
 import de.mineking.hexo.board.toGamePosition
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.TimeControl
-import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.PlayerId
@@ -25,6 +23,7 @@ import de.mineking.hexo.game.model.session.SessionChatSystemEvent
 import de.mineking.hexo.game.model.session.SessionGame
 import de.mineking.hexo.game.model.session.SessionPlayer
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
+import de.mineking.hexo.game.model.session.SessionReference
 import de.mineking.hexo.game.model.session.SessionSnapshot
 import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.game.model.session.SessionTurn
@@ -207,16 +206,7 @@ private class ObservedGameSessionImpl(
         }
     }
 
-    override val game: SessionGame = SessionGameImpl(
-        session = this,
-        id = stateDto.gameId,
-        position = gameState.cells!!.map { move ->
-            GameMove(
-                coordinate = CellCoordinate(move.q, move.r),
-                player = getPlayerById(move.occupiedBy),
-            )
-        }.toGamePosition(),
-    )
+    override val game: SessionGame = SessionGameImpl(this, dto, gameState)
 
     private fun playerClock(playerId: PlayerId, state: SessionStateDto.GameSessionState, gameState: SessionGameStateDto): PlayerClock? {
         val control = gameOptions.timeControl
@@ -257,15 +247,23 @@ internal class GameSessionPlayerImpl(
 }
 
 private class SessionGameImpl(
-    session: ObservedGameSessionImpl,
-    override val id: GameId,
-    override val position: GamePosition<GameMove>,
+    source: ObservedGameSessionImpl,
+    dto: SessionDto,
+    gameState: SessionGameStateDto,
 ) : SessionGame {
-    override val startedAt = session.startedAt
-    override val result = (session.state as? SessionState.Detailed.Finished)?.result
-    override val options = session.gameOptions
-    override val players = session.players
-    override val tournament = session.tournament
+    override val session = SessionReference(source.client.sessionRepository, source.id)
+    override val id = (dto.state as SessionStateDto.GameSessionState).gameId
+    override val startedAt = source.startedAt
+    override val result = (source.state as? SessionState.Detailed.Finished)?.result
+    override val options = dto.gameOptions
+    override val players = source.players
+    override val tournament = source.tournament
+    override val position = gameState.cells!!.map { move ->
+        GameMove(
+            coordinate = CellCoordinate(move.q, move.r),
+            player = source.getPlayerById(move.occupiedBy),
+        )
+    }.toGamePosition()
 }
 
 private fun createPlayerList(

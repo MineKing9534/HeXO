@@ -10,6 +10,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionPlayerConnectionStat
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.service.auth.ClientId
 import de.mineking.hexo.game.implementation.service.auth.User
+import de.mineking.hexo.game.implementation.service.game.GameRepository
 import de.mineking.hexo.game.implementation.service.profile.ProfileRepository
 import de.mineking.hexo.game.implementation.service.session.ServerSession
 import de.mineking.hexo.game.implementation.service.session.ServerSessionState
@@ -50,7 +51,10 @@ class ServerSessionBehaviorTest {
 
         val spectatorWatch = spectator.run { session.observe(socket("spectator")) }
         assertIs<Result.Success<Unit>>(spectatorWatch)
+        assertIs<SessionStateDto.Lobby>(spectator.run { session.toDto() }.state)
 
+        confirmReady(session, firstUser)
+        confirmReady(session, secondUser)
         val snapshot = spectator.run { session.toDto() }
         assertIs<SessionStateDto.InGame>(snapshot.state)
         assertEquals(2, snapshot.players.size)
@@ -94,8 +98,8 @@ class ServerSessionBehaviorTest {
         val session = createSession(service, firstUser)
         val secondJoin = secondUser.run { service.joinSession(session.id, socket("second")) }
         assertIs<Result.Success<ServerSession>>(secondJoin)
-        firstUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
-        secondUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        confirmReady(session, firstUser)
+        confirmReady(session, secondUser)
 
         firstUser.run { session.disconnect(initialSocket(firstUser)) }
         val orphanedPlayer = firstUser.run { session.toDto() }.players
@@ -123,16 +127,26 @@ class ServerSessionBehaviorTest {
         val session = createSession(service, disconnectedUser)
         val connectedJoin = connectedUser.run { service.joinSession(session.id, socket("connected")) }
         assertIs<Result.Success<ServerSession>>(connectedJoin)
-        disconnectedUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
-        connectedUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        confirmReady(session, disconnectedUser)
+        confirmReady(session, connectedUser)
 
         disconnectedUser.run { session.disconnect(initialSocket(disconnectedUser)) }
         advanceTimeBy(1.minutes)
         runCurrent()
 
+        val disconnectedSnapshot = connectedUser.run { session.toDto() }
+        val inGame = assertIs<SessionStateDto.InGame>(disconnectedSnapshot.state)
+        assertTrue(inGame.canClaimWin)
+        val claim = connectedUser.run {
+            session.withState<ServerSessionState.InGame> { claimWin() }
+        }
+        assertIs<Result.Success<Unit>>(claim)
+
         val result = connectedUser.run { session.toDto() }
-        val inGame = assertIs<SessionStateDto.InGame>(result.state)
-        val disconnectedPlayer = result.players.single { it.color == CellOwner.entries.first() }
+        val finished = assertIs<SessionStateDto.Finished>(result.state)
+        val players = result.players
+        val disconnectedPlayer = players.single { it.color == CellOwner.entries.first() }
+        val connectedPlayer = players.single { it.color == CellOwner.entries[1] }
 
         assertTrue(inGame.canClaimWin)
         assertEquals(SessionPlayerConnectionStatusDto.Disconnected, disconnectedPlayer.connectionStatus)
@@ -214,8 +228,13 @@ class ServerSessionBehaviorTest {
         return assertIs<Result.Success<ServerSession>>(result).value
     }
 
+    private suspend fun confirmReady(session: ServerSession, user: User.Anonymous) {
+        user.run { session.withState<ServerSessionState.Lobby> { ready() } }
+    }
+
     private fun createService(scope: kotlinx.coroutines.CoroutineScope) = SessionService(
         ProfileRepository(UnusedDatabaseManager),
+        GameRepository(UnusedDatabaseManager),
         scope,
     )
 
@@ -239,10 +258,11 @@ class ServerSessionBehaviorTest {
             handler: suspend (T) -> Unit,
         ): Nothing = error("Database notifications are not used in session tests")
 
+        @Suppress("UNCHECKED_CAST")
         override suspend fun <T> transaction(
             readOnly: Boolean,
             block: suspend Transaction.() -> T,
-        ): Result<T, DatabaseError> = error("Database transactions are not used for anonymous sessions")
+        ): Result<T, DatabaseError> = Result.Success(Unit as T)
 
         override fun close() = Unit
     }

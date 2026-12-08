@@ -1,5 +1,6 @@
 package de.mineking.hexo.game.implementation.client.session
 
+import de.mineking.hexo.game.implementation.client.game.toModel
 import de.mineking.hexo.game.implementation.protocol.SessionChatDrawOfferStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatMessageDto

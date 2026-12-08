@@ -68,11 +68,11 @@ enum class SessionStateTypeDto { Lobby, InGame, Finished }
 
 @Serializable
 data class SessionPlayerSummaryDto(
-    val id: PlayerId,
-    val profile: ProfileReferenceDto,
+    override val id: PlayerId,
+    override val profile: ProfileReferenceDto,
     val connectionStatus: SessionPlayerConnectionStatusDto,
-    val color: CellOwner,
-)
+    override val color: CellOwner,
+) : PlayerDto
 
 fun SessionDto.toSummary() = SessionSummaryDto(
     id = id,
@@ -93,12 +93,12 @@ fun SessionPlayerDto.toSummary() = SessionPlayerSummaryDto(id, profile, connecti
 
 @Serializable
 data class SessionPlayerDto(
-    val id: PlayerId,
-    val profile: ProfileReferenceDto,
+    override val id: PlayerId,
+    override val profile: ProfileReferenceDto,
     val connectionStatus: SessionPlayerConnectionStatusDto,
     val clock: PlayerClockDto?,
-    val color: CellOwner,
-)
+    override val color: CellOwner,
+) : PlayerDto
 
 @Serializable
 enum class SessionPlayerConnectionStatusDto(val model: SessionPlayerConnectionStatus) {
@@ -111,7 +111,7 @@ enum class SessionPlayerConnectionStatusDto(val model: SessionPlayerConnectionSt
 sealed interface SessionStateDto {
     @Serializable
     @SerialName("lobby")
-    data class Lobby(val readyPlayerIds: List<PlayerId> = emptyList()) : SessionStateDto
+    data class Lobby(val readyPlayerIds: List<PlayerId>) : SessionStateDto
 
     sealed interface Game : SessionStateDto
 

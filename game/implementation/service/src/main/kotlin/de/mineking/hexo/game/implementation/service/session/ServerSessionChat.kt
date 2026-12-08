@@ -30,7 +30,7 @@ internal class ServerSessionChat(private val clock: Clock) {
 
     context(_: LockContext)
     fun addDrawOffer(playerId: PlayerId, timestamp: Instant): SessionChatMessageId {
-        val id = SessionChatMessageId(NanoId.generate().value)
+        val id = SessionChatMessageId(NanoId.generate("m").value)
         append(SessionChatMessageDto.System(id, timestamp, SessionChatSystemEventDto.DrawOffer(playerId, SessionChatDrawOfferStatusDto.Pending)))
         return id
     }
@@ -45,7 +45,7 @@ internal class ServerSessionChat(private val clock: Clock) {
 
     context(_: LockContext)
     fun addGameEnded(result: GameResultDto, timestamp: Instant) {
-        val id = SessionChatMessageId(NanoId.generate().value)
+        val id = SessionChatMessageId(NanoId.generate("m").value)
         append(SessionChatMessageDto.System(id, timestamp, SessionChatSystemEventDto.GameEnded(result)))
     }
 
@@ -89,12 +89,12 @@ internal class ServerSessionChat(private val clock: Clock) {
         if (text.isEmpty() || text.length > SESSION_CHAT_MAX_MESSAGE_LENGTH) return Result.Error(CannotSendMessageError)
 
         val author = SessionChatParticipantDto(
-            id = participants[member]?.id ?: SessionChatParticipantId(NanoId.generate().value),
+            id = participants[member]?.id ?: SessionChatParticipantId(NanoId.generate("c").value),
             type = type,
             profile = ProfileReferenceDto(profile.reference?.id, profile.discordId, profile.displayName, profile.avatarUrl),
         )
         participants[member] = author
-        append(SessionChatMessageDto.Text(SessionChatMessageId(NanoId.generate().value), text, clock.now(), author.id))
+        append(SessionChatMessageDto.Text(SessionChatMessageId(NanoId.generate("m").value), text, clock.now(), author.id))
         return Result.Success(Unit)
     }
 }

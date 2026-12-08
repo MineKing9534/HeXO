@@ -52,6 +52,7 @@ internal class FinishedGameImpl(
     }.toGamePosition()
 
     override val id = dto.id
+    override val session = null
     override val startedAt = dto.startedAt
     override val url = client.finishedGameRepository.urlOf(id)
     override val result = dto.result.toModel(players)
