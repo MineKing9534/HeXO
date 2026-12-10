@@ -26,9 +26,9 @@ internal interface AbstractSessionPlayerDto : AbstractPlayerDto {
 @Serializable
 internal data class LobbyPlayerDto(
     override val profileId: ProfileId?,
-    override val discordId: DiscordUserId?,
+    override val discordId: DiscordUserId? = null, // TODO temporary workaround!!
     override val displayName: String,
-    override val image: String?,
+    override val image: String? = null, // TODO temporary workaround!!
     override val elo: Int,
 ) : AbstractSessionPlayerDto {
     override val playerId = PlayerId("")
@@ -39,9 +39,9 @@ internal data class LobbyPlayerDto(
 internal data class SessionPlayerDto(
     val id: PlayerId,
     override val profileId: ProfileId?,
-    override val discordId: DiscordUserId?,
+    override val discordId: DiscordUserId? = null, // TODO temporary workaround!!
     override val displayName: String,
-    override val image: String?,
+    override val image: String? = null, // TODO temporary workaround!!
     val rating: Rating,
     val ratingAdjustment: RatingAdjustment?,
     val connection: SessionPlayerConnectionDto,

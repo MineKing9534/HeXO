@@ -90,7 +90,7 @@ internal data class TournamentDto(
 @Serializable
 internal data class TournamentParticipantDto(
     val profileId: ProfileId,
-    val discordId: DiscordUserId?,
+    val discordId: DiscordUserId? = null, // TODO temporary workaround!!
     val displayName: String,
     val image: String?,
     val registeredAt: Instant,

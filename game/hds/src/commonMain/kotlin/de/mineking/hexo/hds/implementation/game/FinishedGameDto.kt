@@ -106,10 +106,10 @@ internal interface AbstractPlayerDto {
 @Serializable
 internal data class PlayerDto(
     override val playerId: PlayerId,
-    override val discordId: DiscordUserId?,
+    override val discordId: DiscordUserId? = null, // TODO temporary workaround!!
     override val profileId: ProfileId,
     override val displayName: String,
-    override val image: String?,
+    override val image: String? = null, // TODO temporary workaround!!
     override val elo: Int,
     val eloChange: Int?,
 ) : AbstractPlayerDto
