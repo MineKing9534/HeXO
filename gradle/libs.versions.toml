@@ -4,7 +4,7 @@ kotlin-serialization = "1.11.0"
 kotlin-coroutines = "1.11.0"
 compose = "1.11.1"
 kobweb = "0.25.0"
-dtk = "2.0.0"
+dtk = "2.1.0"
 
 ksp = "2.3.11"
 

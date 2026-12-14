@@ -28,10 +28,13 @@ internal class ValidationException(val title: String, override val message: Stri
 
 private val Interaction.effectiveLocale get() = if (isFromGuild) guildLocale else userLocale
 
+private inline fun <reified T : Throwable> Throwable.findCause(): T? =
+    generateSequence(this) { it.cause }.filterIsInstance<T>().firstOrNull()
+
 context(_: DiscordToolKitContext<*>)
 private suspend fun InteractionReplyScope<*>.replyError(error: ErrorResponseMessage<Unit>) {
     replyError(error.title()) {
-        raw(error.description(Unit))
+        text(error.description(Unit), raw = true)
     }
 }
 
@@ -50,8 +53,9 @@ private suspend fun InteractionReplyScope<*>.replyError(title: String, descripti
 class LocalizedCommandErrorHandler(val context: DiscordToolKitContext<*>) : CommandErrorHandler {
     override suspend fun CommandErrorContext.handle() = with(context) {
         val exception = exception
-        if (exception is ValidationException) {
-            if (canRespond) replyError(exception)
+        val validationException = exception.findCause<ValidationException>()
+        if (validationException != null) {
+            if (canRespond) replyError(validationException)
             return@with
         }
 
@@ -72,7 +76,12 @@ class LocalizedMenuErrorHandler(val context: DiscordToolKitContext<*>) : MenuErr
             replyError(localization.text())
         }
 
-        when (val exception = exception) {
+        val exception = exception.findCause<ValidationException>()
+            ?: exception.findCause<MenuStateTooLarge>()
+            ?: exception.findCause<InvalidWireFormatVersion>()
+            ?: exception
+
+        when (exception) {
             is ValidationException -> replyError(exception)
             is MenuStateTooLarge -> replyError {
                 menuErrorStateTooLarge().bind(
@@ -84,7 +93,7 @@ class LocalizedMenuErrorHandler(val context: DiscordToolKitContext<*>) : MenuErr
             }
             is InvalidWireFormatVersion -> replyError { menuErrorInvalidVersion() }
             else -> {
-                logger.error(exception) { "Unexpected error during command execution ($stage) for $menuId" }
+                logger.error(exception) { "Unexpected error during menu execution ($stage) for $menuId" }
                 replyError { menuError() }
             }
         }
@@ -106,7 +115,7 @@ interface ErrorResponseMessage<P> {
     fun throwValidationError(parameter: P, details: String? = null): Nothing {
         throw ValidationException(title(), markdown {
             line {
-                raw(description(parameter))
+                text(description(parameter), raw = true)
                 if (details != null) text(":")
             }
             if (details != null) codeBlock(details)

@@ -135,7 +135,7 @@ private fun ProfileAvatar(profile: Profile, compact: Boolean) {
             "ring-1", if (compact) "ring-slate-600/70" else "ring-slate-600",
         )
     }) {
-        val image = profile.image
+        val image = profile.avatarUrl
         if (image != null) {
             Img(image, if (compact) profile.displayName else "") { classes("size-full", "object-cover") }
         } else {

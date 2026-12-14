@@ -3,7 +3,7 @@ package de.mineking.hexo.game.model.tournament
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.GameReference
-import de.mineking.hexo.game.model.profile.ProfileReference
+import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.game.model.session.SessionReference
 import de.mineking.hexo.utils.types.Entity
 import de.mineking.hexo.utils.types.EntityId
@@ -59,9 +59,7 @@ interface Tournament : Entity<TournamentId> {
 }
 
 interface TournamentParticipant {
-    val profile: ProfileReference
-    val displayName: String
-    val image: String?
+    val profile: ProfileSnapshot.Identified
     val registeredAt: Instant
     val seed: Int?
     val standing: TournamentStanding
@@ -106,7 +104,7 @@ sealed interface TournamentMatchPlayer {
     val wins: Int
     val currentColor: CellOwner
 
-    val profile: ProfileReference?
+    val profile: ProfileSnapshot?
 
     class Bye(
         override val wins: Int,
@@ -118,6 +116,8 @@ sealed interface TournamentMatchPlayer {
     interface Participant : TournamentMatchPlayer {
         val participant: TournamentParticipant
         val seed: Int
+
+        override val profile get() = participant.profile
     }
 }
 

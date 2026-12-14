@@ -8,6 +8,7 @@ import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
 import de.mineking.hexo.game.model.session.SessionRepository
 import de.mineking.hexo.game.model.session.SessionSelector
 import de.mineking.hexo.hds.implementation.HdsApiClient
+import de.mineking.hexo.hds.implementation.appendPathSegments
 import de.mineking.hexo.hds.implementation.parseBodyOrNull
 import de.mineking.hexo.hds.implementation.socket.GameCellPlace
 import de.mineking.hexo.hds.implementation.socket.GameStateUpdated
@@ -43,7 +44,9 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
     private val sessionFlows = mutableMapOf<SessionId, MutableStateFlow<EntityState<ObservedSessionImpl>>>()
 
     private val requester = client.entityRequesterFactory.createEntityRequester<SessionId, Session?>(client.coroutineScope) { id ->
-        val response = client.request("/session/${id.value}")
+        val response = client.request("/session") {
+            appendPathSegments(id.value)
+        }
 
         response.parseBodyOrNull<SessionDto, Session> {
             DetailedSessionImpl(client, it)

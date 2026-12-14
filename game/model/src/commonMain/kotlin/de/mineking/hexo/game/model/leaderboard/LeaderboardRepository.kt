@@ -10,7 +10,7 @@ interface LeaderboardRepository {
             override val generatedAt = Instant.DISTANT_PAST
             override val nextRefreshAt = Instant.DISTANT_FUTURE
 
-            override val players = emptyList<LeaderboardEntry>()
+            override val entries = emptyList<LeaderboardEntry>()
         }
 
         override suspend fun getLeaderboard() = leaderboard

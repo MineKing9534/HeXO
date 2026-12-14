@@ -14,17 +14,11 @@ internal class ProfileImpl(
     private val client: HdsApiClient,
     private val dto: ProfileDto,
 ) : Profile {
-    companion object {
-        private val DISCORD_AVATAR_PATTERN = """https://cdn\.discordapp\.com/avatars/(\d+)/.*\.(?:png|jpg|webp|gif)(?:\?size=\d+)?""".toRegex()
-    }
-
     override val id = dto.id
     override val url = client.profileRepository.urlOf(id)
-    override val discordId = dto.image
-        ?.let { DISCORD_AVATAR_PATTERN.matchEntire(it) }
-        ?.let { DiscordUserId(it.groupValues[1].toLong()) }
+    override val discordId = dto.discordId.toLongOrNull()?.let { DiscordUserId(it) }
     override val displayName = dto.username
-    override val image = dto.image
+    override val avatarUrl = dto.image
     override val registeredAt = dto.registeredAt
 
     override suspend fun retrieveStatistics(forceUpdate: Boolean) = client.profileRepository.getProfileStatistics(id)

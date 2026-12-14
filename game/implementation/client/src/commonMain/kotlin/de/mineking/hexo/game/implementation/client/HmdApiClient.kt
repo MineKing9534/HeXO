@@ -19,6 +19,7 @@ import io.ktor.client.statement.HttpResponse
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.appendPathSegments
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -110,3 +111,7 @@ class HmdApiClient(
 internal fun HttpStatusCode.isAuthenticationError() = this == HttpStatusCode.Forbidden || this == HttpStatusCode.Unauthorized
 
 internal expect val HEXO_USER_AGENT: String?
+
+internal fun HttpRequestBuilder.appendPathSegments(vararg components: String) = url {
+    appendPathSegments(components = components, encodeSlash = true)
+}

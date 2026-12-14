@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.implementation.client.profile
 
 import de.mineking.hexo.game.implementation.client.HmdApiClient
+import de.mineking.hexo.game.implementation.client.appendPathSegments
 import de.mineking.hexo.game.implementation.client.isAuthenticationError
 import de.mineking.hexo.game.implementation.protocol.ProfileDto
 import de.mineking.hexo.game.implementation.protocol.ProfileStatisticsDto
@@ -18,8 +19,10 @@ import de.mineking.hexo.utils.types.map
 import de.mineking.hexo.utils.types.orElse
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.call.body
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.parameter
-import io.ktor.http.appendPathSegments
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -56,12 +59,7 @@ internal class ProfileRepositoryImpl(
     private val requester = client.entityRequesterFactory
         .createEntityRequester<ProfileIdentifier, Result<ProfileWithStatistics, ProfileQueryError>>(client.coroutineScope) { id ->
             client.request("/profiles") {
-                url {
-                    when (id) {
-                        is ProfileId -> appendPathSegments(id.value)
-                        is ProfileIdentifier.Name -> appendPathSegments("by-name", id.name)
-                    }
-                }
+                bindProfileId(id)
             }.body<Result<ProfileDto, ProfileQueryError>>()
                 .map { ProfileImpl(client, it).withStatistics() }
         }
@@ -69,14 +67,8 @@ internal class ProfileRepositoryImpl(
     private val statisticsRequester = client.entityRequesterFactory
         .createEntityRequester<ProfileIdentifier, Result<ProfileStatistics, ProfileQueryError>>(client.coroutineScope) { id ->
             client.request("/profiles") {
-                url {
-                    when (id) {
-                        is ProfileId -> appendPathSegments(id.value)
-                        is ProfileIdentifier.Name -> appendPathSegments("by-name", id.name)
-                    }
-
-                    appendPathSegments("statistics")
-                }
+                bindProfileId(id)
+                appendPathSegments("statistics")
             }.body<Result<ProfileStatisticsDto, ProfileQueryError>>()
         }
 
@@ -105,6 +97,7 @@ internal class ProfileRepositoryImpl(
             try {
                 currentProfile.value = fetchCurrentProfile()
             } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
                 logger.warn(e) { "Failed to fetch current profile" }
                 currentProfile.value = EntityState.NotFound
             }
@@ -115,4 +108,12 @@ internal class ProfileRepositoryImpl(
     override suspend fun getProfileStatistics(id: ProfileIdentifier) = statisticsRequester.fetch(id)
 
     override suspend fun getProfilesByName(name: String) = searchRequester.fetch(name)
+}
+
+private fun HttpRequestBuilder.bindProfileId(id: ProfileIdentifier) {
+    when (id) {
+        is ProfileId -> appendPathSegments(id.value)
+        is ProfileIdentifier.Discord -> appendPathSegments("by-discord", "${id.id.value}")
+        is ProfileIdentifier.Name -> appendPathSegments("by-name", id.name)
+    }
 }

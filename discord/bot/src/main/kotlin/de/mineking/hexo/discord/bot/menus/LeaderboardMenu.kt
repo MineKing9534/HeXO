@@ -22,11 +22,13 @@ import de.mineking.discord.menu.runtime.MenuRuntime
 import de.mineking.discord.menu.state.MemoryKey
 import de.mineking.discord.menu.state.MemoryScope
 import de.mineking.hexo.discord.bot.HeXODiscordBot
+import de.mineking.hexo.discord.bot.utils.heading
+import de.mineking.hexo.discord.bot.utils.profile
 import de.mineking.hexo.discord.bot.utils.reloadButton
-import de.mineking.hexo.discord.core.jda
 import de.mineking.hexo.game.model.leaderboard.Leaderboard
 import de.mineking.hexo.game.model.leaderboard.LeaderboardEntry
 import de.mineking.hexo.game.model.profile.ProfileId
+import de.mineking.hexo.game.model.profile.id
 import de.mineking.hexo.utils.cache.CacheConfiguration
 import de.mineking.hexo.utils.cache.EvictionStrategy
 import de.mineking.hexo.utils.cache.InMemoryCache
@@ -60,11 +62,7 @@ fun MenuRuntime.leaderboardMenu(profileMenu: MessageMenu<ProfileId>) = registerM
     }
 
     container {
-        section(accessory = { reloadButton() }) {
-            text {
-                h1(":trophy: ${localization.title()}")
-            }
-        }
+        heading(Emojis.TROPHY, localization.title()) { reloadButton() }
         separator(Separator.Spacing.LARGE)
 
         renderOnly {
@@ -74,10 +72,10 @@ fun MenuRuntime.leaderboardMenu(profileMenu: MessageMenu<ProfileId>) = registerM
             separator(Separator.Spacing.LARGE)
             actionRow {
                 stringSelect(details, placeholder = localization.profileDetails()) {
-                    leaderboard.players.forEach {
+                    leaderboard.entries.forEach {
                         option(
-                            value = it.profileId.value,
-                            label = it.displayName,
+                            value = it.profile.id.value,
+                            label = it.profile.displayName,
                             description = rawPlayerDetails(localization, it),
                         )
                     }
@@ -91,22 +89,19 @@ private val ScalingServiceMemoryKey = MemoryKey<ImageScalingService>(MemoryScope
 
 context(context: DiscordToolKitContext<HeXODiscordBot>)
 private suspend fun ComponentScope<Section>.leaderboardEntries(leaderboard: Leaderboard) {
+    // TODO use thumbnail size instead of manual scaling once released
     val scalingService = memory(ScalingServiceMemoryKey) { ImageScalingService() }
     val images = coroutineScope {
-        leaderboard.players.map {
+        leaderboard.entries.map {
             async {
-                val data = scalingService.getScaledImage(it.image ?: FALLBACK_IMAGE_URL)
-                FileUpload.fromData(data, "${it.profileId}.png")
+                val data = scalingService.getScaledImage(it.profile.avatarUrl ?: FALLBACK_IMAGE_URL)
+                FileUpload.fromData(data, "${it.profile.id.value}.png")
             }
         }.awaitAll()
     }
 
-    val discordProfiles = context.main.accountLinkRepository
-        ?.getDiscordProfiles(leaderboard.players.map { it.profileId })
-        ?: emptyMap()
-
     val localization = translation<LeaderboardMenuLocalization>()
-    leaderboard.players.forEachIndexed { index, entry ->
+    leaderboard.entries.forEachIndexed { index, entry ->
         section(accessory = { thumbnail(images[index]) }) {
             text {
                 h2 {
@@ -116,11 +111,9 @@ private suspend fun ComponentScope<Section>.leaderboardEntries(leaderboard: Lead
                         2 -> Emojis.THIRD_PLACE.formatted
                         else -> "${index + 1}."
                     }
-                    text("$rank ${entry.displayName}")
 
-                    discordProfiles[entry.profileId]?.let {
-                        raw(" (${it.jda.asMention})")
-                    }
+                    text("$rank ")
+                    profile(entry.profile)
                 }
 
                 playerDetails(localization, entry)
@@ -137,7 +130,7 @@ private fun rawPlayerDetails(localization: LeaderboardMenuLocalization, entry: L
 }
 
 private fun MarkdownScope.playerDetails(localization: LeaderboardMenuLocalization, entry: LeaderboardEntry) {
-    fun delimiter() = raw(", ")
+    fun delimiter() = text(", ")
 
     fun property(label: String, value: String) {
         bold {

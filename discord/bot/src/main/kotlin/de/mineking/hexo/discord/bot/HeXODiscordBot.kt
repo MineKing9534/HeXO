@@ -32,7 +32,6 @@ import de.mineking.hexo.discord.core.DiscordUserId
 import de.mineking.hexo.discord.oauth2.OAuth2TokenRepository
 import de.mineking.hexo.game.model.RepositoryContainer
 import de.mineking.hexo.game.model.profile.ProfileId
-import de.mineking.hexo.link.AccountLinkRepository
 import dev.freya02.jda.emojis.unicode.Emojis
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +47,7 @@ import net.dv8tion.jda.api.hooks.ListenerAdapter
 import net.dv8tion.jda.api.interactions.DiscordLocale
 import net.dv8tion.jda.api.interactions.IntegrationType
 import net.dv8tion.jda.api.interactions.InteractionContextType
+import net.dv8tion.jda.api.utils.cache.CacheFlag
 import net.dv8tion.jda.api.utils.messages.MessageRequest
 import java.time.Duration
 import kotlin.coroutines.CoroutineContext
@@ -57,7 +57,6 @@ internal val logger = KotlinLogging.logger {}
 class HeXODiscordBot(
     val coroutineScope: CoroutineScope,
     val repositories: RepositoryContainer,
-    val accountLinkRepository: AccountLinkRepository?,
     val discordUserAuthenticationRepository: OAuth2TokenRepository?,
     val userThemeRepository: UserThemeRepository?,
     val notationParser: NotationParser,
@@ -70,6 +69,7 @@ class HeXODiscordBot(
     }
 
     val jda = JDABuilder.createLight(token)
+        .enableCache(CacheFlag.ROLE_TAGS)
         .setStatus(OnlineStatus.ONLINE)
         .setActivity(Activity.playing("HeXO"))
         .addEventListeners(object : ListenerAdapter() {
@@ -110,8 +110,7 @@ class HeXODiscordBot(
                 )
 
                 val menus = menus(LocalizedMenuErrorHandler(context)) {
-                    val accountLinkMenu =
-                        if (accountLinkRepository != null && discordUserAuthenticationRepository != null) accountLinkMenu() else null
+                    val accountLinkMenu = discordUserAuthenticationRepository?.let { accountLinkMenu() }
                     val notationMenu = notationMenu()
                     val gameMenu = gameMenu(notationMenu)
                     val boardMenu = boardMenu(notationMenu)

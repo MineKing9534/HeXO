@@ -9,6 +9,7 @@ import de.mineking.hexo.discord.oauth2.model.OAuth2Flow
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.rated
+import de.mineking.hexo.game.model.profile.id
 import de.mineking.hexo.utils.types.Selector
 import de.mineking.hexo.utils.types.limit
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -102,7 +103,7 @@ suspend fun LinkedRolesUpdateService.syncLinkedRolesDataFromGames(finishedGameRe
             if (finishedGames.isNotEmpty()) {
                 val players = finishedGames
                     .flatMapTo(mutableSetOf()) { it.players }
-                    .mapNotNull { it.profile?.id }
+                    .mapNotNull { it.profile.id }
                     .toSet()
 
                 players.forEach {

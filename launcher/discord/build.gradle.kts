@@ -18,7 +18,6 @@ dependencies {
 
     implementation(projects.discord.bot)
     implementation(projects.discord.config)
-    implementation(projects.discord.link)
     implementation(projects.discord.linkedRoles)
     implementation(projects.discord.oauth2.service)
 

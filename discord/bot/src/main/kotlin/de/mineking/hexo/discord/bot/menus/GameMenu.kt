@@ -10,7 +10,6 @@ import de.mineking.discord.menu.components.ComponentScope
 import de.mineking.discord.menu.components.text
 import de.mineking.discord.menu.message.MessageMenu
 import de.mineking.discord.menu.message.components.container
-import de.mineking.discord.menu.message.components.section
 import de.mineking.discord.menu.message.components.separator
 import de.mineking.discord.menu.renderOrElse
 import de.mineking.discord.menu.runtime.MenuRuntime
@@ -21,6 +20,8 @@ import de.mineking.hexo.discord.bot.ErrorResponseMessage
 import de.mineking.hexo.discord.bot.HeXODiscordBot
 import de.mineking.hexo.discord.bot.PlayerEmojis
 import de.mineking.hexo.discord.bot.utils.BoardReference
+import de.mineking.hexo.discord.bot.utils.heading
+import de.mineking.hexo.discord.bot.utils.profile
 import de.mineking.hexo.discord.bot.utils.viewButton
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.FinishedGame
@@ -73,31 +74,25 @@ fun MenuRuntime.gameMenu(notationMenu: MessageMenu<NotationMenuParameter>) = reg
 context(_: DiscordToolKitContext<*>)
 private suspend fun ComponentScope<Section>.gameTitle(game: FinishedGame) {
     val localization = translation<GameMenuLocalization>()
-    section(accessory = {
-        viewButton(game.url)
-    }) {
-        text {
-            h1 {
-                text(when {
-                    game.tournament != null -> ":dart:"
-                    game.options.rated -> ":trophy:"
-                    else -> ":seedling:"
-                })
-                text(" ${localization.title()}")
-            }
+    heading(
+        emoji = when {
+            game.tournament != null -> Emojis.DART
+            game.options.rated -> Emojis.TROPHY
+            else -> Emojis.SEEDLING
+        },
+        text = localization.title(),
+        description = @Suppress("StatementWrapping") game.tournament?.let { tournament -> {
+            subtext {
+                text("${localization.tournament()}: ")
+                link(tournament.tournament.info.name, url = tournament.tournament.info.url)
 
-            val tournament = game.tournament
-            if (tournament != null) {
-                subtext {
-                    text("${localization.tournament()}: ")
-                    link(tournament.tournament.info.name, url = tournament.tournament.info.url)
-
-                    if (tournament.matchInfo.bestOf > 1) {
-                        text(", G${tournament.matchInfo.currentGameNumber} (BO${tournament.matchInfo.bestOf})")
-                    }
+                if (tournament.matchInfo.bestOf > 1) {
+                    text(", G${tournament.matchInfo.currentGameNumber} (BO${tournament.matchInfo.bestOf})")
                 }
             }
-        }
+        } },
+    ) {
+        viewButton(game.url)
     }
 }
 
@@ -108,20 +103,21 @@ private fun ComponentScope<TextDisplay>.gameDetails(game: FinishedGame) {
     text {
         game.players.forEach { player ->
             line {
-                raw(player.color.emoji.formatted)
-                text(" ${player.displayName}")
+                emoji(player.color.emoji)
+                text(" ")
+                profile(player.profile)
 
                 player.elo?.let { elo ->
                     val eloChange = player.eloChange
                         ?.let { "　[${if (it < 0) "▼" else "▲"} ${it.absoluteValue}]" }
-                        ?: ""
-                    raw("　`$elo ELO$eloChange`")
+                        .orEmpty()
+                    text("　`$elo ELO$eloChange`", raw = true)
                 }
-                if (game.result.winner?.id == player.id) raw(" :first_place:")
+                if (game.result.winner?.id == player.id) text(" :first_place:", raw = true)
             }
         }
 
-        line()
+        newline()
         line {
             code("${Emojis.TIMER_CLOCK.formatted} ${game.result.duration.inWholeSeconds.seconds}")
             text("\u2003")
@@ -175,7 +171,7 @@ internal interface GameMenuLocalization {
             is GameFinishReason.Disconnect -> disconnect()
             is GameFinishReason.DrawAgreement -> drawAgreement()
             is GameFinishReason.Terminated -> terminated()
-            is GameFinishReason.Aborted -> aborted(reason.abortingPlayer.displayName)
+            is GameFinishReason.Aborted -> aborted(reason.abortingPlayer.profile.displayName)
         }
     }
 

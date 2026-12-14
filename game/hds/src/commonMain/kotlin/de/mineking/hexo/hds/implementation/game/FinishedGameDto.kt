@@ -1,6 +1,7 @@
 package de.mineking.hexo.hds.implementation.game
 
 import de.mineking.hexo.board.CellOwner
+import de.mineking.hexo.discord.core.DiscordUserId
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameOptions
@@ -95,16 +96,20 @@ internal data class PlayerTile(val colorIndex: Int) {
 
 internal interface AbstractPlayerDto {
     val playerId: PlayerId
+    val discordId: DiscordUserId?
     val profileId: ProfileId?
     val displayName: String
-    val elo: Int
+    val image: String?
+    val elo: Int?
 }
 
 @Serializable
 internal data class PlayerDto(
     override val playerId: PlayerId,
+    override val discordId: DiscordUserId? = null, // TODO temporary workaround!!
     override val profileId: ProfileId,
     override val displayName: String,
+    override val image: String? = null, // TODO temporary workaround!!
     override val elo: Int,
     val eloChange: Int?,
 ) : AbstractPlayerDto

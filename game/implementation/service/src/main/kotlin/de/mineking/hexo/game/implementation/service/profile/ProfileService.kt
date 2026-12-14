@@ -55,7 +55,7 @@ class ProfileService(private val database: DatabaseManager) {
         id = this[ProfileTable.id].value,
         discordId = this[PrincipalTable.discordId],
         displayName = this[ProfileTable.displayName],
-        image = this[ProfileTable.image],
+        avatarUrl = this[ProfileTable.image],
         registeredAt = this[ProfileTable.registeredAt],
         statistics = if (hasValue(ProfileStatisticsTable.id)) mapToStatistics() else null,
     )
@@ -63,6 +63,7 @@ class ProfileService(private val database: DatabaseManager) {
     private fun ProfileIdentifier.toCondition() = when (this) {
         is ProfileId -> ProfileTable.id eq this
         is ProfileIdentifier.Name -> ProfileTable.displayName eq name
+        is ProfileIdentifier.Discord -> PrincipalTable.discordId eq id
     }
 
     suspend fun getProfile(id: ProfileIdentifier): Result<ProfileDto, ProfileQueryError> {
@@ -81,6 +82,7 @@ class ProfileService(private val database: DatabaseManager) {
     suspend fun getProfileStatistics(id: ProfileIdentifier): Result<ProfileStatisticsDto, ProfileQueryError> {
         return database.transaction(readOnly = true) {
             ProfileStatisticsTable.leftJoin(ProfileTable, onColumn = { ProfileTable.id }, otherColumn = { ProfileStatisticsTable.id })
+                .withPrincipal()
                 .select(ProfileStatisticsTable.columns)
                 .where(id.toCondition())
                 .execute()

@@ -6,6 +6,7 @@ import de.mineking.hexo.game.model.formation.FormationNotFoundError
 import de.mineking.hexo.game.model.formation.FormationQueryError
 import de.mineking.hexo.game.model.formation.FormationRepository
 import de.mineking.hexo.hds.implementation.HdsApiClient
+import de.mineking.hexo.hds.implementation.appendPathSegments
 import de.mineking.hexo.hds.implementation.parseBodyOrNull
 import de.mineking.hexo.utils.types.Result
 import de.mineking.hexo.utils.types.successIfNotNullOrElse
@@ -18,7 +19,9 @@ internal class FormationRepositoryImpl(private val client: HdsApiClient) : Forma
     }
 
     private val requester = client.entityRequesterFactory.createEntityRequester<FormationId, Formation?>(client.coroutineScope) { id ->
-        val response = client.request("/sandbox-positions/${id.value}")
+        val response = client.request("/sandbox-positions") {
+            appendPathSegments(id.value)
+        }
         response.parseBodyOrNull<FormationDto, Formation> { FormationImpl(client, it) }
     }
 

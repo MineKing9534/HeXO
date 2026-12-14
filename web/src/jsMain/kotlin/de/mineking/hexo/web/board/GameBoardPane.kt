@@ -533,7 +533,7 @@ private fun RatingChange(value: Int?) {
 }
 
 data class GamePlayer(val displayName: String, val color: CellOwner)
-val Player.gamePlayer get() = GamePlayer(displayName, color)
+val Player.gamePlayer get() = GamePlayer(profile.displayName, color)
 
 @Composable
 fun PlayerName(

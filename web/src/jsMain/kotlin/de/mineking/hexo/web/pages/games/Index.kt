@@ -471,7 +471,7 @@ private fun GamePreviewHeader(game: FinishedGame, onClose: () -> Unit) {
             }
         }
         H2({ classes("truncate", "text-sm", "font-semibold", "text-slate-100") }) {
-            Text(game.players.joinToString(" vs ") { it.displayName })
+            Text(game.players.joinToString(" vs ") { it.profile.displayName })
         }
     }
 

@@ -1,5 +1,6 @@
 package de.mineking.hexo.hds.implementation.tournament
 
+import de.mineking.hexo.discord.core.DiscordUserId
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.session.SessionId
@@ -89,6 +90,7 @@ internal data class TournamentDto(
 @Serializable
 internal data class TournamentParticipantDto(
     val profileId: ProfileId,
+    val discordId: DiscordUserId? = null, // TODO temporary workaround!!
     val displayName: String,
     val image: String?,
     val registeredAt: Instant,

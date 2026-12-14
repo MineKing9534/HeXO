@@ -61,7 +61,7 @@ private fun TournamentPlayerStanding(player: Player, wins: Int, requiredWins: In
         Div({ classes("flex", "items-start", "justify-between", "gap-3") }) {
             Div({ classes("min-w-0") }) {
                 Span({ classes("block", "truncate", "text-sm", "font-semibold", "text-slate-300") }) {
-                    Text(player.displayName)
+                    Text(player.profile.displayName)
                 }
             }
             TournamentScore(wins, requiredWins)

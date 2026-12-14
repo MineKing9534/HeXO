@@ -115,7 +115,7 @@ private fun Route.sessionsRoute(hds: HdsApiClient) {
 
         fun formatPlayer(index: Int): String {
             val player = session.value.players[index]
-            return "${player.displayName}${player.elo?.let { " ($it ELO)" }.orEmpty()}"
+            return "${player.profile.displayName}${player.elo?.let { " ($it ELO)" }.orEmpty()}"
         }
 
         val type = when {
@@ -167,8 +167,8 @@ private fun Route.gamesRoute(hds: HdsApiClient) {
 
         @Suppress("MaximumLineLength")
         OpenGraphMetadata(
-            title = "Review ${game.value.players[0].displayName} vs ${game.value.players[1].displayName}",
-            description = "${game.value.result.winner?.displayName ?: "No one"} won after ${game.value.moveCount} moves in ${game.value.result.duration.inWholeSeconds.seconds}.",
+            title = "Review ${game.value.players[0].profile.displayName} vs ${game.value.players[1].profile.displayName}",
+            description = "${game.value.result.winner?.profile?.displayName ?: "No one"} won after ${game.value.moveCount} moves in ${game.value.result.duration.inWholeSeconds.seconds}.",
             imageUrl = "${BuildConfig.HMD_API_URL}/render?type=png&notation=${"https://hexo.did.science/games/$id".encodeURLQueryComponent()}",
         )
     }

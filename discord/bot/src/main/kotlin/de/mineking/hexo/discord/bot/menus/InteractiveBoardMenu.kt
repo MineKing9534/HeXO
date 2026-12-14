@@ -9,7 +9,6 @@ import de.mineking.discord.extensions.localization.translation
 import de.mineking.discord.localization.LocalizationBundle
 import de.mineking.discord.menu.Defer
 import de.mineking.discord.menu.action
-import de.mineking.discord.menu.components.onlyIf
 import de.mineking.discord.menu.message.MessageMenu
 import de.mineking.discord.menu.message.components.MessageComponentScope
 import de.mineking.discord.menu.message.components.actionRow
@@ -139,8 +138,8 @@ private suspend fun MessageComponentScope<ActionRow>.moveSelector(
     }
 
     actionRow {
-        button(action.bind(1), label = "", emoji = context.emojis[IconEmojis.First], disabled = onlyIf(move == 1))
-        button(action.bind(move - 1), label = "", emoji = context.emojis[IconEmojis.Previous], disabled = onlyIf(move <= 1))
+        button(action.bind(1), label = "", emoji = context.emojis[IconEmojis.First], disabled = move == 1)
+        button(action.bind(move - 1), label = "", emoji = context.emojis[IconEmojis.Previous], disabled = move <= 1)
 
         modalButton("set-move", label = "$move / $max", emoji = context.emojis[IconEmojis.Dialog]) {
             val localization = translation<InteractiveBoardMenuLocalization>()
@@ -160,8 +159,8 @@ private suspend fun MessageComponentScope<ActionRow>.moveSelector(
             }
         }
 
-        button(action.bind(move + 1), label = "", emoji = context.emojis[IconEmojis.Next], disabled = onlyIf(move >= max))
-        button(action.bind(max), label = "", emoji = context.emojis[IconEmojis.Last], disabled = onlyIf(move == max))
+        button(action.bind(move + 1), label = "", emoji = context.emojis[IconEmojis.Next], disabled = move >= max)
+        button(action.bind(max), label = "", emoji = context.emojis[IconEmojis.Last], disabled = move == max)
     }
 }
 

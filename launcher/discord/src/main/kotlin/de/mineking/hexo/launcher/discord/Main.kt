@@ -20,7 +20,6 @@ import de.mineking.hexo.launcher.createOAuth2Dependencies
 import de.mineking.hexo.launcher.formatBytes
 import de.mineking.hexo.launcher.loadConfig
 import de.mineking.hexo.launcher.shutdownHook
-import de.mineking.hexo.link.AccountLinkRepositoryImpl
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -43,12 +42,10 @@ suspend fun main() = coroutineScope {
     val database = config.database.createDatabase()
     val oauth2 = createOAuth2Dependencies(config.oauth2, config.server?.webUrl, database)
 
-    val accountLinks = database?.let { AccountLinkRepositoryImpl(it) }
     val userThemes = database?.let { UserThemeRepositoryImpl(it) }
 
-    val linkedRoles = if (database != null && oauth2 != null && accountLinks != null) {
+    val linkedRoles = if (database != null && oauth2 != null) {
         LinkedRolesUpdateService(
-            accountLinkRepository = accountLinks,
             discordUserAuthenticationRepository = oauth2.tokenRepository,
             discordOAuth2Client = oauth2.client,
             profileRepository = hds.profileRepository,
@@ -65,7 +62,6 @@ suspend fun main() = coroutineScope {
             logger.error(throwable) { "Unexpected error" }
         }),
         repositories = hds,
-        accountLinkRepository = accountLinks,
         discordUserAuthenticationRepository = oauth2?.tokenRepository,
         userThemeRepository = userThemes,
         notationParser = parser,

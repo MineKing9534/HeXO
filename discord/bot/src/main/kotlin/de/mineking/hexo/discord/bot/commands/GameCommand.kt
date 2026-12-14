@@ -74,9 +74,9 @@ private fun <T> SlashCommandBuilder.gameOption(
                 val winnerId = game.result.winner?.id
                 val players = game.players.mapIndexed { index, player ->
                     when {
-                        player.id != winnerId -> player.displayName
-                        index == 0 -> "$winnerEmoji ${player.displayName}"
-                        else -> "${player.displayName} $winnerEmoji"
+                        player.id != winnerId -> player.profile.displayName
+                        index == 0 -> "$winnerEmoji ${player.profile.displayName}"
+                        else -> "${player.profile.displayName} $winnerEmoji"
                     }
                 }.joinToString(" vs. ")
                 val date = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)

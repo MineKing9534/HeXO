@@ -11,6 +11,7 @@ import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileReference
 import de.mineking.hexo.game.model.profile.ProfileRepository
+import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.utils.types.EntityNotFoundException
 import de.mineking.hexo.utils.types.orThrow
@@ -69,11 +70,13 @@ internal abstract class PlayerImpl(
     dto: AbstractPlayerDto,
 ) : Player {
     override val id = dto.playerId
-    override val profile = dto.profileId
-        ?.takeIf { it.value != id.value }
-        ?.let { ProfileReference(repository, gameRepository, it) }
+    override val profile = ProfileSnapshot(
+        reference = dto.profileId?.takeIf { it.value != id.value }?.let { ProfileReference(repository, gameRepository, it) },
+        discordId = dto.discordId,
+        displayName = dto.displayName,
+        avatarUrl = dto.image,
+    )
 
-    override val displayName = dto.displayName
     override val elo = dto.elo.takeIf { it != 0 }
 }
 

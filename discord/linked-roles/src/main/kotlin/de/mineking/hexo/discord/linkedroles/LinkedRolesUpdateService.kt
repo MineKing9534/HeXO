@@ -6,10 +6,9 @@ import de.mineking.hexo.discord.oauth2.OAuth2TokenRepository
 import de.mineking.hexo.discord.oauth2.OAuth2Tokens
 import de.mineking.hexo.discord.oauth2.bindValue
 import de.mineking.hexo.game.model.profile.ProfileId
+import de.mineking.hexo.game.model.profile.ProfileIdentifier
 import de.mineking.hexo.game.model.profile.ProfileRepository
 import de.mineking.hexo.game.model.profile.ProfileWithStatistics
-import de.mineking.hexo.link.AccountLinkRepository
-import de.mineking.hexo.link.getDiscordProfile
 import de.mineking.hexo.utils.coroutines.KeyedSemaphore
 import de.mineking.hexo.utils.coroutines.awaitBoth
 import de.mineking.hexo.utils.types.Result
@@ -23,7 +22,6 @@ import kotlinx.coroutines.ensureActive
 private val logger = KotlinLogging.logger {}
 
 class LinkedRolesUpdateService(
-    private val accountLinkRepository: AccountLinkRepository,
     private val discordUserAuthenticationRepository: OAuth2TokenRepository,
     private val discordOAuth2Client: DiscordOAuth2Client,
     private val profileRepository: ProfileRepository,
@@ -38,9 +36,7 @@ class LinkedRolesUpdateService(
     private suspend fun updateLinkedRolesData(discordId: DiscordUserId, tokens: suspend () -> Result<OAuth2Tokens, *>) {
         val (profile, tokens) = awaitBoth(
             first = {
-                accountLinkRepository.getHexoProfile(discordId)
-                    .successIfNotNull()
-                    .flatMap { profileRepository.getProfile(it) }
+                profileRepository.getProfile(ProfileIdentifier.Discord(discordId))
             },
             second = { tokens() },
         ).orElse { return }
@@ -57,8 +53,8 @@ class LinkedRolesUpdateService(
         val (profile, tokens) = awaitBoth(
             first = { profile() },
             second = {
-                accountLinkRepository.getDiscordProfile(profileId)
-                    .successIfNotNull()
+                profileRepository.getProfile(profileId)
+                    .flatMap { it.discordId.successIfNotNull() }
                     .flatMap { discordUserAuthenticationRepository.getUserTokens(it) }
             },
         ).orElse { return }

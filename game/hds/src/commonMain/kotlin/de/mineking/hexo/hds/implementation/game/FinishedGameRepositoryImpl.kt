@@ -10,6 +10,7 @@ import de.mineking.hexo.game.model.game.GameNotFoundError
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.profile.ProfileNotFoundError
 import de.mineking.hexo.hds.implementation.HdsApiClient
+import de.mineking.hexo.hds.implementation.appendPathSegments
 import de.mineking.hexo.hds.implementation.parseBodyOrNull
 import de.mineking.hexo.hds.implementation.utils.createPaginated
 import de.mineking.hexo.utils.types.QueryResultDto
@@ -23,7 +24,9 @@ internal class FinishedGameRepositoryImpl(private val client: HdsApiClient) : Fi
     override val url = "${client.publicUrl}/games"
 
     private val requester = client.entityRequesterFactory.createEntityRequester<GameId, FinishedGameWithPosition?>(client.coroutineScope) { id ->
-        val response = client.request("/finished-games/${id.value}")
+        val response = client.request("/finished-games") {
+            appendPathSegments(id.value)
+        }
         response.parseBodyOrNull<FinishedGameDto, FinishedGameWithPosition> {
             FinishedGameImpl(client, it)
         }
@@ -31,9 +34,14 @@ internal class FinishedGameRepositoryImpl(private val client: HdsApiClient) : Fi
 
     private val listRequester = client.entityRequesterFactory.createPaginated<ProfileId?, FinishedGame, FinishedGameFilter>(
         client = client,
-        path = { profile -> if (profile == null) "/finished-games" else "/profiles/${profile.value}/games" },
-        config = {
-            parameter("rated", when (it?.rated) {
+        config = { scope, filter ->
+            if (scope == null) {
+                appendPathSegments("finished-games")
+            } else {
+                appendPathSegments("profiles", scope.value, "games")
+            }
+
+            parameter("rated", when (filter?.rated) {
                 true -> "rated"
                 false -> "unrated"
                 else -> "all"

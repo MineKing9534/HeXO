@@ -41,4 +41,4 @@ editModalColorLabel:
   description: The HEXO code of the color to use
 editErrorInvalidValue:
   title: Invalid Value
-  description: "Invalid value for property **{parameter.property}**: {parameter.message, select, null {Unknown error} other {{parameter.property}}}"
+  description: "Invalid value for property **{parameter.property}**: {parameter.message, select, null {Unknown error} other {{parameter.message}}}"
