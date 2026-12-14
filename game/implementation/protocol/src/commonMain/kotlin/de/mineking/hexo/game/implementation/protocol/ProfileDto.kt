@@ -5,8 +5,12 @@ import de.mineking.hexo.game.model.profile.ProfileGameStatistics
 import de.mineking.hexo.game.model.profile.ProfileGameStatisticsWithStreak
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.profile.ProfileRating
+import de.mineking.hexo.game.model.profile.ProfileRatingHistory
+import de.mineking.hexo.game.model.profile.ProfileRatingHistoryPoint
 import de.mineking.hexo.game.model.profile.ProfileStatistics
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 @Serializable
@@ -21,17 +25,19 @@ data class ProfileDto(
 
 @Serializable
 data class ProfileStatisticsDto(
-    override val rating: ProfileRatingDto,
-    override val highestRating: ProfileRatingDto,
     override val totalGames: ProfileGameStatisticsDto,
     override val ratedGames: ProfileGameStatisticsWithStreakDto,
-) : ProfileStatistics
+) : ProfileStatistics {
+    override val rating: ProfileRatingHistory = DummyRatingHistory()
+}
 
-@Serializable
-data class ProfileRatingDto(
-    override val worldRank: Int?,
-    override val elo: Int,
-) : ProfileRating
+private class DummyRatingHistory : ProfileRatingHistory {
+    override val current = ProfileRating(null, 1000)
+    override val highest = ProfileRatingHistoryPoint(Clock.System.now(), current)
+
+    override val bucketSize = 1.hours
+    override val history = listOf(highest)
+}
 
 @Serializable
 data class ProfileGameStatisticsDto(

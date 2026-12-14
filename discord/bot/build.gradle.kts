@@ -20,7 +20,6 @@ dependencies {
 
     implementation(projects.game.model)
 
-    implementation(projects.server.api)
     implementation(projects.utils.coroutines)
     implementation(projects.utils.types)
     implementation(projects.utils.cache)
@@ -29,6 +28,8 @@ dependencies {
 
     implementation(libs.jda)
     implementation(libs.jda.emoji)
+
+    implementation(libs.kandy)
 
     implementation(libs.logging)
 

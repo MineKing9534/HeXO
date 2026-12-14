@@ -6,13 +6,17 @@ import de.mineking.hexo.game.model.profile.ProfileGameStatistics
 import de.mineking.hexo.game.model.profile.ProfileGameStatisticsWithStreak
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.profile.ProfileRating
+import de.mineking.hexo.game.model.profile.ProfileRatingHistory
+import de.mineking.hexo.game.model.profile.ProfileRatingHistoryPoint
 import de.mineking.hexo.game.model.profile.ProfileStatistics
+import de.mineking.hexo.hds.implementation.Duration
 import de.mineking.hexo.hds.implementation.Instant
 import de.mineking.hexo.hds.implementation.utils.JsonUnwrapSerializer
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KeepGeneratedSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Clock
 
 internal object ProfileSerializer : JsonUnwrapSerializer<ProfileDto>(ProfileDto.generatedSerializer(), "user")
 
@@ -35,16 +39,22 @@ internal data class ProfileStatisticsDto(
     override val totalGames: ProfileGameStatisticsDto,
     @SerialName("rankedGames") override val ratedGames: ProfileGameStatisticsWithStreakDto,
 ) : ProfileStatistics {
-    override val rating = ProfileRating(worldRank, elo)
-    override val highestRating = ProfileRating(worldRank, eloHistory.highestPoint?.elo ?: elo)
+    override val rating = object : ProfileRatingHistory {
+        override val bucketSize = eloHistory.bucketSize
+        override val history = eloHistory.points.map {
+            ProfileRatingHistoryPoint(it.timestamp, ProfileRating(worldRank, it.elo))
+        }
+
+        override val current = ProfileRating(worldRank, elo)
+        override val highest = history.maxByOrNull { it.rating.elo } ?: ProfileRatingHistoryPoint(Clock.System.now(), current)
+    }
 }
 
 @Serializable
 internal data class ProfileEloHistoryDto(
+    @SerialName("bucketSizeMs") val bucketSize: Duration,
     val points: List<Point>,
 ) {
-    val highestPoint = points.maxByOrNull { it.elo }
-
     @Serializable
     internal data class Point(
         val timestamp: Instant,

@@ -8,8 +8,6 @@ import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import org.jetbrains.exposed.v1.datetime.CurrentTimestamp
 import org.jetbrains.exposed.v1.datetime.timestamp
 
-private const val DEFAULT_RATING = 1000
-
 internal object ProfileTable : NanoIdTable<ProfileId>("profiles") {
     override fun NanoId.wrapId() = ProfileId(value)
     override fun ProfileId.unwrapId() = NanoId(value)
@@ -22,12 +20,6 @@ internal object ProfileTable : NanoIdTable<ProfileId>("profiles") {
 internal object ProfileStatisticsTable : IdTable<ProfileId>("profile_statistics") {
     override val id = reference("id", ProfileTable.id, onDelete = ReferenceOption.CASCADE)
     override val primaryKey = PrimaryKey(id)
-
-    val ratingWorldRank = integer("rating_world_rank").nullable()
-    val ratingElo = integer("rating_elo").default(DEFAULT_RATING)
-
-    val highestRatingWorldRank = integer("highest_rating_world_rank").nullable()
-    val highestRatingElo = integer("highest_rating_elo").default(DEFAULT_RATING)
 
     val totalGames = integer("total_games").default(0)
     val totalGamesWon = integer("total_games_won").default(0)
