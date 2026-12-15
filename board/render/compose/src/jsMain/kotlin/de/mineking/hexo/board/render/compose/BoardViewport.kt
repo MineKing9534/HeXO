@@ -287,7 +287,7 @@ private class BoardEventListeners(
         }
 
         onCellClick(BoardLeftClickEvent(
-            coordinate = cellAt(event.position()),
+            coordinate = cellAt(event.position()) ?: return,
             modifiers = currentModifierKeys,
         ))
     }
@@ -342,7 +342,7 @@ private class BoardEventListeners(
     }
 
     private fun beginRightClickDrag(event: MouseEvent) {
-        val start = cellAt(event.position())
+        val start = cellAt(event.position()) ?: return
         rightClickDrag = RightClickDrag(start = start, lastEnd = start)
         emitRightClick(start, start, BoardRightClickPhase.Drag)
     }
@@ -350,7 +350,7 @@ private class BoardEventListeners(
     private fun dragRightClickTo(to: Point, force: Boolean = false) {
         val drag = rightClickDrag ?: return
 
-        val end = cellAt(to)
+        val end = cellAt(to) ?: return abortRightClick()
         if (end == drag.lastEnd && !force) return
 
         emitRightClick(drag.start, end, BoardRightClickPhase.Drag)
@@ -360,7 +360,8 @@ private class BoardEventListeners(
     private fun commitRightClick(to: Point) {
         val drag = rightClickDrag ?: return
 
-        emitRightClick(drag.start, cellAt(to), BoardRightClickPhase.Commit)
+        val end = cellAt(to) ?: return abortRightClick()
+        emitRightClick(drag.start, end, BoardRightClickPhase.Commit)
         rightClickDrag = null
     }
 
@@ -417,6 +418,7 @@ private class BoardEventListeners(
 
     private fun scheduleLongPress(position: Point) {
         cancelLongPress()
+        val start = cellAt(position) ?: return
 
         val timeout = window.setTimeout({
             val longPress = touchLongPress ?: return@setTimeout
@@ -428,6 +430,7 @@ private class BoardEventListeners(
         }, LONG_PRESS_DELAY)
 
         touchLongPress = LongPress(
+            start = start,
             startPosition = position,
             lastPosition = position,
             timeout = timeout,
@@ -442,9 +445,14 @@ private class BoardEventListeners(
 
     private fun triggerLongPressRightClick(longPress: LongPress, position: Point, phase: BoardRightClickPhase) {
         val end = cellAt(position)
+        if (end == null) {
+            longPress.lastCell?.let { emitRightClick(longPress.start, it, BoardRightClickPhase.Abort) }
+            longPress.lastCell = null
+            return
+        }
         if (end == longPress.lastCell && phase == BoardRightClickPhase.Drag) return
 
-        emitRightClick(cellAt(longPress.startPosition), end, phase)
+        emitRightClick(longPress.start, end, phase)
         longPress.lastCell = end
     }
 
@@ -459,6 +467,8 @@ private class BoardEventListeners(
     }
 
     private fun emitRightClick(start: CellCoordinate, end: CellCoordinate, phase: BoardRightClickPhase) {
+        val coordinates = renderLayout().coordinates
+        if (phase != BoardRightClickPhase.Abort && (start !in coordinates || end !in coordinates)) return
         onBoardRightClick(
             BoardRightClickEvent(
                 from = start,
@@ -588,12 +598,12 @@ private class BoardEventListeners(
         )
     }
 
-    private fun cellAt(position: Point): CellCoordinate {
+    private fun cellAt(position: Point): CellCoordinate? {
         val rect = canvas.getBoundingClientRect()
 
         val canvasTopLeft = Point(rect.left + BOARD_RENDER_PADDING, rect.top + BOARD_RENDER_PADDING)
         val point = (position - canvasTopLeft - viewport.offset(canvas)) / viewport.zoom
-        return renderLayout().run { point.toCoordinate() }
+        return renderLayout().run { point.toCoordinate().takeIf { it in coordinates } }
     }
 
     private fun MouseEvent.position() = Point(clientX.toDouble(), clientY.toDouble())
@@ -618,6 +628,7 @@ private class BoardEventListeners(
     private data class ListenerRegistration(val type: String, val listener: (Event) -> Unit)
     private data class RightClickDrag(val start: CellCoordinate, val lastEnd: CellCoordinate? = null)
     private data class LongPress(
+        val start: CellCoordinate,
         val startPosition: Point,
         var lastPosition: Point,
         val timeout: Int,

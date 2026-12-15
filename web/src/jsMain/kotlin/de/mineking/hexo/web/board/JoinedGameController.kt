@@ -19,6 +19,7 @@ import de.mineking.hexo.game.model.session.CellOccupiedError
 import de.mineking.hexo.game.model.session.JoinedGameSession
 import de.mineking.hexo.game.model.session.JoinedSessionState
 import de.mineking.hexo.game.model.session.NotYouTurnError
+import de.mineking.hexo.game.model.session.PlacementOutOfRangeError
 import de.mineking.hexo.utils.types.IError
 import de.mineking.hexo.utils.types.Result
 import kotlinx.coroutines.CoroutineScope
@@ -154,6 +155,7 @@ internal class JoinedGameController(
     private fun actionErrorMessage(error: IError): String = when (error) {
         CellOccupiedError -> "That cell is already occupied."
         NotYouTurnError -> "It is not your turn."
+        PlacementOutOfRangeError -> "That cell is outside the placement area."
         AbortError -> "This game can no longer be aborted."
         else -> "The action could not be completed."
     }

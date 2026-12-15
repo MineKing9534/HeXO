@@ -15,6 +15,7 @@ import de.mineking.hexo.board.render.image.createHex
 import de.mineking.hexo.board.render.image.div
 import de.mineking.hexo.board.render.image.drawCircle
 import de.mineking.hexo.board.render.image.plus
+import de.mineking.hexo.board.render.image.renderOrigins
 
 data class OmokTheme(
     override val gap: Double,
@@ -60,16 +61,24 @@ class OmokRenderer(
 ) : BaseTheme.Renderer(context) {
     private val borderThickness = context.run { theme.borderThickness.relativeWidth() }
     private val lineThickness = context.run { theme.lineThickness.relativeWidth() }
+    private val opening = context.layout.board.renderOrigins().isEmpty()
 
     override fun drawCell(point: Point, hex: Polygon, cell: Cell): Unit = context.run {
-        drawGrid(point)
+        if (!opening) drawGrid(point)
 
-        val cellColor = theme.run { cell.owner.color(default = emptyCellBackgroundColor) }
+        val emptyColor = theme.run {
+            if (opening && emptyCellBackgroundColor.isTransparent()) backgroundColor.tint(cellBorderColor.withAlpha(40)) else emptyCellBackgroundColor
+        }
+        val cellColor = theme.run { cell.owner.color(default = emptyColor) }
         if (!cellColor.isTransparent()) {
-            backend.drawCircle(
-                point = point,
-                stroke = Stroke(cellColor, (hexSize * SQRT3).toFloat()),
-            )
+            theme.cellShape.run {
+                backend.drawCellShape(
+                    point = point,
+                    radius = hexSize,
+                    color = cellColor,
+                    outline = if (opening) Stroke(theme.cellBorderColor.withAlpha(64), borderThickness) else null,
+                )
+            }
         }
 
         drawCellHighlight(point, cell)

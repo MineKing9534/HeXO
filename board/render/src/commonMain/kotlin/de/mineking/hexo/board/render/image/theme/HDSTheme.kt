@@ -40,6 +40,9 @@ data class HDSTheme(
         )
     }
 
+    override val emptyBoardBackgroundColor: Color?
+        get() = if (emptyCellBackgroundColor.isTransparent()) backgroundColor.tint(cellBorderColor.withAlpha(224)) else null
+
     override fun renderer(context: RenderingContext) = HDSRenderer(context, this)
 
     fun CellOwner?.color(default: Color, transform: (Color) -> Color = { it }) = when (this) {

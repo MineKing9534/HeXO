@@ -1,7 +1,6 @@
 package de.mineking.hexo.board.render.image.svg
 
 import de.mineking.hexo.board.Board
-import de.mineking.hexo.board.isEmpty
 import de.mineking.hexo.board.render.image.BoardRenderBounds
 import de.mineking.hexo.board.render.image.BoardRenderingHook
 import de.mineking.hexo.board.render.image.DEFAULT_VISIBLE_RADIUS
@@ -98,8 +97,6 @@ fun Board.renderToSvg(
     theme: Theme = Theme.Default,
     renderingHook: BoardRenderingHook? = null,
 ): String {
-    require(!isEmpty(includeHighlights = true))
-
     val layout = createRenderLayout(layoutRadius, BoardRenderBounds.Compact, visibleRadius)
     val width = layout.boundingBox.width + 2 * padding
     val height = layout.boundingBox.height + 2 * padding

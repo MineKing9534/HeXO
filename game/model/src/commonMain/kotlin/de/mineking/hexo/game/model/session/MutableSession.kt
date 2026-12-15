@@ -17,6 +17,9 @@ data object CellOccupiedError : PlaceTileError
 data object NotYouTurnError : PlaceTileError
 
 @Serializable
+data object PlacementOutOfRangeError : PlaceTileError
+
+@Serializable
 data object AbortError : IError
 
 interface JoinableSessionSnapshot : SessionSnapshot {

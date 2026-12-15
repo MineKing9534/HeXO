@@ -88,8 +88,9 @@ data class CellCoordinate(val q: Int, val r: Int) {
 }
 
 fun CellCoordinate.distanceTo(other: CellCoordinate): Int {
-    val ds = (q + r) - (other.q + other.r)
-    return maxOf(abs(q - other.q), abs(r - other.r), abs(ds))
+    val dq = q.toLong() - other.q
+    val dr = r.toLong() - other.r
+    return maxOf(abs(dq), abs(dr), abs(dq + dr)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 }
 
 operator fun CellCoordinate.plus(other: CellCoordinate) = CellCoordinate(q + other.q, r + other.r)

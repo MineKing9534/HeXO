@@ -1,7 +1,6 @@
 package de.mineking.hexo.board.render.image
 
 import de.mineking.hexo.board.Board
-import de.mineking.hexo.board.isEmpty
 import de.mineking.hexo.board.render.image.theme.Color
 import de.mineking.hexo.board.render.image.theme.FontType
 import de.mineking.hexo.board.render.image.theme.Theme
@@ -30,8 +29,6 @@ fun Board.renderToImage(
     validate: ((BoardRenderLayout, Int, Int) -> Unit)? = null,
     renderingHook: BoardRenderingHook? = null,
 ): BufferedImage {
-    require(!isEmpty(includeHighlights = true))
-
     val layout = createRenderLayout(layoutRadius, BoardRenderBounds.Compact, visibleRadius)
     val width = layout.boundingBox.width + 2 * padding
     val height = layout.boundingBox.height + 2 * padding

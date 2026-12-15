@@ -40,6 +40,19 @@ abstract class AbstractImageRendererTest(private val extension: String, private 
 
     @EnumSource
     @ParameterizedTest
+    fun `empty board`(theme: DefaultTheme) {
+        test("empty", Board(), theme)
+    }
+
+    @EnumSource
+    @ParameterizedTest
+    fun `empty board with origin highlight`(theme: DefaultTheme) {
+        val board = MutableBoard().apply { this[0, 0].highlight = CellHighlight(null) }
+        test("empty_highlight", board, theme)
+    }
+
+    @EnumSource
+    @ParameterizedTest
     fun `longsword htttx`(theme: DefaultTheme) {
         val board = """
             version[1];

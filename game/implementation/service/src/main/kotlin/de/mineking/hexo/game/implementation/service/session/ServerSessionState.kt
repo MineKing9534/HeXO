@@ -6,6 +6,7 @@ import de.mineking.hexo.board.GamePosition
 import de.mineking.hexo.board.InternalBoardApi
 import de.mineking.hexo.board.finalState
 import de.mineking.hexo.board.findWinningLines
+import de.mineking.hexo.board.isWithinPlacementRadius
 import de.mineking.hexo.board.mutable
 import de.mineking.hexo.board.plus
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
@@ -23,6 +24,7 @@ import de.mineking.hexo.game.model.session.AbortError
 import de.mineking.hexo.game.model.session.CellOccupiedError
 import de.mineking.hexo.game.model.session.NotYouTurnError
 import de.mineking.hexo.game.model.session.PlaceTileError
+import de.mineking.hexo.game.model.session.PlacementOutOfRangeError
 import de.mineking.hexo.utils.coroutines.LockContext
 import de.mineking.hexo.utils.types.Result
 import kotlinx.coroutines.CoroutineScope
@@ -109,7 +111,8 @@ internal sealed class ServerSessionState {
             if (player.color != position.nextTurn.player) return Result.Error(NotYouTurnError)
 
             val board = position.finalState.mutable()
-            if (coordinate in board.cells) return Result.Error(CellOccupiedError)
+            if (board.cells[coordinate]?.owner != null) return Result.Error(CellOccupiedError)
+            if (!board.isWithinPlacementRadius(coordinate)) return Result.Error(PlacementOutOfRangeError)
 
             // Once committed, settle the clocks/result and publish the snapshot despite request cancellation.
             withContext(NonCancellable) {
