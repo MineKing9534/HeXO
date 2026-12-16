@@ -35,6 +35,10 @@ sealed interface SessionState {
     sealed interface Game : Detailed
 
     sealed interface Detailed : SessionState {
+        interface Lobby : SessionState.Lobby, Detailed {
+            val readyPlayers: List<SessionPlayer>
+        }
+
         interface InGame : SessionState.InGame, Game {
             val currentTurn: SessionTurn
             val drawOffer: DrawOffer?
@@ -48,7 +52,9 @@ sealed interface SessionState {
         }
     }
 
-    data object Lobby : JoinedSessionState
+    sealed interface Lobby : SessionState {
+        companion object : Lobby
+    }
 
     sealed interface InGame : SessionState {
         fun canAbort(): Boolean

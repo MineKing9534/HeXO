@@ -45,9 +45,28 @@ internal sealed class ServerSessionState {
     context(_: LockContext)
     abstract suspend fun toDto(viewer: ServerSessionPlayer?): SessionStateDto
 
-    object Lobby : ServerSessionState() {
+    context(_: LockContext)
+    open fun stop() = Unit
+
+    context(_: LockContext)
+    open fun onDisconnect(player: ServerSessionPlayer) = Unit
+
+    class Lobby(session: ServerSession, scope: CoroutineScope) : ServerSessionState() {
+        private val confirmations = SessionPlayerConfirmations(session, this, scope)
+
+        context(_: User, _: LockContext)
+        suspend fun ready() = confirmations.confirm()
+
         context(_: LockContext)
-        override suspend fun toDto(viewer: ServerSessionPlayer?) = SessionStateDto.Lobby
+        override fun stop() = confirmations.clear()
+
+        context(_: LockContext)
+        override fun onDisconnect(player: ServerSessionPlayer) = confirmations.clear()
+
+        context(_: LockContext)
+        override suspend fun toDto(viewer: ServerSessionPlayer?) = SessionStateDto.Lobby(
+            readyPlayerIds = confirmations.players.map { it.id },
+        )
     }
 
     sealed class GameServerSessionState : ServerSessionState() {
@@ -72,7 +91,7 @@ internal sealed class ServerSessionState {
         fun start() = scheduleTimeout()
 
         context(_: LockContext)
-        fun stop() {
+        override fun stop() {
             timeoutJob?.cancel()
             timeoutJob = null
             clock.stop()
@@ -276,26 +295,23 @@ internal sealed class ServerSessionState {
         override val position: GamePosition<GameMove>,
         override val clock: GameClock,
         private val result: GameResult,
+        scope: CoroutineScope,
     ) : GameServerSessionState() {
-        private val rematchAcceptedPlayers = mutableSetOf<Player>()
+        private val confirmations = SessionPlayerConfirmations(session, this, scope)
 
-        context(user: User, _: LockContext)
-        suspend fun acceptRematch(): Result<Unit, Nothing> {
-            val player = session.currentPlayer()
-            rematchAcceptedPlayers += player
+        context(_: User, _: LockContext)
+        suspend fun acceptRematch() = confirmations.confirm()
 
-            if (rematchAcceptedPlayers.size == 2) {
-                session.startNewGame()
-            }
-            session.onChanged()
+        context(_: LockContext)
+        override fun stop() = confirmations.clear()
 
-            return Result.Success(Unit)
-        }
+        context(_: LockContext)
+        override fun onDisconnect(player: ServerSessionPlayer) = confirmations.reset(player)
 
         context(_: LockContext)
         override suspend fun toDto(viewer: ServerSessionPlayer?) = SessionStateDto.Finished(
             result = result.toDto(),
-            rematchAcceptedPlayerIds = rematchAcceptedPlayers.map { it.id },
+            rematchAcceptedPlayerIds = confirmations.players.map { it.id },
         )
     }
 }

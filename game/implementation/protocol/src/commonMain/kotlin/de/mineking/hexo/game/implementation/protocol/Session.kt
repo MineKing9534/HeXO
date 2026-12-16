@@ -111,7 +111,7 @@ enum class SessionPlayerConnectionStatusDto(val model: SessionPlayerConnectionSt
 sealed interface SessionStateDto {
     @Serializable
     @SerialName("lobby")
-    data object Lobby : SessionStateDto
+    data class Lobby(val readyPlayerIds: List<PlayerId> = emptyList()) : SessionStateDto
 
     sealed interface Game : SessionStateDto
 
@@ -197,6 +197,10 @@ data class SessionSocketGameActionRequest(val id: SessionId, val action: GameReq
         @Serializable
         @SerialName("accept-rematch")
         data object AcceptRematch : GameRequestAction
+
+        @Serializable
+        @SerialName("ready")
+        data object Ready : GameRequestAction
     }
 }
 

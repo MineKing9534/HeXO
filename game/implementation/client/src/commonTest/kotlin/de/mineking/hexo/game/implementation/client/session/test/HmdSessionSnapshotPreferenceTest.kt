@@ -21,6 +21,7 @@ import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.session.MutableSessionChat
 import de.mineking.hexo.game.model.session.SessionId
+import de.mineking.hexo.game.model.session.SessionPlayer
 import de.mineking.hexo.game.model.session.SessionState
 import io.ktor.client.HttpClient
 import kotlin.test.Test
@@ -39,7 +40,9 @@ class HmdSessionSnapshotPreferenceTest {
             val original = sessionDto()
             val full = object : BaseSessionImpl(client, original) {
                 override val players = SessionSnapshotImpl.of(client, original).players
-                override val state = SessionState.Lobby
+                override val state = object : SessionState.Detailed.Lobby {
+                    override val readyPlayers = emptyList<SessionPlayer>()
+                }
                 override val chat: MutableSessionChat? = null
             }
             val sameRevision = SessionSnapshotImpl.of(client, original.toSummary())
@@ -70,7 +73,7 @@ class HmdSessionSnapshotPreferenceTest {
         createdAt = Instant.fromEpochMilliseconds(0),
         startedAt = null,
         revision = 1,
-        state = SessionStateDto.Lobby,
+        state = SessionStateDto.Lobby(),
         players = CellOwner.entries.mapIndexed { index, color ->
             SessionPlayerDto(
                 id = PlayerId("player-$index"),

@@ -67,7 +67,7 @@ internal class ServerSession(
         private set
     private val players = mutableMapOf<SessionMemberId, ServerSessionPlayer>()
     private val disconnectJobs = mutableMapOf<ServerSessionPlayer, Job>()
-    private var state: ServerSessionState = ServerSessionState.Lobby
+    private var state: ServerSessionState = ServerSessionState.Lobby(this, scope)
     private var closed = false
     private var revision = 0L
     private var lastLobbySummary: SessionSummaryDto? = null
@@ -89,6 +89,7 @@ internal class ServerSession(
     fun startNewGame() {
         if (closed) throw InvalidSessionStateException()
 
+        state.stop()
         val game = ServerSessionState.InGame(this, clock, scope)
         state = game
         startedAt = clock.now()
@@ -108,7 +109,7 @@ internal class ServerSession(
         currentState.resolveDrawOffer(reason)
         chat.addGameEnded(result.toDto(), clock.now())
 
-        state = ServerSessionState.Finished(this, currentState.position, currentState.clock, result)
+        state = ServerSessionState.Finished(this, currentState.position, currentState.clock, result, scope)
         onChanged()
         if (noConnectedPlayers()) closeLocked()
 
@@ -123,10 +124,6 @@ internal class ServerSession(
         if (players.size >= 2) return@withLock Result.Error(NoEmptySeatError)
 
         players[user.sessionMemberId] = createPlayer(user).also { it.connect(connection) }
-
-        if (players.size == 2) {
-            startNewGame()
-        }
 
         onChanged()
         Result.Success(Unit)
@@ -167,6 +164,7 @@ internal class ServerSession(
         if (closed) return@updateLifecycle
         val player = players[user.sessionMemberId] ?: return@updateLifecycle
         if (!player.disconnect(connection)) return@updateLifecycle
+        state.onDisconnect(player)
 
         if (state is ServerSessionState.Lobby) {
             players.remove(user.sessionMemberId)
@@ -227,6 +225,7 @@ internal class ServerSession(
         if (state is ServerSessionState.InGame) finishWith(GameFinishReason.Terminated, winner = null)
 
         // Clients retain their last data on closure; publish the result/status before the terminal signal.
+        this.state.stop()
         closed = true
         onChanged()
     }

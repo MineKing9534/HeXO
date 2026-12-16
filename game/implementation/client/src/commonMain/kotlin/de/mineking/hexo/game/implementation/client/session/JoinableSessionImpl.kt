@@ -16,6 +16,7 @@ import de.mineking.hexo.game.model.session.JoinedGameSession
 import de.mineking.hexo.game.model.session.JoinedSession
 import de.mineking.hexo.game.model.session.JoinedSessionState
 import de.mineking.hexo.game.model.session.PlaceTileError
+import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.utils.socketio.client.AbstractSocketIOClient
 import de.mineking.hexo.utils.types.IError
@@ -56,6 +57,7 @@ internal class JoinedSessionImpl private constructor(
     socket: AbstractSocketIOClient<*, SessionSocketRequest>,
 ) : SessionImpl(client, dto, socket), JoinedSession {
     override val self = players.first { it.id == playerId }
+    override val state: JoinedSessionState.Lobby = JoinedLobbyStateImpl(id, socket, super.state)
 
     companion object {
         fun of(
@@ -86,7 +88,23 @@ internal class JoinedGameSessionImpl(
 
     internal suspend inline fun <reified Response : GameActionResponse<*, *>> request(
         action: SessionSocketGameActionRequest.GameRequestAction,
-    ): Response = socket.requestAwait<Response>(SessionSocketGameActionRequest(id, action))
+    ): Response = socket.requestSessionAction(id, action)
+}
+
+private suspend inline fun <reified Response : GameActionResponse<*, *>> AbstractSocketIOClient<*, SessionSocketRequest>.requestSessionAction(
+    id: SessionId,
+    action: SessionSocketGameActionRequest.GameRequestAction,
+): Response = requestAwait<Response>(SessionSocketGameActionRequest(id, action))
+
+private class JoinedLobbyStateImpl(
+    private val id: SessionId,
+    private val socket: AbstractSocketIOClient<*, SessionSocketRequest>,
+    private val delegate: SessionState.Detailed.Lobby,
+) : JoinedSessionState.Lobby, SessionState.Detailed.Lobby by delegate {
+    override suspend fun ready(): Result<Unit, Nothing> = socket.requestSessionAction<GameActionResponse<Unit, Nothing>>(
+        id,
+        SessionSocketGameActionRequest.GameRequestAction.Ready,
+    ).resultOrThrow()
 }
 
 /** The session changed or the caller no longer has a player seat. Refresh before retrying. */
