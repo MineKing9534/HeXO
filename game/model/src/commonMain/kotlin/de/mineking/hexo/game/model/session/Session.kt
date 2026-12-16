@@ -6,6 +6,7 @@ import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.TournamentMatchSnapshot
+import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.utils.types.Entity
 import de.mineking.hexo.utils.types.EntityId
 import de.mineking.hexo.utils.types.EntityNotFoundException
@@ -91,6 +92,7 @@ interface SessionSnapshot : Entity<SessionId>, SessionCreation {
 
 interface Session : SessionSnapshot {
     override val state: SessionState.Detailed
+    val chat: SessionChat?
 }
 
 interface GameSession : Session {
@@ -134,4 +136,34 @@ interface SessionGame : Game {
     override val players: List<GameSessionPlayer>
 
     override val moveCount get() = position.moves.size
+}
+
+interface SessionChat {
+    val messages: List<SessionChatMessage>
+}
+
+@JvmInline
+@Serializable
+value class SessionChatMessageId(val value: String)
+
+interface SessionChatMessage {
+    val id: SessionChatMessageId
+    val content: String
+    val timestamp: Instant
+    val author: SessionChatParticipant
+}
+
+@JvmInline
+@Serializable
+value class SessionChatParticipantId(val value: String)
+
+interface SessionChatParticipant {
+    val id: SessionChatParticipantId
+    val type: SessionChatParticipantType
+    val profile: ProfileSnapshot
+}
+
+sealed interface SessionChatParticipantType {
+    data class Player(val player: SessionPlayer) : SessionChatParticipantType
+    data object Spectator : SessionChatParticipantType
 }

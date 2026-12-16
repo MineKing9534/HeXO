@@ -23,6 +23,8 @@ interface MutableSessionRepository : SessionRepository {
     override suspend fun getSessions(selector: SessionSelector): QueryResult<SessionSnapshot>
     override suspend fun getSession(id: SessionId): Result<SessionSnapshot, SessionQueryError>
 
+    override fun observeSession(id: SessionId): StateFlow<EntityState<MutableSession, SessionQueryError>>
+
     /** Creates once per call, then observes the session. Technical failures are emitted as Failed. */
     fun createSession(options: GameOptions): StateFlow<EntityState<JoinedSession, SessionQueryError>>
 
