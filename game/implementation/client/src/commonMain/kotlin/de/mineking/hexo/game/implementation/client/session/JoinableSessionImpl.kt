@@ -19,19 +19,31 @@ import de.mineking.hexo.utils.socketio.client.AbstractSocketIOClient
 import de.mineking.hexo.utils.types.IError
 import de.mineking.hexo.utils.types.Result
 
-internal class JoinableSessionImpl private constructor(client: HmdApiClient, dto: SessionDto) : SessionImpl(client, dto), JoinableSession {
+internal class JoinableSessionImpl private constructor(
+    client: HmdApiClient,
+    dto: SessionDto,
+    socket: AbstractSocketIOClient<*, SessionSocketRequest>,
+) : SessionImpl(client, dto, socket), JoinableSession {
     override suspend fun join() = client.sessionRepository.joinSession(id)
 
     companion object {
-        fun of(client: HmdApiClient, dto: SessionDto): JoinableSession = when (val state = dto.state) {
-            is SessionStateDto.Game -> JoinableGameSessionImpl(client, dto, state)
-            else -> JoinableSessionImpl(client, dto)
+        fun of(
+            client: HmdApiClient,
+            dto: SessionDto,
+            socket: AbstractSocketIOClient<*, SessionSocketRequest>,
+        ): JoinableSession = when (val state = dto.state) {
+            is SessionStateDto.Game -> JoinableGameSessionImpl(client, dto, state, socket)
+            else -> JoinableSessionImpl(client, dto, socket)
         }
     }
 }
 
-private class JoinableGameSessionImpl(client: HmdApiClient, dto: SessionDto, state: SessionStateDto.Game) :
-    GameSessionImpl(client, dto, state), JoinableSession {
+private class JoinableGameSessionImpl(
+    client: HmdApiClient,
+    dto: SessionDto,
+    state: SessionStateDto.Game,
+    socket: AbstractSocketIOClient<*, SessionSocketRequest>,
+) : GameSessionImpl(client, dto, state, socket), JoinableSession {
     override suspend fun join() = client.sessionRepository.joinSession(id)
 }
 
@@ -39,7 +51,8 @@ internal class JoinedSessionImpl private constructor(
     client: HmdApiClient,
     dto: SessionDto,
     playerId: PlayerId,
-) : SessionImpl(client, dto), JoinedSession {
+    socket: AbstractSocketIOClient<*, SessionSocketRequest>,
+) : SessionImpl(client, dto, socket), JoinedSession {
     override val self = players.first { it.id == playerId }
 
     companion object {
@@ -50,7 +63,7 @@ internal class JoinedSessionImpl private constructor(
             socket: AbstractSocketIOClient<*, SessionSocketRequest>,
         ): JoinedSession = when (val state = dto.state) {
             is SessionStateDto.Game -> JoinedGameSessionImpl(client, dto, state, playerId, socket)
-            else -> JoinedSessionImpl(client, dto, playerId)
+            else -> JoinedSessionImpl(client, dto, playerId, socket)
         }
     }
 }
@@ -61,7 +74,7 @@ internal class JoinedGameSessionImpl(
     state: SessionStateDto.Game,
     playerId: PlayerId,
     private val socket: AbstractSocketIOClient<*, SessionSocketRequest>,
-) : GameSessionImpl(client, dto, state), JoinedGameSession {
+) : GameSessionImpl(client, dto, state, socket), JoinedGameSession {
     override val self = getPlayerById(playerId)
 
     override val state = when (val state = super.state) {

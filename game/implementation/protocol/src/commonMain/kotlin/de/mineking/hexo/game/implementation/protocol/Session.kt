@@ -33,6 +33,7 @@ data class SessionDto(
     val game: GameStateDto?,
     val closed: Boolean,
     val access: SessionAccessDto = SessionAccessDto.Spectator,
+    val chat: SessionChatDto,
 )
 
 @Serializable

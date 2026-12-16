@@ -16,6 +16,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.session.JoinSessionError
 import de.mineking.hexo.game.model.session.JoinedSession
+import de.mineking.hexo.game.model.session.MutableSession
 import de.mineking.hexo.game.model.session.MutableSessionRepository
 import de.mineking.hexo.game.model.session.Session
 import de.mineking.hexo.game.model.session.SessionFilter
@@ -261,7 +262,7 @@ internal class SessionRepositoryImpl(
 
     override suspend fun getSession(id: SessionId) = requester.fetch(id)
 
-    override fun observeSession(id: SessionId): StateFlow<EntityState<Session, SessionQueryError>> =
+    override fun observeSession(id: SessionId): StateFlow<EntityState<MutableSession, SessionQueryError>> =
         observation(id).also { it.start() }.flow
 
     private fun createObservation(id: SessionId) = SessionObservation(

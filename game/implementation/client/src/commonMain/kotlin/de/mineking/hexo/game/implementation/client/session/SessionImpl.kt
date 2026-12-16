@@ -6,6 +6,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionAccessDto
 import de.mineking.hexo.game.implementation.protocol.SessionDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerSummaryDto
+import de.mineking.hexo.game.implementation.protocol.SessionSocketRequest
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.protocol.SessionStateTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
@@ -24,14 +25,15 @@ import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.JoinableSessionSnapshot
-import de.mineking.hexo.game.model.session.Session
+import de.mineking.hexo.game.model.session.MutableSession
 import de.mineking.hexo.game.model.session.SessionGame
 import de.mineking.hexo.game.model.session.SessionPlayer
 import de.mineking.hexo.game.model.session.SessionSnapshot
 import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.game.model.session.SessionTurn
+import de.mineking.hexo.utils.socketio.client.AbstractSocketIOClient
 
-private class MissingSessionPlayerException : RuntimeException("Session player is unavailable")
+internal class MissingSessionPlayerException : RuntimeException("Session player is unavailable")
 
 internal fun <T> terminalSessionOrNull(construct: () -> T): T? = try {
     construct()
@@ -39,12 +41,10 @@ internal fun <T> terminalSessionOrNull(construct: () -> T): T? = try {
     null
 }
 
-internal abstract class BaseSessionImpl(
+internal abstract class BaseSessionSnapshotImpl(
     protected val client: HmdApiClient,
     dto: SessionSummaryDto,
 ) : SessionSnapshot {
-    constructor(client: HmdApiClient, dto: SessionDto) : this(client, dto.toSummary())
-
     val revision = dto.revision
     val access = dto.access
     override val id = dto.id
@@ -58,8 +58,7 @@ internal abstract class BaseSessionImpl(
     override fun observe() = client.sessionRepository.observeSession(id)
 }
 
-internal open class SessionSnapshotImpl(client: HmdApiClient, dto: SessionSummaryDto) : BaseSessionImpl(client, dto) {
-
+internal open class SessionSnapshotImpl(client: HmdApiClient, dto: SessionSummaryDto) : BaseSessionSnapshotImpl(client, dto) {
     override val state = when (dto.state) {
         SessionStateTypeDto.Lobby -> SessionState.Lobby
         SessionStateTypeDto.InGame -> SessionState.InGame
@@ -82,12 +81,20 @@ internal open class SessionSnapshotImpl(client: HmdApiClient, dto: SessionSummar
     }
 }
 
-private class JoinableSessionSnapshotImpl(client: HmdApiClient, dto: SessionSummaryDto) :
-    SessionSnapshotImpl(client, dto), JoinableSessionSnapshot {
+private class JoinableSessionSnapshotImpl(client: HmdApiClient, dto: SessionSummaryDto) : SessionSnapshotImpl(client, dto), JoinableSessionSnapshot {
     override suspend fun join() = client.sessionRepository.joinSession(id)
 }
 
-internal open class SessionImpl(client: HmdApiClient, dto: SessionDto) : BaseSessionImpl(client, dto), Session {
+internal abstract class BaseSessionImpl(
+    client: HmdApiClient,
+    dto: SessionDto,
+) : BaseSessionSnapshotImpl(client, dto.toSummary()), MutableSession
+
+internal open class SessionImpl(
+    client: HmdApiClient,
+    dto: SessionDto,
+    socket: AbstractSocketIOClient<*, SessionSocketRequest>,
+) : BaseSessionImpl(client, dto) {
     override val state = when (dto.state) {
         is SessionStateDto.Lobby -> SessionState.Lobby
         else -> error("Game sessions must use GameSessionImpl")
@@ -97,15 +104,33 @@ internal open class SessionImpl(client: HmdApiClient, dto: SessionDto) : BaseSes
         SessionPlayerImpl(client, it)
     }
 
+    override val chat = SessionChatImpl(
+        dto.chat,
+        client.profileRepository,
+        enabled = !dto.closed,
+        players = players,
+        sessionId = id,
+        socket = socket,
+    )
+
     companion object {
-        fun of(client: HmdApiClient, dto: SessionDto): Session = when (val state = dto.state) {
-            is SessionStateDto.Game -> GameSessionImpl(client, dto, state)
-            else -> SessionImpl(client, dto)
+        fun of(
+            client: HmdApiClient,
+            dto: SessionDto,
+            socket: AbstractSocketIOClient<*, SessionSocketRequest>,
+        ): MutableSession = when (val state = dto.state) {
+            is SessionStateDto.Game -> GameSessionImpl(client, dto, state, socket)
+            else -> SessionImpl(client, dto, socket)
         }
     }
 }
 
-internal open class GameSessionImpl(client: HmdApiClient, dto: SessionDto, state: SessionStateDto.Game) : BaseSessionImpl(client, dto), GameSession {
+internal open class GameSessionImpl(
+    client: HmdApiClient,
+    dto: SessionDto,
+    state: SessionStateDto.Game,
+    socket: AbstractSocketIOClient<*, SessionSocketRequest>,
+) : BaseSessionImpl(client, dto), GameSession {
     override val startedAt = checkNotNull(super.startedAt)
 
     internal fun getPlayerById(id: PlayerId) = players.firstOrNull { it.id == id } ?: throw MissingSessionPlayerException()
@@ -113,6 +138,15 @@ internal open class GameSessionImpl(client: HmdApiClient, dto: SessionDto, state
     override val players: List<GameSessionPlayer> = dto.players.ifEmpty { throw MissingSessionPlayerException() }.map {
         GameSessionPlayerImpl(client, it)
     }
+
+    override val chat = SessionChatImpl(
+        dto.chat,
+        client.profileRepository,
+        enabled = !dto.closed,
+        players = players,
+        sessionId = id,
+        socket = socket,
+    )
 
     private val gameState = when (state) {
         is SessionStateDto.InGame -> object : SessionState.Detailed.InGame {

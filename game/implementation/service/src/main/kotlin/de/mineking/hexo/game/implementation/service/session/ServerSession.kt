@@ -6,6 +6,7 @@ import de.mineking.hexo.game.implementation.protocol.GameMoveDto
 import de.mineking.hexo.game.implementation.protocol.GameStateDto
 import de.mineking.hexo.game.implementation.protocol.PlayerClockDto
 import de.mineking.hexo.game.implementation.protocol.ProfileReferenceDto
+import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerConnectionStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
@@ -19,6 +20,7 @@ import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileReference
 import de.mineking.hexo.game.model.profile.ProfileRepository
 import de.mineking.hexo.game.model.profile.ProfileSnapshot
+import de.mineking.hexo.game.model.session.CannotSendMessageError
 import de.mineking.hexo.game.model.session.JoinSessionError
 import de.mineking.hexo.game.model.session.NoEmptySeatError
 import de.mineking.hexo.game.model.session.SessionCreation
@@ -53,6 +55,7 @@ internal class ServerSession(
     private val clock: Clock = Clock.System,
 ) : SessionCreation {
     private val lock = Mutex()
+    private val chat = ServerSessionChat(clock)
     override val createdAt = clock.now()
     override var startedAt: Instant? = null
         private set
@@ -111,6 +114,19 @@ internal class ServerSession(
 
         onChanged()
         Result.Success(Unit)
+    }
+
+    context(user: User)
+    suspend fun sendMessage(content: String): Result<Unit, CannotSendMessageError> = lock.withLock {
+        if (closed) return@withLock Result.Error(CannotSendMessageError)
+
+        val player = players[user.sessionMemberId]
+        val type = player?.let { SessionChatParticipantTypeDto.Player(it.id) } ?: SessionChatParticipantTypeDto.Spectator
+
+        return chat.send(user.sessionMemberId, content, type, player?.profile ?: createProfile(user))
+            .also {
+                if (it.isSuccess()) onChanged()
+            }
     }
 
     // Observing reconnects an existing seat, but must never allocate one.
@@ -238,6 +254,7 @@ internal class ServerSession(
                 GameStateDto(game.position.moves.map { GameMoveDto(it.player.id, it.coordinate) })
             },
             closed = closed,
+            chat = chat.snapshot,
         )
         return SessionPublication(
             data = data,
@@ -257,36 +274,35 @@ internal class ServerSession(
     }
 
     context(_: LockContext)
-    private suspend fun createPlayer(user: User): ServerSessionPlayer {
-        val profile = when (user) {
-            is User.Anonymous -> ProfileSnapshot(
-                reference = null,
-                discordId = null,
-                displayName = "Guest ${user.clientId.displayId}",
-                avatarUrl = null,
-            )
-            is User.Authenticated -> {
-                val profile = service.profileRepository.getProfile(user.profileId)
-                    .let {
-                        check(it.isSuccess())
-                        it.value
-                    }
-
-                ProfileSnapshot(
-                    reference = ProfileReference(ProfileRepository.Empty, FinishedGameRepository.Empty, user.profileId),
-                    discordId = profile.discordId,
-                    displayName = profile.displayName,
-                    avatarUrl = profile.avatarUrl,
-                )
-            }
-        }
-
-        return ServerSessionPlayer(
-            id = PlayerId(NanoId.generate().value),
-            color = CellOwner.entries[players.size],
-            profile = profile,
+    private suspend fun createProfile(user: User) = when (user) {
+        is User.Anonymous -> ProfileSnapshot(
+            reference = null,
+            discordId = null,
+            displayName = "Guest ${user.clientId.displayId}",
+            avatarUrl = null,
         )
+        is User.Authenticated -> {
+            val profile = service.profileRepository.getProfile(user.profileId)
+                .let {
+                    check(it.isSuccess())
+                    it.value
+                }
+
+            ProfileSnapshot(
+                reference = ProfileReference(ProfileRepository.Empty, FinishedGameRepository.Empty, user.profileId),
+                discordId = profile.discordId,
+                displayName = profile.displayName,
+                avatarUrl = profile.avatarUrl,
+            )
+        }
     }
+
+    context(_: LockContext)
+    private suspend fun createPlayer(user: User) = ServerSessionPlayer(
+        id = PlayerId(NanoId.generate().value),
+        color = CellOwner.entries[players.size],
+        profile = createProfile(user),
+    )
 }
 
 internal class ServerSessionPlayer(
