@@ -15,6 +15,11 @@ import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.RatingAdjustment
 import de.mineking.hexo.game.model.session.Session
+import de.mineking.hexo.game.model.session.SessionChat
+import de.mineking.hexo.game.model.session.SessionChatMessage
+import de.mineking.hexo.game.model.session.SessionChatParticipant
+import de.mineking.hexo.game.model.session.SessionChatParticipantId
+import de.mineking.hexo.game.model.session.SessionChatParticipantType
 import de.mineking.hexo.game.model.session.SessionGame
 import de.mineking.hexo.game.model.session.SessionPlayer
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
@@ -112,6 +117,7 @@ internal class ObservedLobbySessionImpl(
 
     override val state = SessionState.Lobby
     override val players = createPlayerList(client, dto.tournament, dto.players)
+    override val chat: SessionChat = SessionChatImpl(dto.chat, players)
 }
 
 private class ObservedGameSessionImpl(
@@ -147,6 +153,7 @@ private class ObservedGameSessionImpl(
         )
     }
 
+    override val chat: SessionChat = SessionChatImpl(dto.chat, players)
     override val state = when (stateDto) {
         is SessionStateDto.InGame -> {
             val player = getPlayerById(gameState.currentTurnPlayerId!!)
@@ -285,4 +292,29 @@ internal class SessionPlayerImpl(
     override val tournamentMatchWins: Int?,
 ) : SessionPlayer, PlayerImpl(client.profileRepository, client.finishedGameRepository, dto) {
     override val connectionStatus = dto.connectionStatus
+}
+
+private class SessionChatImpl(dto: SessionChatDto, players: List<SessionPlayer>) : SessionChat {
+    val participants = dto.displayNames.mapValues { (id, name) ->
+        val player = players.single { it.profile.displayName == name }
+        SessionChatParticipantImpl(id, player)
+    }
+    override val messages = dto.messages.map { SessionChatMessageImpl(it, checkNotNull(participants[it.senderId])) }
+}
+
+private class SessionChatMessageImpl(
+    dto: SessionChatMessageDto,
+    override val author: SessionChatParticipant,
+) : SessionChatMessage {
+    override val id = dto.id
+    override val content = dto.message
+    override val timestamp = dto.sentAt
+}
+
+private class SessionChatParticipantImpl(
+    override val id: SessionChatParticipantId,
+    player: SessionPlayer,
+) : SessionChatParticipant {
+    override val type = SessionChatParticipantType.Player(player) // HDS only allows players to chat
+    override val profile = player.profile
 }

@@ -4,6 +4,8 @@ import de.mineking.hexo.discord.core.DiscordUserId
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileId
+import de.mineking.hexo.game.model.session.SessionChatMessageId
+import de.mineking.hexo.game.model.session.SessionChatParticipantId
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
 import de.mineking.hexo.hds.implementation.Duration
@@ -136,6 +138,7 @@ internal data class SessionDto(
     val players: List<SessionPlayerDto>,
     val tournament: TournamentMatchSnapshotDto?,
     val state: SessionStateDto,
+    val chat: SessionChatDto,
 )
 
 @Serializable
@@ -165,4 +168,18 @@ internal data class LobbyInfoDto(
     val rated: Boolean,
     val createdAt: Instant,
     val startedAt: Instant?,
+)
+
+@Serializable
+internal data class SessionChatDto(
+    val messages: List<SessionChatMessageDto>,
+    val displayNames: Map<SessionChatParticipantId, String>,
+)
+
+@Serializable
+internal data class SessionChatMessageDto(
+    val id: SessionChatMessageId,
+    val sentAt: Instant,
+    val senderId: SessionChatParticipantId,
+    val message: String,
 )

@@ -15,6 +15,7 @@ import de.mineking.hexo.hds.implementation.Instant
 import de.mineking.hexo.hds.implementation.game.GameFinishReasonDto
 import de.mineking.hexo.hds.implementation.game.GameOptionsDto
 import de.mineking.hexo.hds.implementation.game.TournamentMatchSnapshotDto
+import de.mineking.hexo.hds.implementation.session.SessionChatDto
 import de.mineking.hexo.hds.implementation.session.SessionDto
 import de.mineking.hexo.hds.implementation.session.SessionGameStateDto
 import de.mineking.hexo.hds.implementation.session.SessionPlayerDto
@@ -132,6 +133,7 @@ class HdsSessionObservationBehaviorTest {
         players = listOf(player(connected = true)),
         tournament = tournament,
         state = SessionStateDto.Lobby(Instant.fromEpochMilliseconds(0)),
+        chat = SessionChatDto(messages = emptyList(), displayNames = emptyMap()),
     )
 
     private fun player(connected: Boolean) = SessionPlayerDto(

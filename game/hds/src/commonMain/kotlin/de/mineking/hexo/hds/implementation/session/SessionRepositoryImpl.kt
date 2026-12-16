@@ -16,6 +16,7 @@ import de.mineking.hexo.hds.implementation.socket.HdsSocketClient
 import de.mineking.hexo.hds.implementation.socket.LobbyList
 import de.mineking.hexo.hds.implementation.socket.LobbyRemoved
 import de.mineking.hexo.hds.implementation.socket.LobbyUpdated
+import de.mineking.hexo.hds.implementation.socket.SessionChatEvent
 import de.mineking.hexo.hds.implementation.socket.SessionUpdated
 import de.mineking.hexo.hds.implementation.socket.SessionWatchError
 import de.mineking.hexo.hds.implementation.socket.SessionWatchStarted
@@ -167,6 +168,15 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
         listen<GameStateUpdated> { event ->
             observation(event.data.sessionId)?.update(event.connectionId) { snapshot ->
                 snapshot.copy(gameState = event.data.gameState)
+            }
+        }
+
+        listen<SessionChatEvent> { event ->
+            observation(event.data.sessionId)?.update(event.connectionId) { session ->
+                SessionSnapshot(
+                    dto = session.dto.copy(chat = session.dto.chat.copy(messages = session.dto.chat.messages + event.data.message)),
+                    gameState = session.gameState,
+                )
             }
         }
     }
