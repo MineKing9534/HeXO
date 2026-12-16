@@ -68,6 +68,7 @@ fun GameBoardPane(
     plain: Boolean = false,
     boardViewManager: GameBoardViewManager,
     viewerPlayerId: PlayerId? = null,
+    toolbarContent: (@Composable () -> Unit)? = null,
     content: BoardContentBuilder? = null,
 ) {
     val viewport = rememberGameBoardViewport(game, boardViewManager)
@@ -103,6 +104,7 @@ fun GameBoardPane(
         toolbarContent = {
             if (!plain) MoveControls(boardViewManager, game.moveCount)
         },
+        controlsContent = toolbarContent,
     ) {
         content?.invoke(this)
 

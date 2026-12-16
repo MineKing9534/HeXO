@@ -25,7 +25,12 @@ import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 
 @Composable
-fun JoinedGameBoardPane(session: JoinedGameSession, boardViewManager: GameBoardViewManager, viewerPlayerId: PlayerId?) {
+fun JoinedGameBoardPane(
+    session: JoinedGameSession,
+    boardViewManager: GameBoardViewManager,
+    viewerPlayerId: PlayerId?,
+    toolbarContent: (@Composable () -> Unit)? = null,
+) {
     val controller = rememberJoinedGameController(session)
     val state = controller.state
     var confirmation by remember(session.game.id, session.game.startedAt) {
@@ -53,6 +58,7 @@ fun JoinedGameBoardPane(session: JoinedGameSession, boardViewManager: GameBoardV
                 if (!state.pending && action == state.exitAction) confirmation = action
             }
         },
+        controlsContent = toolbarContent,
     ) {
         TurnIndicator(
             game = session.game,

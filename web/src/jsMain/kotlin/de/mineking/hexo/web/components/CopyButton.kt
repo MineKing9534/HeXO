@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.css.ariaLabel
 import com.varabyte.kobweb.compose.ui.Modifier
 import com.varabyte.kobweb.compose.ui.attrsModifier
 import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
@@ -32,8 +33,7 @@ fun CopyButton(
     }
 
     Button({
-        attr("aria-label", if (copied) "$label copied" else "Copy $label")
-        attr("title", if (copied) "Copied" else "Copy $label")
+        ariaLabel(if (copied) "$label copied" else "Copy $label")
         classes(
             "absolute", rightClass, "grid", "size-8", "place-items-center", "rounded-md", "transition",
             "cursor-pointer", "focus:outline-none",
