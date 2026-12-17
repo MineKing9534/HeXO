@@ -37,7 +37,9 @@ fun CommandRegistrationScope.renderHexoSlashCommand(boardMenu: MessageMenu<Board
                 replyMenu(boardMenu, board)
             } else {
                 reply {
-                    mediaGallery(boardImage(board, theme.value()))
+                    mediaGallery {
+                        boardImage(board, theme.value())
+                    }
                 }
             }
         }

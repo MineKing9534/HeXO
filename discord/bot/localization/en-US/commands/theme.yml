@@ -32,13 +32,18 @@ createError:
 
 editLabel: Edit
 editTitle: Theme Editor
+editPropertySelect: Select a property to edit
 editModalTitle: Customize {property}
 editModalDoubleLabel:
   label: Value
-  description: The value to use
+  description: The value to use. Leave blank to reset to default.
 editModalColorLabel:
   label: Color
-  description: The HEXO code of the color to use
+  description: The color to use. Leave blank to reset to default.
+editModalOpacityLabel:
+  label: Opacity (%)
+  description: Enter a number from 0 (transparent) to 100 (opaque). Leave blank to reset to default.
+editInvalidOpacityMessage: Opacity must be a number from 0 to 100.
 editErrorInvalidValue:
   title: Invalid Value
   description: "Invalid value for property **{parameter.property}**: {parameter.message, select, null {Unknown error} other {{parameter.message}}}"
