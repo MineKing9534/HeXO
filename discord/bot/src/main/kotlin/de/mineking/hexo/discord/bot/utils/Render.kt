@@ -4,9 +4,9 @@ import de.mineking.discord.extensions.DiscordToolKitContext
 import de.mineking.discord.extensions.localization.locale
 import de.mineking.discord.extensions.localization.translation
 import de.mineking.discord.localization.LocalizationBundle
-import de.mineking.discord.menu.MenuEnvironment
 import de.mineking.discord.menu.components.ComponentScope
 import de.mineking.discord.menu.components.text
+import de.mineking.discord.menu.message.components.MediaGalleryScope
 import de.mineking.discord.menu.message.components.mediaGallery
 import de.mineking.discord.menu.message.components.separator
 import de.mineking.hexo.board.Board
@@ -22,15 +22,23 @@ import de.mineking.hexo.utils.types.Result
 import kotlinx.coroutines.withContext
 import net.dv8tion.jda.api.components.MessageContentComponent
 import net.dv8tion.jda.api.components.mediagallery.MediaGallery
-import net.dv8tion.jda.api.components.mediagallery.MediaGalleryItem
 import org.antlr.v4.kotlinruntime.CharStreams
 import org.antlr.v4.kotlinruntime.CommonTokenStream
 import org.antlr.v4.kotlinruntime.ParserRuleContext
 
 context(context: DiscordToolKitContext<HeXODiscordBot>)
-suspend fun MenuEnvironment.boardImage(board: Board, theme: Theme): MediaGalleryItem {
-    return withContext(DiscordLocalization(context.translationManager, locale)) {
-        context.main.boardRenderer.render(board, theme).toMediaGalleryItem()
+suspend fun MediaGalleryScope.boardImage(
+    board: Board,
+    theme: Theme,
+    description: String? = null,
+    spoiler: Boolean = false,
+) {
+    withContext(DiscordLocalization(context.translationManager, locale)) {
+        item(
+            context.main.boardRenderer.render(board, theme).toMediaGalleryItem()
+                .withDescription(description)
+                .withSpoiler(spoiler),
+        )
     }
 }
 
@@ -51,14 +59,11 @@ suspend fun ComponentScope<MessageContentComponent>.compositeHexoNotation(conten
         }
     }
 
-    CompositeNotationRenderer(scope) { notation, isParagraph ->
-        try {
-            val board = context.main.notationParser.parse(notation.trim())
-            boardImage(board, theme).withDescription(notation.takeIf { isParagraph })
-        } catch (_: HexoNotationException) {
-            null
-        }
-    }.render(content)
+    CompositeNotationRenderer(
+        scope = scope,
+        context = context,
+        theme = theme,
+    ).render(content)
 
     if (hasImage) {
         components.forEach { component(it) }
@@ -71,12 +76,19 @@ suspend fun ComponentScope<MessageContentComponent>.compositeHexoNotation(conten
     }
 }
 
+private data class NotationImage(
+    val board: Board,
+    val description: String?,
+    val spoiler: Boolean,
+)
+
 private class CompositeNotationRenderer(
     private val scope: ComponentScope<MessageContentComponent>,
-    private val renderImage: suspend (String, Boolean) -> MediaGalleryItem?,
+    private val context: DiscordToolKitContext<HeXODiscordBot>,
+    private val theme: Theme,
 ) {
     private val buffer = NotationTextBuffer()
-    private val images = mutableListOf<MediaGalleryItem>()
+    private val images = mutableListOf<NotationImage>()
     private var lastWasGallery = false
 
     suspend fun render(content: String) {
@@ -125,18 +137,31 @@ private class CompositeNotationRenderer(
         if (node.SPOILER().size == 2) buffer.spoiler(open = false)
     }
 
-    private suspend fun image(notation: String?, isParagraph: Boolean): MediaGalleryItem? =
-        notation?.let { renderImage(it, isParagraph) }?.withSpoiler(buffer.isSpoiler)
+    private suspend fun image(notation: String?, isParagraph: Boolean): NotationImage? {
+        if (notation == null) return null
+        val board = try {
+            context.main.notationParser.parse(notation.trim())
+        } catch (_: HexoNotationException) {
+            return null
+        }
+        return NotationImage(board, notation.takeIf { isParagraph }, buffer.isSpoiler)
+    }
 
-    private fun gallery(items: List<MediaGalleryItem>) {
+    private suspend fun gallery(items: List<NotationImage>) {
         for (chunk in items.chunked(10)) {
             if (lastWasGallery) scope.separator()
-            scope.mediaGallery(items = chunk.toTypedArray())
+            scope.mediaGallery {
+                context(this@CompositeNotationRenderer.context) {
+                    chunk.forEach { image ->
+                        boardImage(image.board, theme, description = image.description, spoiler = image.spoiler)
+                    }
+                }
+            }
             lastWasGallery = true
         }
     }
 
-    private fun flush(endOfMessage: Boolean = false) {
+    private suspend fun flush(endOfMessage: Boolean = false) {
         val value = buffer.take(closeSpoiler = !endOfMessage)
         if (value.isNotBlank()) {
             scope.text(value)

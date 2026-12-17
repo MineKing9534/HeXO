@@ -9,9 +9,10 @@ import de.mineking.discord.markdown.MarkdownScope
 import de.mineking.discord.menu.components.ComponentScope
 import de.mineking.discord.menu.components.text
 import de.mineking.discord.menu.message.components.actionRow
+import de.mineking.discord.menu.message.components.collapsible
 import de.mineking.discord.menu.message.components.container
+import de.mineking.discord.menu.message.components.group
 import de.mineking.discord.menu.message.components.mediaGallery
-import de.mineking.discord.menu.message.components.mediaGalleryItem
 import de.mineking.discord.menu.message.components.section
 import de.mineking.discord.menu.message.components.separator
 import de.mineking.discord.menu.message.components.thumbnail
@@ -31,7 +32,8 @@ import de.mineking.hexo.game.model.profile.ProfileRatingHistory
 import de.mineking.hexo.game.model.profile.ProfileWithStatistics
 import de.mineking.hexo.utils.types.orElse
 import dev.freya02.jda.emojis.unicode.Emojis
-import net.dv8tion.jda.api.components.mediagallery.MediaGallery
+import net.dv8tion.jda.api.EmbedBuilder.ZERO_WIDTH_SPACE
+import net.dv8tion.jda.api.components.MessageContentComponent
 import net.dv8tion.jda.api.components.section.Section
 import net.dv8tion.jda.api.components.separator.Separator
 import net.dv8tion.jda.api.components.textdisplay.TextDisplay
@@ -59,10 +61,9 @@ fun MenuRuntime.profileMenu() = registerMessageMenu<ProfileId>("profile") {
 
         container {
             profileSummary(profile)
-            separator(invisible = true)
             eloGraph(profile.statistics.rating)
 
-            separator(Separator.Spacing.LARGE)
+            separator(Separator.Spacing.LARGE, invisible = true)
             actionRow {
                 viewButton(profile.url)
                 reloadButton(reloadAction)
@@ -125,20 +126,33 @@ private fun ComponentScope<TextDisplay>.profileStatistics(profile: ProfileWithSt
 }
 
 context(_: DiscordToolKitContext<*>)
-private fun ComponentScope<MediaGallery>.eloGraph(history: ProfileRatingHistory) {
+private suspend fun ComponentScope<MessageContentComponent>.eloGraph(history: ProfileRatingHistory) {
     if (history.history.isEmpty()) return
 
     val plot = history.eloHistoryPlot(locale, translation())
     val upload = FileUpload.fromData(plot.toPNG(), "elo_history.png")
 
-    // TODO wrap in "collapsible" once released
+    val localization = translation<ProfileMenuLocalization>()
 
-    mediaGallery(mediaGalleryItem(upload))
+    text {
+        line(ZERO_WIDTH_SPACE)
+        h3(":chart_with_upwards_trend: ${localization.eloGraphLabel()}", raw = true)
+    }
+    collapsible {
+        group(localization.eloGraphDescription()) {
+            mediaGallery {
+                item(upload)
+            }
+        }
+    }
 }
 
 @LocalizationBundle("profile")
 internal interface ProfileMenuLocalization {
     fun memberSinceLabel(): String
+
+    fun eloGraphLabel(): String
+    fun eloGraphDescription(): String
 
     fun peakLabel(): String
     fun currentLabel(): String

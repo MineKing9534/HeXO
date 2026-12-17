@@ -1,5 +1,6 @@
 package de.mineking.hexo.discord.bot.menus
 
+import de.mineking.discord.DiscordColor
 import de.mineking.discord.extensions.DiscordToolKitContext
 import de.mineking.discord.extensions.components.RequiredCheckboxLocalization
 import de.mineking.discord.extensions.components.requiredCheckbox
@@ -55,7 +56,7 @@ fun MenuRuntime.accountLinkMenu() = registerMessageMenu("link") {
         else -> 0xEF4444
     }
 
-    container(accentColor = accentColor) {
+    container(accentColor = DiscordColor(accentColor)) {
         heading(IconEmojis.Link, localization.title()) {
             reloadButton()
         }

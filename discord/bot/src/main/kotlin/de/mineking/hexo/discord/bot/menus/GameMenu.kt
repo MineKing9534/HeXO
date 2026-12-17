@@ -7,9 +7,13 @@ import de.mineking.discord.localization.LocalizationBundle
 import de.mineking.discord.localization.LocalizationMessageGroup
 import de.mineking.discord.localization.LocalizationOperation
 import de.mineking.discord.menu.components.ComponentScope
+import de.mineking.discord.menu.components.captureComponents
 import de.mineking.discord.menu.components.text
 import de.mineking.discord.menu.message.MessageMenu
 import de.mineking.discord.menu.message.components.container
+import de.mineking.discord.menu.message.components.group
+import de.mineking.discord.menu.message.components.linkItem
+import de.mineking.discord.menu.message.components.overflowMenu
 import de.mineking.discord.menu.message.components.separator
 import de.mineking.discord.menu.renderOrElse
 import de.mineking.discord.menu.runtime.MenuRuntime
@@ -22,7 +26,7 @@ import de.mineking.hexo.discord.bot.PlayerEmojis
 import de.mineking.hexo.discord.bot.utils.BoardReference
 import de.mineking.hexo.discord.bot.utils.heading
 import de.mineking.hexo.discord.bot.utils.profile
-import de.mineking.hexo.discord.bot.utils.viewButton
+import de.mineking.hexo.discord.bot.utils.viewItem
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.FinishedGame
 import de.mineking.hexo.game.model.game.GameFinishReason
@@ -55,25 +59,30 @@ fun MenuRuntime.gameMenu(notationMenu: MessageMenu<NotationMenuParameter>) = reg
     }
 
     container {
+        val (sandboxUrl, board) = captureComponents {
+            interactiveBoard(
+                notationMenu = notationMenu,
+                reference = BoardReference.Game(id, move),
+                history = game?.position,
+                moveState = move.ref,
+                showTurnNumbersState = showTurnNumbers.ref,
+                sandboxLinkButton = false,
+            )
+        }
+
         if (game != null) {
-            gameTitle(game)
+            gameTitle(game, sandboxUrl)
             gameDetails(game)
 
             separator(Separator.Spacing.LARGE)
         }
 
-        interactiveBoard(
-            notationMenu = notationMenu,
-            reference = BoardReference.Game(id, move),
-            history = game?.position,
-            moveState = move.ref,
-            showTurnNumbersState = showTurnNumbers.ref,
-        )
+        board()
     }
 }
 
 context(_: DiscordToolKitContext<*>)
-private suspend fun ComponentScope<Section>.gameTitle(game: FinishedGame) {
+private suspend fun ComponentScope<Section>.gameTitle(game: FinishedGame, sandboxUrl: String?) {
     val localization = translation<GameMenuLocalization>()
     val mode = game.options.mode
     val tournament = (mode as? GameMode.Tournament)?.tournament
@@ -96,7 +105,15 @@ private suspend fun ComponentScope<Section>.gameTitle(game: FinishedGame) {
             }
         } },
     ) {
-        viewButton(game.url)
+        overflowMenu {
+            group {
+                viewItem(game.url)
+                if (sandboxUrl != null) {
+                    val localization = translation<InteractiveBoardMenuLocalization>()
+                    linkItem(sandboxUrl, label = localization.exploreLabel(), emoji = Emojis.TEST_TUBE)
+                }
+            }
+        }
     }
 }
 

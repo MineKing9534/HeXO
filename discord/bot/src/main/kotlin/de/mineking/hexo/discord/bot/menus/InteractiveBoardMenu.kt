@@ -73,6 +73,7 @@ fun MenuRuntime.boardMenu(notationMenu: MessageMenu<NotationMenuParameter>) = re
     }
 }
 
+@IgnorableReturnValue
 @OptIn(InternalBoardApi::class)
 context(context: DiscordToolKitContext<HeXODiscordBot>)
 suspend fun MessageComponentScope<ContainerChildComponent>.interactiveBoard(
@@ -81,7 +82,8 @@ suspend fun MessageComponentScope<ContainerChildComponent>.interactiveBoard(
     history: GameStateHistory?,
     moveState: MutableState<Int>,
     showTurnNumbersState: MutableState<Boolean>,
-) {
+    sandboxLinkButton: Boolean = true,
+): String? {
     val localization = translation<InteractiveBoardMenuLocalization>()
 
     var move by moveState
@@ -97,7 +99,9 @@ suspend fun MessageComponentScope<ContainerChildComponent>.interactiveBoard(
 
     if (visibleBoard != null) {
         val theme = context.main.getUserTheme(requireInteraction().user.userId)
-        mediaGallery(boardImage(visibleBoard, theme))
+        mediaGallery {
+            boardImage(visibleBoard, theme)
+        }
         separator(Separator.Spacing.LARGE)
     }
 
@@ -115,13 +119,15 @@ suspend fun MessageComponentScope<ContainerChildComponent>.interactiveBoard(
         neutralSwitch(showTurnNumbersState, label = localization.showTurnNumbers())
     }
 
-    actionRow {
-        visibleBoard?.sandboxUrl(context.main.publicUrl)?.let { url ->
-            linkButton(
-                url = url,
-                label = localization.exploreLabel(),
-                emoji = Emojis.TEST_TUBE,
-            )
+    return visibleBoard?.sandboxUrl(context.main.publicUrl)?.also { url ->
+        if (sandboxLinkButton) {
+            actionRow {
+                linkButton(
+                    url = url,
+                    label = localization.exploreLabel(),
+                    emoji = Emojis.TEST_TUBE,
+                )
+            }
         }
     }
 }

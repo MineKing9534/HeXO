@@ -5,6 +5,8 @@ fun RepositoryHandler.configureRepositories() {
     mavenCentral()
     gradlePluginPortal()
     google()
+
+    maven("https://central.sonatype.com/repository/maven-snapshots/")
 }
 
 settings.pluginManagement.repositories.configureRepositories()
