@@ -16,7 +16,6 @@ import de.mineking.hexo.game.implementation.protocol.SessionSocketUpdatedEvent
 import de.mineking.hexo.game.implementation.protocol.SessionSocketWatchRequest
 import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.implementation.service.auth.user
-import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.session.AbortError
 import de.mineking.hexo.game.model.session.CannotSendMessageError
 import de.mineking.hexo.game.model.session.DrawAgreementError
@@ -103,7 +102,7 @@ private class SessionConnection(
     private val user: User,
 ) {
     private val observed = ConcurrentHashMap.newKeySet<SessionId>()
-    private val publicationLock = Any()
+    private val updateLock = Any()
     private val pending = mutableListOf<SessionUpdate>()
     private var initialized = false
 
@@ -122,7 +121,7 @@ private class SessionConnection(
 
     private suspend fun collectUpdates() {
         service.updates.collect { update ->
-            synchronized(publicationLock) {
+            synchronized(updateLock) {
                 if (initialized) sendUpdate(update) else pending += update
             }
         }
@@ -133,7 +132,7 @@ private class SessionConnection(
         // list cannot erase a concurrent creation or resurrect a removed session.
         val sessions = user.run { service.getSessions().entries }
         socket.send(SessionSocketLobbyListEvent(sessions))
-        synchronized(publicationLock) {
+        synchronized(updateLock) {
             pending.forEach { sendUpdate(it) }
             pending.clear()
             initialized = true
@@ -142,14 +141,14 @@ private class SessionConnection(
 
     private fun sendUpdate(update: SessionUpdate) {
         when (update) {
-            is SessionUpdate.LobbyRemoved -> socket.send(SessionSocketLobbyRemovedEvent(update.id))
+            is SessionUpdate.LobbyRemoved -> socket.send(SessionSocketLobbyRemovedEvent(update.sessionId))
             is SessionUpdate.Update -> {
-                if (update.publication.id in observed) {
-                    socket.send(SessionSocketUpdatedEvent(update.publication.forUser(user)))
+                if (update.sessionId in observed) {
+                    socket.send(SessionSocketUpdatedEvent(update.updateFor(user)))
                 }
-                if (update.publication.visibility == GameVisibility.Public && update.publication.lobbyChanged) {
-                    socket.send(SessionSocketLobbyUpdatedEvent(update.publication.summaryForUser(user)))
-                }
+            }
+            is SessionUpdate.LobbyUpdated -> {
+                socket.send(SessionSocketLobbyUpdatedEvent(update.updateFor(user)))
             }
         }
     }

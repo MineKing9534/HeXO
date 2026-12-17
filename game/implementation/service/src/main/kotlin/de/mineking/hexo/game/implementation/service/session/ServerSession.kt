@@ -6,16 +6,20 @@ import de.mineking.hexo.game.implementation.protocol.GameMoveDto
 import de.mineking.hexo.game.implementation.protocol.GameStateDto
 import de.mineking.hexo.game.implementation.protocol.PlayerClockDto
 import de.mineking.hexo.game.implementation.protocol.ProfileReferenceDto
+import de.mineking.hexo.game.implementation.protocol.SessionAccessDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatDrawOfferStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerConnectionStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
+import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
+import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameResult
+import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileReference
@@ -66,7 +70,7 @@ internal class ServerSession(
     private var state: ServerSessionState = ServerSessionState.Lobby
     private var closed = false
     private var revision = 0L
-    private var latestPublication: SessionPublication? = null
+    private var lastLobbySummary: SessionSummaryDto? = null
 
     context(expected: ServerSessionState)
     internal suspend fun <T> withUnchangedState(block: suspend context(LockContext) () -> T): T? = lock.withLock {
@@ -239,14 +243,15 @@ internal class ServerSession(
     context(_: LockContext)
     internal fun getPlayer(predicate: (ServerSessionPlayer) -> Boolean) = players.values.single(predicate)
 
-    suspend fun publication(): SessionPublication = lock.withLock {
-        latestPublication ?: snapshot().also { latestPublication = it }
+    context(user: User)
+    suspend fun toDto(): SessionDto = lock.withLock {
+        buildDto(players[user.sessionMemberId])
     }
 
     context(_: LockContext)
-    private suspend fun snapshot(): SessionPublication {
+    private suspend fun buildDto(viewer: ServerSessionPlayer?): SessionDto {
         val game = state as? ServerSessionState.GameServerSessionState
-        val data = SessionDto(
+        return SessionDto(
             id = id,
             options = options,
             createdAt = createdAt,
@@ -266,11 +271,11 @@ internal class ServerSession(
             },
             closed = closed,
             chat = chat.snapshot,
-        )
-        return SessionPublication(
-            data = data,
-            audience = SessionAudience(players.mapValues { it.value.id }, canJoin = !closed && players.size < 2, visibility = options.visibility),
-            previous = latestPublication,
+            access = when {
+                viewer != null -> SessionAccessDto.Joined(viewer.id)
+                !closed && players.size < 2 -> SessionAccessDto.Joinable
+                else -> SessionAccessDto.Spectator
+            },
         )
     }
 
@@ -278,9 +283,17 @@ internal class ServerSession(
     internal suspend fun onChanged() {
         withContext(NonCancellable) {
             revision += 1
-            val publication = snapshot()
-            latestPublication = publication
-            service.emitSessionUpdate(publication)
+            val spectator = buildDto(viewer = null)
+            val playerViews = players.mapValues { (_, player) -> buildDto(player) }
+            service.emitSessionUpdate(SessionUpdate.Update(id, spectator, playerViews))
+
+            val summary = spectator.toSummary()
+            if (options.visibility == GameVisibility.Public && summary.copy(revision = 0) != lastLobbySummary?.copy(revision = 0)) {
+                lastLobbySummary = summary
+                service.emitSessionUpdate(
+                    SessionUpdate.LobbyUpdated(id, summary, playerViews.mapValues { (_, view) -> view.toSummary() }),
+                )
+            }
         }
     }
 

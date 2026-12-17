@@ -81,7 +81,7 @@ fun SessionDto.toSummary() = SessionSummaryDto(
     startedAt = startedAt,
     revision = revision,
     state = when (state) {
-        SessionStateDto.Lobby -> SessionStateTypeDto.Lobby
+        is SessionStateDto.Lobby -> SessionStateTypeDto.Lobby
         is SessionStateDto.InGame -> SessionStateTypeDto.InGame
         is SessionStateDto.Finished -> SessionStateTypeDto.Finished
     },
