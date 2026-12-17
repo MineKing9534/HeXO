@@ -18,6 +18,7 @@ import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.implementation.service.auth.user
 import de.mineking.hexo.game.model.session.AbortError
 import de.mineking.hexo.game.model.session.CannotSendMessageError
+import de.mineking.hexo.game.model.session.ClaimWinError
 import de.mineking.hexo.game.model.session.DrawAgreementError
 import de.mineking.hexo.game.model.session.PlaceTileError
 import de.mineking.hexo.game.model.session.SessionId
@@ -244,6 +245,12 @@ private suspend fun ServerSession.handleAction(
             withState<ServerSessionState.InGame> {
                 val result = abort()
                 frame.acknowledge<GameActionResponse<Unit, AbortError>> { GameActionResponse.ActionResult(result) }
+            }
+        }
+        is SessionSocketGameActionRequest.GameRequestAction.ClaimWin -> {
+            withState<ServerSessionState.InGame> {
+                val result = claimWin()
+                frame.acknowledge<GameActionResponse<Unit, ClaimWinError>> { GameActionResponse.ActionResult(result) }
             }
         }
         is SessionSocketGameActionRequest.GameRequestAction.RequestDraw -> {

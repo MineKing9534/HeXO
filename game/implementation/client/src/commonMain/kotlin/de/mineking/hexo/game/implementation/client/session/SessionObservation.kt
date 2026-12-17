@@ -105,10 +105,13 @@ internal class SessionObservation(
         if (previous != null && incoming.revision < previous.revision && previous.access == incoming.access) return null
         if (previous?.closed == true && !refineTerminal) return null
 
-        val access = (incoming.access as? SessionAccessDto.Joined)
-            ?: (previous?.access as? SessionAccessDto.Joined)
-            ?: incoming.access
         val result = previous?.takeIf { it.revision > incoming.revision || (it.closed && !incoming.closed) } ?: incoming
+        val joined = (incoming.access as? SessionAccessDto.Joined)
+            ?: (previous?.access as? SessionAccessDto.Joined)
+        // Joined access survives acknowledgement races, but not removal from the current roster.
+        val access = joined?.takeIf { access ->
+            (result.closed && result.players.isEmpty()) || result.players.any { it.id == access.playerId }
+        } ?: result.access
         val dto = result.copy(access = access)
         val session = selectSession(dto, previous)
         snapshot = dto

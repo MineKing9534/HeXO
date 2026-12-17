@@ -52,9 +52,11 @@ sealed interface SessionState {
 
     sealed interface InGame : SessionState {
         fun canAbort(): Boolean
+        fun canClaimWin(): Boolean
 
         companion object : InGame {
             override fun canAbort() = false
+            override fun canClaimWin() = false
         }
     }
 

@@ -127,6 +127,7 @@ sealed interface SessionStateDto {
     data class InGame(
         val currentTurn: SessionTurnDto,
         val canAbort: Boolean,
+        val canClaimWin: Boolean,
         val canOfferDraw: Boolean,
         val drawOffer: DrawOfferDto?,
     ) : Game
@@ -188,6 +189,10 @@ data class SessionSocketGameActionRequest(val id: SessionId, val action: GameReq
         @Serializable
         @SerialName("abort")
         data object Abort : GameRequestAction
+
+        @Serializable
+        @SerialName("claim-win")
+        data object ClaimWin : GameRequestAction
 
         @Serializable
         @SerialName("accept-rematch")

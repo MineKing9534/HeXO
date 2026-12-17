@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 internal class InvalidSessionStateException : RuntimeException()
@@ -73,8 +73,8 @@ internal class ServerSession(
     private var lastLobbySummary: SessionSummaryDto? = null
 
     context(expected: ServerSessionState)
-    internal suspend fun <T> withUnchangedState(block: suspend context(LockContext) () -> T): T? = lock.withLock {
-        if (closed || expected !== state) return@withLock null
+    internal suspend fun <T> withUnchangedState(block: suspend context(LockContext) () -> T): T? = updateLifecycle {
+        if (closed || expected !== state) return@updateLifecycle null
         block()
     }
 
@@ -110,6 +110,7 @@ internal class ServerSession(
 
         state = ServerSessionState.Finished(this, currentState.position, currentState.clock, result)
         onChanged()
+        if (noConnectedPlayers()) closeLocked()
 
         // TODO record finished game
     }
@@ -167,18 +168,22 @@ internal class ServerSession(
         val player = players[user.sessionMemberId] ?: return@updateLifecycle
         if (!player.disconnect(connection)) return@updateLifecycle
 
-        if (state is ServerSessionState.Lobby && players.size == 1) {
-            player.expireDisconnect()
-            closeLocked()
+        if (state is ServerSessionState.Lobby) {
+            players.remove(user.sessionMemberId)
+            disconnectJobs.remove(player)?.cancel()
+            chat.removePlayer(player.id)
+
+            if (noConnectedPlayers()) closeLocked() else onChanged()
             return@updateLifecycle
         }
+
         if (state is ServerSessionState.Finished && noConnectedPlayers()) {
             closeLocked()
             return@updateLifecycle
         }
 
         disconnectJobs[player] = scope.launch {
-            delay(30.seconds)
+            delay(1.minutes)
             expireDisconnect(player, coroutineContext.job)
         }
         onChanged()
@@ -192,23 +197,25 @@ internal class ServerSession(
         disconnectJobs.remove(disconnectedPlayer)
         disconnectedPlayer.expireDisconnect()
 
-        when (state) {
-            is ServerSessionState.InGame -> {
-                finishWith(
-                    GameFinishReason.Disconnect(disconnectedPlayer),
-                    winner = getPlayer { it != disconnectedPlayer },
-                )
-            }
+        (state as? ServerSessionState.InGame)?.expireIfNeeded()
 
-            is ServerSessionState.Finished if !noConnectedPlayers() -> onChanged()
-            else -> closeLocked()
+        when (state) {
+            is ServerSessionState.InGame if players.values.all { it.connectionStatus == SessionPlayerConnectionStatus.Disconnected } -> {
+                finishWith(GameFinishReason.Abandoned, winner = null)
+            }
+            is ServerSessionState.Lobby if noConnectedPlayers() -> closeLocked()
+            is ServerSessionState.Finished if noConnectedPlayers() -> closeLocked()
+            else -> onChanged()
         }
     }
 
-    private suspend fun updateLifecycle(block: suspend context(LockContext) () -> Unit) = withContext(NonCancellable) {
-        lock.withLock { block() }
-        // Service creation takes the service lock before the session lock; never invert that order.
-        if (closed) service.removeSession(this@ServerSession)
+    private suspend fun <T> updateLifecycle(block: suspend context(LockContext) () -> T): T = withContext(NonCancellable) {
+        try {
+            lock.withLock { block() }
+        } finally {
+            // Service creation takes the service lock before the session lock; never invert that order.
+            if (closed) service.removeSession(this@ServerSession)
+        }
     }
 
     context(_: LockContext)
@@ -224,7 +231,7 @@ internal class ServerSession(
         onChanged()
     }
 
-    suspend inline fun <reified S : ServerSessionState> withState(block: suspend context(LockContext) S.() -> Unit) = lock.withLock {
+    suspend inline fun <reified S : ServerSessionState> withState(crossinline block: suspend context(LockContext) S.() -> Unit) = updateLifecycle {
         if (closed) throw InvalidSessionStateException()
 
         // Settle an elapsed clock under the same lock as the action, before selecting
@@ -257,7 +264,7 @@ internal class ServerSession(
             createdAt = createdAt,
             startedAt = startedAt,
             revision = revision,
-            state = state.toDto(),
+            state = state.toDto(viewer),
             players = players.values.map { player ->
                 val playerClock = game
                     ?.takeIf { it.position.nextTurn.player == player.color }?.clock?.expiresAt

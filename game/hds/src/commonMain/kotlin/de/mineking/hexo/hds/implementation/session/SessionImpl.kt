@@ -174,11 +174,13 @@ private class ObservedGameSessionImpl(
             val player = getPlayerById(gameState.currentTurnPlayerId!!)
             object : SessionState.Detailed.InGame {
                 override fun canAbort() = tournament != null && game.position.moves.size <= 3
+                override fun canClaimWin() = false
+                override fun canRequestDraw() = drawOffer == null &&
+                    gameState.turnCount >= stateDto.drawRequestAvailableAfterTurn
+
                 override val drawOffer = stateDto.drawRequesterPlayerId?.let { playerId ->
                     DrawOffer(getPlayerById(playerId), checkNotNull(drawOfferTimestamp))
                 }
-                override fun canRequestDraw() = drawOffer == null &&
-                    gameState.turnCount >= stateDto.drawRequestAvailableAfterTurn
                 override val currentTurn = SessionTurn(
                     player = player,
                     placementsRemaining = gameState.placementsRemaining,

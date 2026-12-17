@@ -23,11 +23,13 @@ import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.session.AbortError
 import de.mineking.hexo.game.model.session.CellOccupiedError
+import de.mineking.hexo.game.model.session.ClaimWinError
 import de.mineking.hexo.game.model.session.DrawAgreementError
 import de.mineking.hexo.game.model.session.NotYouTurnError
 import de.mineking.hexo.game.model.session.PlaceTileError
 import de.mineking.hexo.game.model.session.PlacementOutOfRangeError
 import de.mineking.hexo.game.model.session.SessionChatMessageId
+import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
 import de.mineking.hexo.utils.coroutines.LockContext
 import de.mineking.hexo.utils.types.Result
 import kotlinx.coroutines.CoroutineScope
@@ -41,11 +43,11 @@ import kotlin.time.Duration
 
 internal sealed class ServerSessionState {
     context(_: LockContext)
-    abstract suspend fun toDto(): SessionStateDto
+    abstract suspend fun toDto(viewer: ServerSessionPlayer?): SessionStateDto
 
     object Lobby : ServerSessionState() {
         context(_: LockContext)
-        override suspend fun toDto() = SessionStateDto.Lobby
+        override suspend fun toDto(viewer: ServerSessionPlayer?) = SessionStateDto.Lobby
     }
 
     sealed class GameServerSessionState : ServerSessionState() {
@@ -53,7 +55,11 @@ internal sealed class ServerSessionState {
         abstract val clock: GameClock
     }
 
-    class InGame(private val session: ServerSession, private val timeSource: Clock, private val scope: CoroutineScope) : GameServerSessionState() {
+    class InGame(
+        private val session: ServerSession,
+        private val timeSource: Clock,
+        private val scope: CoroutineScope,
+    ) : GameServerSessionState() {
         override var position = GamePosition.empty<GameMove>()
             private set
         override val clock = GameClock(session.options.timeControl, position.nextTurn.player, clock = timeSource)
@@ -175,6 +181,22 @@ internal sealed class ServerSessionState {
         }
 
         context(_: LockContext)
+        fun canClaimWin(player: ServerSessionPlayer?): Boolean {
+            if (player?.connectionStatus != SessionPlayerConnectionStatus.Connected) return false
+            return session.getPlayer { it != player }.connectionStatus == SessionPlayerConnectionStatus.Disconnected
+        }
+
+        context(user: User, _: LockContext)
+        suspend fun claimWin(): Result<Unit, ClaimWinError> {
+            if (expireIfNeeded()) throw InvalidSessionStateException()
+            val player = session.currentPlayer()
+            if (!canClaimWin(player)) return Result.Error(ClaimWinError)
+
+            session.finishWith(GameFinishReason.Disconnect(session.getPlayer { it != player }), winner = player)
+            return Result.Success(Unit)
+        }
+
+        context(_: LockContext)
         fun canAbort() = position.turns.size <= 3
 
         context(user: User, _: LockContext)
@@ -236,13 +258,14 @@ internal sealed class ServerSessionState {
         }
 
         context(_: LockContext)
-        override suspend fun toDto() = SessionStateDto.InGame(
+        override suspend fun toDto(viewer: ServerSessionPlayer?) = SessionStateDto.InGame(
             currentTurn = SessionTurnDto(
                 playerId = session.getPlayer { it.color == position.nextTurn.player }.id,
                 placementsRemaining = position.nextTurn.placementsRemaining,
                 expiresAt = clock.expiresAt,
             ),
             canAbort = canAbort(),
+            canClaimWin = canClaimWin(viewer),
             canOfferDraw = drawOffer == null && position.nextTurn.turn >= drawRequestAvailableAfterTurn,
             drawOffer = drawOffer,
         )
@@ -270,7 +293,7 @@ internal sealed class ServerSessionState {
         }
 
         context(_: LockContext)
-        override suspend fun toDto() = SessionStateDto.Finished(
+        override suspend fun toDto(viewer: ServerSessionPlayer?) = SessionStateDto.Finished(
             result = result.toDto(),
             rematchAcceptedPlayerIds = rematchAcceptedPlayers.map { it.id },
         )
@@ -290,5 +313,6 @@ internal fun GameFinishReason.toDto() = when (this) {
     is GameFinishReason.Disconnect -> GameFinishReasonDto.Disconnect(disconnectedPlayer.id)
     is GameFinishReason.DrawAgreement -> GameFinishReasonDto.DrawAgreement
     is GameFinishReason.Terminated -> GameFinishReasonDto.Terminated
+    is GameFinishReason.Abandoned -> GameFinishReasonDto.Abandoned
     is GameFinishReason.Aborted -> GameFinishReasonDto.Aborted(abortingPlayer.id)
 }

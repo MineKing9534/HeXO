@@ -365,7 +365,11 @@ private fun ChatGameEnded(result: GameResult) {
                 result.reason == GameFinishReason.DrawAgreement -> Text("Draw agreed")
                 result.reason is GameFinishReason.Aborted -> Text("Game aborted")
                 result.reason == GameFinishReason.Terminated -> Text("Game ended")
+                result.reason == GameFinishReason.Abandoned -> Text("Game abandoned")
                 else -> Text("Game ended")
+            }
+            if (winner != null && result.reason == GameFinishReason.Abandoned) {
+                Text(" · Game abandoned")
             }
         }
         Div({

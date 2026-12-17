@@ -5,9 +5,9 @@ import de.mineking.hexo.database.DatabaseError
 import de.mineking.hexo.database.DatabaseManager
 import de.mineking.hexo.database.Transaction
 import de.mineking.hexo.game.implementation.protocol.SessionAccessDto
+import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerConnectionStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
-import de.mineking.hexo.game.implementation.protocol.types.GameFinishReasonDto
 import de.mineking.hexo.game.implementation.service.auth.ClientId
 import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.implementation.service.profile.ProfileRepository
@@ -30,6 +30,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class ServerSessionBehaviorTest {
@@ -47,13 +48,12 @@ class ServerSessionBehaviorTest {
         val spectatorWatch = spectator.run { session.observe(socket("spectator")) }
         assertIs<Result.Success<Unit>>(spectatorWatch)
 
-        val publication = session.publication()
-        val snapshot = publication.forUser(spectator)
+        val snapshot = spectator.run { session.toDto() }
         assertIs<SessionStateDto.InGame>(snapshot.state)
         assertEquals(2, snapshot.players.size)
         assertEquals(SessionAccessDto.Spectator, snapshot.access)
-        assertIs<SessionAccessDto.Joined>(publication.forUser(firstUser).access)
-        assertIs<SessionAccessDto.Joined>(publication.forUser(secondUser).access)
+        assertIs<SessionAccessDto.Joined>(firstUser.run { session.toDto() }.access)
+        assertIs<SessionAccessDto.Joined>(secondUser.run { session.toDto() }.access)
 
         val thirdJoin = spectator.run { service.joinSession(session.id, socket("third")) }
         assertEquals(NoEmptySeatError, assertIs<Result.Error<*>>(thirdJoin).error)
@@ -70,7 +70,7 @@ class ServerSessionBehaviorTest {
         assertIs<Result.Success<ServerSession>>(secondJoin)
 
         firstUser.run { session.disconnect(initialSocket(firstUser)) }
-        val orphanedPlayer = session.publication().forUser(firstUser).players
+        val orphanedPlayer = firstUser.run { session.toDto() }.players
             .single { it.color == CellOwner.entries.first() }
         assertEquals(SessionPlayerConnectionStatusDto.Orphaned, orphanedPlayer.connectionStatus)
 
@@ -78,7 +78,7 @@ class ServerSessionBehaviorTest {
         advanceTimeBy(30.seconds)
         runCurrent()
 
-        val snapshot = session.publication().forUser(firstUser)
+        val snapshot = firstUser.run { session.toDto() }
         assertIs<SessionStateDto.InGame>(snapshot.state)
         assertEquals(
             SessionPlayerConnectionStatusDto.Connected,
@@ -88,7 +88,7 @@ class ServerSessionBehaviorTest {
 
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun `disconnect expiry awards the game to the connected player`() = runTest {
+    fun `disconnect expiry lets the connected player claim the win`() = runTest {
         val service = createService(backgroundScope)
         val disconnectedUser = anonymousUser("disconnected")
         val connectedUser = anonymousUser("connected")
@@ -97,17 +97,14 @@ class ServerSessionBehaviorTest {
         assertIs<Result.Success<ServerSession>>(connectedJoin)
 
         disconnectedUser.run { session.disconnect(initialSocket(disconnectedUser)) }
-        advanceTimeBy(30.seconds)
+        advanceTimeBy(1.minutes)
         runCurrent()
 
-        val result = session.publication().forUser(connectedUser)
-        val finished = assertIs<SessionStateDto.Finished>(result.state)
-        val players = result.players
-        val disconnectedPlayer = players.single { it.color == CellOwner.entries.first() }
-        val connectedPlayer = players.single { it.color == CellOwner.entries[1] }
+        val result = connectedUser.run { session.toDto() }
+        val inGame = assertIs<SessionStateDto.InGame>(result.state)
+        val disconnectedPlayer = result.players.single { it.color == CellOwner.entries.first() }
 
-        assertEquals(connectedPlayer.id, finished.result.winnerId)
-        assertEquals(GameFinishReasonDto.Disconnect(disconnectedPlayer.id), finished.result.reason)
+        assertTrue(inGame.canClaimWin)
         assertEquals(SessionPlayerConnectionStatusDto.Disconnected, disconnectedPlayer.connectionStatus)
         assertIs<Result.Success<ServerSession>>(service.getSession(session.id))
     }
@@ -120,9 +117,33 @@ class ServerSessionBehaviorTest {
 
         user.run { session.disconnect(initialSocket(user)) }
 
-        val finalSnapshot = session.publication().forUser(user)
+        val finalSnapshot = user.run { session.toDto() }
         assertTrue(finalSnapshot.closed)
-        assertEquals(SessionPlayerConnectionStatusDto.Disconnected, finalSnapshot.players.single().connectionStatus)
+        assertTrue(finalSnapshot.players.isEmpty())
+        assertIs<Result.Error<*>>(service.getSession(session.id))
+    }
+
+    @Test
+    fun `lobby seat is retained until the last player connection disconnects`() = runTest {
+        val service = createService(backgroundScope)
+        val user = anonymousUser("lobby-player")
+        val session = createSession(service, user)
+        val otherConnection = socket("other-tab")
+        assertIs<Result.Success<Unit>>(user.run { session.observe(otherConnection) })
+        assertIs<Result.Success<Unit>>(user.run { session.sendMessage("Hello") })
+
+        user.run { session.disconnect(initialSocket(user)) }
+        val connected = user.run { session.toDto() }
+        assertEquals(SessionPlayerConnectionStatusDto.Connected, connected.players.single().connectionStatus)
+        assertEquals(false, connected.closed)
+        assertIs<Result.Success<ServerSession>>(service.getSession(session.id))
+
+        user.run { session.disconnect(otherConnection) }
+        val closed = user.run { session.toDto() }
+        assertTrue(closed.players.isEmpty())
+        assertTrue(closed.closed)
+        assertEquals(SessionChatParticipantTypeDto.Spectator, closed.chat.participants.single().type)
+        assertEquals(1, closed.chat.messages.size)
         assertIs<Result.Error<*>>(service.getSession(session.id))
     }
 
