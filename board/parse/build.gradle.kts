@@ -1,9 +1,8 @@
 plugins {
     id("kotlin-multiplatform")
-    id("kotlin-latex")
+    id("kotlin-antlr")
 
     id("publish")
-    id("kotlin-antlr")
 }
 
 kotlin {
