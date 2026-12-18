@@ -7,6 +7,7 @@ import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.session.Session
 import de.mineking.hexo.game.model.session.SessionId
+import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.game.model.tournament.TournamentId
 import de.mineking.hexo.game.model.tournament.TournamentMatchId
 import de.mineking.hexo.hds.implementation.HdsApiClient
@@ -18,8 +19,10 @@ import de.mineking.hexo.hds.implementation.game.TournamentMatchSnapshotDto
 import de.mineking.hexo.hds.implementation.session.SessionChatDto
 import de.mineking.hexo.hds.implementation.session.SessionDto
 import de.mineking.hexo.hds.implementation.session.SessionGameStateDto
+import de.mineking.hexo.hds.implementation.session.SessionMoveDto
 import de.mineking.hexo.hds.implementation.session.SessionPlayerDto
 import de.mineking.hexo.hds.implementation.session.SessionStateDto
+import de.mineking.hexo.hds.implementation.socket.GameStateUpdated
 import de.mineking.hexo.hds.implementation.socket.HdsSocketClient
 import de.mineking.hexo.hds.implementation.socket.HdsSocketEvent
 import de.mineking.hexo.hds.implementation.socket.HdsSocketRequest
@@ -46,9 +49,65 @@ import kotlin.reflect.KType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class HdsSessionObservationBehaviorTest {
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `draw offer timestamp stays stable across cell placements`() = runTest {
+        val (client, socket) = createClient()
+        try {
+            val state = client.sessionRepository.observeSession(SESSION)
+            backgroundScope.launch { state.collect {} }
+            runCurrent()
+            socket.emit(Initialized)
+            socket.awaitWatchRequest()
+
+            val now = Instant.fromEpochMilliseconds(0)
+            val gameState = gameState(
+                cells = listOf(SessionMoveDto(PLAYER, 0, 0)),
+                currentTurnPlayerId = PLAYER,
+            )
+            socket.emit(
+                SessionWatchStarted(
+                    session = session().copy(
+                        state = SessionStateDto.InGame(
+                            gameId = GameId("game"),
+                            createdAt = now,
+                            startedAt = now,
+                            drawRequesterPlayerId = PLAYER,
+                            drawRequestAvailableAfterTurn = 0,
+                        ),
+                    ),
+                    gameState = gameState,
+                ),
+            )
+            state.first { it is EntityState.Data }
+            val firstOffer = assertNotNull(
+                assertIs<SessionState.Detailed.InGame>((state.value as EntityState.Data).value.state).drawOffer,
+            )
+
+            socket.emit(
+                GameStateUpdated(
+                    SESSION,
+                    gameState.copy(
+                        cells = gameState.cells.orEmpty() + SessionMoveDto(PLAYER, 1, 0),
+                        turnCount = gameState.turnCount + 1,
+                    ),
+                ),
+            )
+            runCurrent()
+            val secondOffer = assertNotNull(
+                assertIs<SessionState.Detailed.InGame>((state.value as EntityState.Data).value.state).drawOffer,
+            )
+
+            assertEquals(firstOffer.timestamp, secondOffer.timestamp)
+        } finally {
+            client.close()
+        }
+    }
+
     @Test
     @OptIn(ExperimentalCoroutinesApi::class)
     fun `disconnected non-tournament session closes while retaining its last snapshot`() = runTest {
@@ -149,11 +208,15 @@ class HdsSessionObservationBehaviorTest {
         },
     )
 
-    private fun gameState() = SessionGameStateDto(
-        cells = emptyList(),
-        currentTurnPlayerId = null,
+    private fun gameState(
+        cells: List<SessionMoveDto> = emptyList(),
+        currentTurnPlayerId: PlayerId? = null,
+        turnCount: Int = 0,
+    ) = SessionGameStateDto(
+        cells = cells,
+        currentTurnPlayerId = currentTurnPlayerId,
         placementsRemaining = 0,
-        turnCount = 0,
+        turnCount = turnCount,
         currentTurnExpiresIn = null,
         playerTimeRemaining = emptyMap(),
     )

@@ -25,11 +25,11 @@ import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 
 @Composable
-fun JoinedGameBoardPane(
+internal fun JoinedGameBoardPane(
     session: JoinedGameSession,
     boardViewManager: GameBoardViewManager,
     viewerPlayerId: PlayerId?,
-    toolbarContent: (@Composable () -> Unit)? = null,
+    toolbarContent: (@Composable (JoinedGameController) -> Unit)? = null,
 ) {
     val controller = rememberJoinedGameController(session)
     val state = controller.state
@@ -54,11 +54,14 @@ fun JoinedGameBoardPane(
             }
         },
         toolbarContent = {
-            ParticipantControls(state) { action ->
-                if (!state.pending && action == state.exitAction) confirmation = action
-            }
+            ParticipantControls(
+                state = state,
+                onRequestExit = { action ->
+                    if (!state.pending && action == state.exitAction) confirmation = action
+                },
+            )
         },
-        controlsContent = toolbarContent,
+        controlsContent = { toolbarContent?.invoke(controller) },
     ) {
         TurnIndicator(
             game = session.game,
@@ -83,7 +86,10 @@ fun JoinedGameBoardPane(
 }
 
 @Composable
-private fun ParticipantControls(state: JoinedGameUiState, onRequestExit: (GameExitAction) -> Unit) {
+private fun ParticipantControls(
+    state: JoinedGameUiState,
+    onRequestExit: (GameExitAction) -> Unit,
+) {
     state.exitAction?.let { action ->
         val surrender = action == GameExitAction.Surrender
         val label = if (surrender) "Surrender" else "Abort game"

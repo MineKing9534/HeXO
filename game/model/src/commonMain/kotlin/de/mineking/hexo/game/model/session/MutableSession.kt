@@ -22,6 +22,14 @@ data object PlacementOutOfRangeError : PlaceTileError
 @Serializable
 data object AbortError : IError
 
+@Serializable
+sealed interface DrawAgreementError : IError {
+    @Serializable data object AlreadyOffered : DrawAgreementError
+    @Serializable data object NoDrawOffer : DrawAgreementError
+    @Serializable data object Cooldown : DrawAgreementError
+    @Serializable data object NotOpponent : DrawAgreementError
+}
+
 interface MutableSession : Session {
     override val chat: MutableSessionChat?
 }
@@ -38,6 +46,9 @@ sealed interface JoinedSessionState : SessionState.Detailed {
             suspend fun placeTile(coordinate: CellCoordinate): Result<Unit, PlaceTileError>
             suspend fun surrender(): Result<Unit, Nothing>
             suspend fun abort(): Result<Unit, AbortError>
+
+            suspend fun requestDraw(): Result<Unit, DrawAgreementError>
+            suspend fun declineDraw(): Result<Unit, DrawAgreementError>
         }
 
         interface Finished : Game, SessionState.Detailed.Finished {

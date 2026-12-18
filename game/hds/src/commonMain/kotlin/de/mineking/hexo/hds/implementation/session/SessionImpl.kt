@@ -11,6 +11,7 @@ import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileId
+import de.mineking.hexo.game.model.session.DrawOffer
 import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.RatingAdjustment
@@ -20,6 +21,7 @@ import de.mineking.hexo.game.model.session.SessionChatMessage
 import de.mineking.hexo.game.model.session.SessionChatParticipant
 import de.mineking.hexo.game.model.session.SessionChatParticipantId
 import de.mineking.hexo.game.model.session.SessionChatParticipantType
+import de.mineking.hexo.game.model.session.SessionChatSystemEvent
 import de.mineking.hexo.game.model.session.SessionGame
 import de.mineking.hexo.game.model.session.SessionPlayer
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
@@ -35,6 +37,7 @@ import de.mineking.hexo.hds.implementation.game.GameResultDto
 import de.mineking.hexo.hds.implementation.game.PlayerImpl
 import de.mineking.hexo.hds.implementation.game.TournamentMatchSnapshotDto
 import de.mineking.hexo.hds.implementation.game.toModel
+import kotlin.time.Clock
 import kotlin.time.Duration
 
 internal abstract class BaseSessionImpl : SessionSnapshot {
@@ -97,9 +100,18 @@ internal abstract class ObservedSessionImpl : BaseSessionImpl(), Session {
             client: HdsApiClient,
             dto: SessionDto,
             gameState: SessionGameStateDto,
+            drawOfferTimestamp: Instant? = Clock.System.now(),
+            systemMessages: List<HdsSessionChatSystemMessage> = emptyList(),
         ) = when (dto.state) {
-            is SessionStateDto.Lobby -> ObservedLobbySessionImpl(client, dto, dto.state)
-            is SessionStateDto.GameSessionState -> ObservedGameSessionImpl(client, dto, dto.state, gameState)
+            is SessionStateDto.Lobby -> ObservedLobbySessionImpl(client, dto, dto.state, systemMessages)
+            is SessionStateDto.GameSessionState -> ObservedGameSessionImpl(
+                client,
+                dto,
+                dto.state,
+                gameState,
+                drawOfferTimestamp,
+                systemMessages,
+            )
         }
     }
 }
@@ -108,6 +120,7 @@ internal class ObservedLobbySessionImpl(
     override val client: HdsApiClient,
     dto: SessionDto,
     stateDto: SessionStateDto.Lobby,
+    systemMessages: List<HdsSessionChatSystemMessage>,
 ) : ObservedSessionImpl() {
     override val id = dto.id
     override val createdAt = stateDto.createdAt
@@ -117,7 +130,7 @@ internal class ObservedLobbySessionImpl(
 
     override val state = SessionState.Lobby
     override val players = createPlayerList(client, dto.tournament, dto.players)
-    override val chat: SessionChat = SessionChatImpl(dto.chat, players)
+    override val chat: SessionChat = SessionChatImpl(dto.chat, players, systemMessages)
 }
 
 private class ObservedGameSessionImpl(
@@ -125,6 +138,8 @@ private class ObservedGameSessionImpl(
     dto: SessionDto,
     stateDto: SessionStateDto.GameSessionState,
     gameState: SessionGameStateDto,
+    private val drawOfferTimestamp: Instant?,
+    systemMessages: List<HdsSessionChatSystemMessage>,
 ) : ObservedSessionImpl(), GameSession {
     fun getPlayerById(id: PlayerId) = players.firstOrNull { it.id == id } ?: throw MissingSessionPlayerException()
 
@@ -153,12 +168,17 @@ private class ObservedGameSessionImpl(
         )
     }
 
-    override val chat: SessionChat = SessionChatImpl(dto.chat, players)
+    override val chat: SessionChat = SessionChatImpl(dto.chat, players, systemMessages)
     override val state = when (stateDto) {
         is SessionStateDto.InGame -> {
             val player = getPlayerById(gameState.currentTurnPlayerId!!)
             object : SessionState.Detailed.InGame {
                 override fun canAbort() = tournament != null && game.position.moves.size <= 3
+                override val drawOffer = stateDto.drawRequesterPlayerId?.let { playerId ->
+                    DrawOffer(getPlayerById(playerId), checkNotNull(drawOfferTimestamp))
+                }
+                override fun canRequestDraw() = drawOffer == null &&
+                    gameState.turnCount >= stateDto.drawRequestAvailableAfterTurn
                 override val currentTurn = SessionTurn(
                     player = player,
                     placementsRemaining = gameState.placementsRemaining,
@@ -294,21 +314,44 @@ internal class SessionPlayerImpl(
     override val connectionStatus = dto.connectionStatus
 }
 
-private class SessionChatImpl(dto: SessionChatDto, players: List<SessionPlayer>) : SessionChat {
-    val participants = dto.displayNames.mapValues { (id, name) ->
+private class SessionChatImpl(
+    dto: SessionChatDto,
+    players: List<SessionPlayer>,
+    systemMessages: List<HdsSessionChatSystemMessage>,
+) : SessionChat {
+    private val participants = dto.displayNames.mapValues { (id, name) ->
         val player = players.single { it.profile.displayName == name }
         SessionChatParticipantImpl(id, player)
     }
-    override val messages = dto.messages.map { SessionChatMessageImpl(it, checkNotNull(participants[it.senderId])) }
-}
 
-private class SessionChatMessageImpl(
-    dto: SessionChatMessageDto,
-    override val author: SessionChatParticipant,
-) : SessionChatMessage {
-    override val id = dto.id
-    override val content = dto.message
-    override val timestamp = dto.sentAt
+    override val messages: List<SessionChatMessage> = buildList {
+        dto.messages.forEach { message ->
+            add(
+                SessionChatMessage.Text(
+                    id = message.id,
+                    timestamp = message.sentAt,
+                    content = message.message,
+                    author = checkNotNull(participants[message.senderId]),
+                ),
+            )
+        }
+        systemMessages.forEach { message ->
+            add(
+                SessionChatMessage.System(
+                    id = message.id,
+                    timestamp = message.timestamp,
+                    event = when (message) {
+                        is HdsSessionChatSystemMessage.DrawOffer -> SessionChatSystemEvent.DrawOffer(
+                            offeringPlayer = players.firstOrNull { it.id == message.offeringPlayerId } as? GameSessionPlayer
+                                ?: throw MissingSessionPlayerException(),
+                            status = message.status,
+                        )
+                        is HdsSessionChatSystemMessage.GameEnded -> SessionChatSystemEvent.GameEnded(message.result.toModel(players))
+                    },
+                ),
+            )
+        }
+    }.sortedBy { it.timestamp }
 }
 
 private class SessionChatParticipantImpl(

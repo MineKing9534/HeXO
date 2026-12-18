@@ -16,6 +16,7 @@ import de.mineking.hexo.board.plus
 import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.game.model.session.AbortError
 import de.mineking.hexo.game.model.session.CellOccupiedError
+import de.mineking.hexo.game.model.session.DrawAgreementError
 import de.mineking.hexo.game.model.session.JoinedGameSession
 import de.mineking.hexo.game.model.session.JoinedSessionState
 import de.mineking.hexo.game.model.session.NotYouTurnError
@@ -35,11 +36,14 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 internal enum class GameExitAction { Abort, Surrender }
+internal enum class DrawAction { Offer, Pending }
 
 internal data class JoinedGameUiState(
     val position: GamePosition<GameMove>,
     val canPlace: Boolean,
     val exitAction: GameExitAction?,
+    val drawAction: DrawAction?,
+    val canRequestDraw: Boolean,
     val pending: Boolean,
     val error: String?,
 )
@@ -90,6 +94,13 @@ internal class JoinedGameController(
                         GameExitAction.Surrender
                     }
                 },
+                drawAction = when {
+                    gameState == null -> null
+                    gameState.drawOffer == null -> DrawAction.Offer
+                    gameState.drawOffer?.offeringPlayer?.id == current.self.id -> DrawAction.Pending
+                    else -> null
+                },
+                canRequestDraw = gameState?.canRequestDraw() == true,
                 pending = pending,
                 error = error,
             )
@@ -115,6 +126,12 @@ internal class JoinedGameController(
                 GameExitAction.Surrender -> gameState.surrender()
             }
         }
+    }
+
+    fun offerDraw() {
+        val gameState = inGame ?: return
+        if (pending || state.drawAction != DrawAction.Offer || !state.canRequestDraw) return
+        submit { gameState.requestDraw() }
     }
 
     private fun submit(preview: Placement? = null, action: suspend () -> Result<Unit, *>) {
@@ -157,6 +174,10 @@ internal class JoinedGameController(
         NotYouTurnError -> "It is not your turn."
         PlacementOutOfRangeError -> "That cell is outside the placement area."
         AbortError -> "This game can no longer be aborted."
+        DrawAgreementError.AlreadyOffered -> "A draw offer is already pending."
+        DrawAgreementError.NoDrawOffer -> "There is no draw offer to respond to."
+        DrawAgreementError.Cooldown -> "You must wait before offering another draw."
+        DrawAgreementError.NotOpponent -> "Only the player receiving the draw offer can respond."
         else -> "The action could not be completed."
     }
 }

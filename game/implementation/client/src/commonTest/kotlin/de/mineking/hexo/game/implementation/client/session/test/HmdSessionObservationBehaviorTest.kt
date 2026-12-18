@@ -87,7 +87,7 @@ class HmdSessionObservationBehaviorTest {
         val client = createClient()
         try {
             val socket = FakeSessionSocket(
-                sessionDto(revision = 1, state = SessionStateDto.InGame(TURN), closed = false),
+                sessionDto(revision = 1, state = inGame(), closed = false),
             )
             var closedCalls = 0
             val observation = SessionObservation(client, socket, SESSION, {}, { closedCalls++ })
@@ -116,7 +116,7 @@ class HmdSessionObservationBehaviorTest {
                 assertIs<SessionState.Detailed.Finished>(refinedSession.state)
                 assertEquals(1, closedCalls)
 
-                observation.update(1, sessionDto(revision = 4, state = SessionStateDto.InGame(TURN), closed = false))
+                observation.update(1, sessionDto(revision = 4, state = inGame(), closed = false))
                 val afterIgnoredUpdate = (observation.flow.value as EntityState.Data<*>).value
                 assertIs<SessionState.Detailed.Finished>((afterIgnoredUpdate as GameSession).state)
             } finally {
@@ -205,6 +205,13 @@ class HmdSessionObservationBehaviorTest {
         closed = closed,
         access = access,
         chat = SessionChatDto(),
+    )
+
+    private fun inGame() = SessionStateDto.InGame(
+        currentTurn = TURN,
+        canAbort = true,
+        canOfferDraw = false,
+        drawOffer = null,
     )
 
     private companion object {

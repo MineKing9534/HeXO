@@ -115,6 +115,8 @@ internal sealed interface SessionStateDto {
         override val gameId: GameId,
         override val createdAt: Instant,
         override val startedAt: Instant,
+        @SerialName("drawRequest") val drawRequesterPlayerId: PlayerId?,
+        @SerialName("drawRequestAvailableAfterTurn") val drawRequestAvailableAfterTurn: Int,
     ) : GameSessionState
 
     @Serializable

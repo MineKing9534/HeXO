@@ -9,9 +9,10 @@ import de.mineking.hexo.board.findWinningLines
 import de.mineking.hexo.board.isWithinPlacementRadius
 import de.mineking.hexo.board.mutable
 import de.mineking.hexo.board.plus
+import de.mineking.hexo.game.implementation.protocol.DrawOfferDto
+import de.mineking.hexo.game.implementation.protocol.SessionChatDrawOfferStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.protocol.SessionTurnDto
-import de.mineking.hexo.game.implementation.protocol.canAbortHmdSession
 import de.mineking.hexo.game.implementation.protocol.types.GameFinishReasonDto
 import de.mineking.hexo.game.implementation.protocol.types.GameResultDto
 import de.mineking.hexo.game.implementation.service.GameClock
@@ -22,9 +23,11 @@ import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.session.AbortError
 import de.mineking.hexo.game.model.session.CellOccupiedError
+import de.mineking.hexo.game.model.session.DrawAgreementError
 import de.mineking.hexo.game.model.session.NotYouTurnError
 import de.mineking.hexo.game.model.session.PlaceTileError
 import de.mineking.hexo.game.model.session.PlacementOutOfRangeError
+import de.mineking.hexo.game.model.session.SessionChatMessageId
 import de.mineking.hexo.utils.coroutines.LockContext
 import de.mineking.hexo.utils.types.Result
 import kotlinx.coroutines.CoroutineScope
@@ -50,11 +53,14 @@ internal sealed class ServerSessionState {
         abstract val clock: GameClock
     }
 
-    class InGame(private val session: ServerSession, clock: Clock, private val scope: CoroutineScope) : GameServerSessionState() {
+    class InGame(private val session: ServerSession, private val timeSource: Clock, private val scope: CoroutineScope) : GameServerSessionState() {
         override var position = GamePosition.empty<GameMove>()
             private set
-        override val clock = GameClock(session.options.timeControl, position.nextTurn.player, clock = clock)
+        override val clock = GameClock(session.options.timeControl, position.nextTurn.player, clock = timeSource)
         private var timeoutJob: Job? = null
+        private var drawOffer: DrawOfferDto? = null
+        private var drawOfferMessageId: SessionChatMessageId? = null
+        private var drawRequestAvailableAfterTurn: Int = 0
 
         context(_: LockContext)
         fun start() = scheduleTimeout()
@@ -64,6 +70,18 @@ internal sealed class ServerSessionState {
             timeoutJob?.cancel()
             timeoutJob = null
             clock.stop()
+        }
+
+        context(_: LockContext)
+        fun resolveDrawOffer(reason: GameFinishReason) {
+            val messageId = drawOfferMessageId ?: return
+            val status = if (reason is GameFinishReason.DrawAgreement) {
+                SessionChatDrawOfferStatusDto.Accepted
+            } else {
+                SessionChatDrawOfferStatusDto.Ended
+            }
+            session.resolveDrawOfferMessage(messageId, status)
+            drawOfferMessageId = null
         }
 
         context(_: LockContext)
@@ -118,6 +136,9 @@ internal sealed class ServerSessionState {
             withContext(NonCancellable) {
                 board[coordinate].owner = player.color
                 position += GameMove(coordinate, player)
+                drawOfferMessageId?.let { session.resolveDrawOfferMessage(it, SessionChatDrawOfferStatusDto.Cancelled) }
+                drawOfferMessageId = null
+                drawOffer = null
 
                 if (!board.checkWin(player)) {
                     if (position.nextTurn.player != player.color) {
@@ -154,7 +175,7 @@ internal sealed class ServerSessionState {
         }
 
         context(_: LockContext)
-        fun canAbort() = position.canAbortHmdSession()
+        fun canAbort() = position.turns.size <= 3
 
         context(user: User, _: LockContext)
         suspend fun abort(): Result<Unit, AbortError> {
@@ -166,6 +187,54 @@ internal sealed class ServerSessionState {
             return Result.Success(Unit)
         }
 
+        context(user: User, _: LockContext)
+        suspend fun requestDraw(): Result<Unit, DrawAgreementError> {
+            if (expireIfNeeded()) throw InvalidSessionStateException()
+            val player = try {
+                session.currentPlayer()
+            } catch (_: InvalidSessionStateException) {
+                return Result.Error(DrawAgreementError.NotOpponent)
+            }
+            val offer = drawOffer
+            if (offer == null && position.nextTurn.turn < drawRequestAvailableAfterTurn) {
+                return Result.Error(DrawAgreementError.Cooldown)
+            }
+            if (offer?.offeringPlayerId == player.id) return Result.Error(DrawAgreementError.AlreadyOffered)
+
+            return withContext(NonCancellable) {
+                if (offer == null) {
+                    val newOffer = DrawOfferDto(player.id, timeSource.now())
+                    drawOffer = newOffer
+                    drawOfferMessageId = session.addDrawOfferMessage(player.id, newOffer.timestamp)
+                    session.onChanged()
+                } else {
+                    session.finishWith(GameFinishReason.DrawAgreement, winner = null)
+                }
+                Result.Success(Unit)
+            }
+        }
+
+        context(user: User, _: LockContext)
+        suspend fun declineDraw(): Result<Unit, DrawAgreementError> {
+            if (expireIfNeeded()) throw InvalidSessionStateException()
+            val offer = drawOffer ?: return Result.Error(DrawAgreementError.NoDrawOffer)
+            val player = try {
+                session.currentPlayer()
+            } catch (_: InvalidSessionStateException) {
+                return Result.Error(DrawAgreementError.NotOpponent)
+            }
+            if (player.id == offer.offeringPlayerId) return Result.Error(DrawAgreementError.NotOpponent)
+
+            return withContext(NonCancellable) {
+                drawOfferMessageId?.let { session.resolveDrawOfferMessage(it, SessionChatDrawOfferStatusDto.Declined) }
+                drawOfferMessageId = null
+                drawOffer = null
+                drawRequestAvailableAfterTurn = position.nextTurn.turn + 7
+                session.onChanged()
+                Result.Success(Unit)
+            }
+        }
+
         context(_: LockContext)
         override suspend fun toDto() = SessionStateDto.InGame(
             currentTurn = SessionTurnDto(
@@ -173,6 +242,9 @@ internal sealed class ServerSessionState {
                 placementsRemaining = position.nextTurn.placementsRemaining,
                 expiresAt = clock.expiresAt,
             ),
+            canAbort = canAbort(),
+            canOfferDraw = drawOffer == null && position.nextTurn.turn >= drawRequestAvailableAfterTurn,
+            drawOffer = drawOffer,
         )
     }
 
@@ -199,22 +271,24 @@ internal sealed class ServerSessionState {
 
         context(_: LockContext)
         override suspend fun toDto() = SessionStateDto.Finished(
-            result = GameResultDto(
-                winnerId = result.winner?.id,
-                duration = result.duration,
-                reason = result.reason.toDto(),
-            ),
+            result = result.toDto(),
             rematchAcceptedPlayerIds = rematchAcceptedPlayers.map { it.id },
         )
-
-        private fun GameFinishReason.toDto() = when (this) {
-            is GameFinishReason.Regular -> GameFinishReasonDto.Regular(length)
-            is GameFinishReason.Timeout -> GameFinishReasonDto.Timeout
-            is GameFinishReason.Surrender -> GameFinishReasonDto.Surrender(surrenderingPlayer.id)
-            is GameFinishReason.Disconnect -> GameFinishReasonDto.Disconnect(disconnectedPlayer.id)
-            is GameFinishReason.DrawAgreement -> GameFinishReasonDto.DrawAgreement
-            is GameFinishReason.Terminated -> GameFinishReasonDto.Terminated
-            is GameFinishReason.Aborted -> GameFinishReasonDto.Aborted(abortingPlayer.id)
-        }
     }
+}
+
+internal fun GameResult.toDto() = GameResultDto(
+    winnerId = winner?.id,
+    duration = duration,
+    reason = reason.toDto(),
+)
+
+internal fun GameFinishReason.toDto() = when (this) {
+    is GameFinishReason.Regular -> GameFinishReasonDto.Regular(length)
+    is GameFinishReason.Timeout -> GameFinishReasonDto.Timeout
+    is GameFinishReason.Surrender -> GameFinishReasonDto.Surrender(surrenderingPlayer.id)
+    is GameFinishReason.Disconnect -> GameFinishReasonDto.Disconnect(disconnectedPlayer.id)
+    is GameFinishReason.DrawAgreement -> GameFinishReasonDto.DrawAgreement
+    is GameFinishReason.Terminated -> GameFinishReasonDto.Terminated
+    is GameFinishReason.Aborted -> GameFinishReasonDto.Aborted(abortingPlayer.id)
 }

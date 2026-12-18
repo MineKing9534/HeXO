@@ -10,9 +10,9 @@ import de.mineking.hexo.game.implementation.protocol.SessionSocketRequest
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.protocol.SessionStateTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
-import de.mineking.hexo.game.implementation.protocol.canAbortHmdSession
 import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.implementation.protocol.types.GameFinishReasonDto
+import de.mineking.hexo.game.implementation.protocol.types.GameResultDto
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.GameFinishReason
@@ -22,6 +22,7 @@ import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileReference
 import de.mineking.hexo.game.model.profile.ProfileSnapshot
+import de.mineking.hexo.game.model.session.DrawOffer
 import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.JoinableSessionSnapshot
@@ -150,7 +151,9 @@ internal open class GameSessionImpl(
 
     private val gameState = when (state) {
         is SessionStateDto.InGame -> object : SessionState.Detailed.InGame {
-            override fun canAbort() = game.position.canAbortHmdSession()
+            override fun canAbort() = state.canAbort
+            override val drawOffer = state.drawOffer?.let { DrawOffer(getPlayerById(it.offeringPlayerId), it.timestamp) }
+            override fun canRequestDraw() = state.canOfferDraw
             override val currentTurn = SessionTurn(
                 player = getPlayerById(state.currentTurn.playerId),
                 placementsRemaining = state.currentTurn.placementsRemaining,
@@ -158,19 +161,7 @@ internal open class GameSessionImpl(
             )
         }
         is SessionStateDto.Finished -> object : SessionState.Detailed.Finished {
-            override val result = GameResult(
-                winner = state.result.winnerId?.let { getPlayerById(it) },
-                duration = state.result.duration,
-                reason = when (val reason = state.result.reason) {
-                    is GameFinishReasonDto.Regular -> GameFinishReason.Regular(reason.length)
-                    is GameFinishReasonDto.Timeout -> GameFinishReason.Timeout
-                    is GameFinishReasonDto.Surrender -> GameFinishReason.Surrender(getPlayerById(reason.surrenderingPlayerId))
-                    is GameFinishReasonDto.Disconnect -> GameFinishReason.Disconnect(getPlayerById(reason.disconnectedPlayerId))
-                    is GameFinishReasonDto.DrawAgreement -> GameFinishReason.DrawAgreement
-                    is GameFinishReasonDto.Terminated -> GameFinishReason.Terminated
-                    is GameFinishReasonDto.Aborted -> GameFinishReason.Aborted(getPlayerById(reason.abortingPlayerId))
-                },
-            )
+            override val result = state.result.toModel(::getPlayerById)
             override val rematchAcceptedPlayers = state.rematchAcceptedPlayerIds.map { getPlayerById(it) }
         }
     }
@@ -217,3 +208,17 @@ private class GameSessionPlayerImpl(client: HmdApiClient, dto: SessionPlayerDto)
     override val ratingAdjustment = null
     override val clock = dto.clock?.model
 }
+
+internal fun GameResultDto.toModel(getPlayerById: (PlayerId) -> GameSessionPlayer) = GameResult(
+    winner = winnerId?.let(getPlayerById),
+    duration = duration,
+    reason = when (val reason = reason) {
+        is GameFinishReasonDto.Regular -> GameFinishReason.Regular(reason.length)
+        is GameFinishReasonDto.Timeout -> GameFinishReason.Timeout
+        is GameFinishReasonDto.Surrender -> GameFinishReason.Surrender(getPlayerById(reason.surrenderingPlayerId))
+        is GameFinishReasonDto.Disconnect -> GameFinishReason.Disconnect(getPlayerById(reason.disconnectedPlayerId))
+        is GameFinishReasonDto.DrawAgreement -> GameFinishReason.DrawAgreement
+        is GameFinishReasonDto.Terminated -> GameFinishReason.Terminated
+        is GameFinishReasonDto.Aborted -> GameFinishReason.Aborted(getPlayerById(reason.abortingPlayerId))
+    },
+)
