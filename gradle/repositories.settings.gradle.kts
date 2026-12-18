@@ -5,8 +5,6 @@ fun RepositoryHandler.configureRepositories() {
     mavenCentral()
     gradlePluginPortal()
     google()
-
-    maven("https://maven.mineking.dev/snapshots")
 }
 
 settings.pluginManagement.repositories.configureRepositories()
