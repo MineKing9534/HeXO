@@ -3,6 +3,7 @@ package de.mineking.hexo.hds.implementation.session
 import de.mineking.hexo.board.CellCoordinate
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.toGamePosition
+import de.mineking.hexo.game.model.DataProvider
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
@@ -47,6 +48,7 @@ import kotlin.time.Duration
 internal abstract class BaseSessionImpl : SessionSnapshot {
     internal abstract val client: HdsApiClient
 
+    override val provider = DataProvider.HDS
     override val url get() = client.sessionRepository.urlOf(id)
 
     override fun observe() = client.sessionRepository.observeSession(id)
@@ -143,6 +145,7 @@ internal class ObservedFinishedGameSnapshot(
     state: SessionStateDto.Finished,
 ) : FinishedGameSnapshot {
     override val id = source.id
+    override val provider = DataProvider.HDS
     override val session = source.session
     override val startedAt = source.startedAt
     override val options = source.options

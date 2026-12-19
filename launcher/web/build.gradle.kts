@@ -31,6 +31,7 @@ dependencies {
 
     implementation(projects.board.binary)
     implementation(projects.game.hds)
+    implementation(projects.game.implementation.client)
     implementation(projects.watchparty.client)
 
     implementation(libs.kotlin.serialization.core)

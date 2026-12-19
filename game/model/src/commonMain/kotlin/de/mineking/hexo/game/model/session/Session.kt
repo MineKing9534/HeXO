@@ -1,5 +1,6 @@
 package de.mineking.hexo.game.model.session
 
+import de.mineking.hexo.game.model.DataProvider
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.Game
@@ -98,6 +99,7 @@ fun SessionCreation.hasStarted() = startedAt != null
 interface SessionSnapshot : Entity<SessionId>, SessionCreation {
     override val id: SessionId
     override val url: String
+    val provider: DataProvider? get() = null
     val gameOptions: GameOptions
     val tournament: TournamentMatchSnapshot?
 

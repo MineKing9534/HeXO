@@ -1,10 +1,12 @@
-package de.mineking.hexo.web.components
+package de.mineking.hexo.web.components.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import de.mineking.hexo.web.components.controls.COLLAPSED_HEIGHT
+import de.mineking.hexo.web.components.controls.DEFAULT_DRAWER_HEIGHT
 import kotlinx.browser.window
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div

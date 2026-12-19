@@ -10,9 +10,9 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideCheck
 import de.mineking.hexo.board.render.image.theme.CellShape
 import de.mineking.hexo.board.render.image.theme.Color
 import de.mineking.hexo.board.render.image.theme.DefaultTheme
-import de.mineking.hexo.web.components.Checkbox
-import de.mineking.hexo.web.components.DropdownMenu
-import de.mineking.hexo.web.components.Slider
+import de.mineking.hexo.web.components.controls.Checkbox
+import de.mineking.hexo.web.components.controls.Slider
+import de.mineking.hexo.web.components.navigation.DropdownMenu
 import org.jetbrains.compose.web.attributes.ATarget
 import org.jetbrains.compose.web.attributes.target
 import org.jetbrains.compose.web.css.backgroundColor

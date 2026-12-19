@@ -16,12 +16,14 @@ import com.varabyte.kobweb.navigation.BasePath
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronDown
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideLogOut
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideTriangleAlert
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideUserRound
 import de.mineking.hexo.discord.oauth2.model.OAuth2Flow
 import de.mineking.hexo.game.model.profile.Profile
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.web.components.LoadingIndicator
 import de.mineking.hexo.web.components.LoadingIndicatorSize
 import de.mineking.hexo.web.components.Tooltip
+import de.mineking.hexo.web.components.navigation.Anchor
 import de.mineking.hexo.web.icons.DiscordIcon
 import de.mineking.hexo.web.rememberAuthenticationController
 import de.mineking.hexo.web.rememberDiscordOAuth2Client
@@ -123,6 +125,7 @@ private fun AccountMenu(profile: Profile, coroutineScope: CoroutineScope, closeM
         attr("role", "menu")
     }) {
         AccountMenuHeader(profile)
+        AccountMenuProfileLink(profile, closeMenu)
         LogOutButton(coroutineScope, closeMenu)
     }
 }
@@ -139,6 +142,31 @@ private fun AccountMenuHeader(profile: Profile) {
                 DiscordIcon { classes("size-3.5", "shrink-0") }
                 Text("Discord account")
             }
+        }
+    }
+}
+
+@Composable
+private fun AccountMenuProfileLink(profile: Profile, closeMenu: () -> Unit) {
+    Div({ classes("p-1.5") }) {
+        Anchor(AppRoute.Profile(profile.id), {
+            classes(
+                "group", "flex", "w-full", "cursor-pointer", "items-center", "gap-2.5", "rounded-xl", "px-2.5", "py-2",
+                "text-left", "text-sm", "font-semibold", "text-slate-300", "transition", "hover:bg-slate-800/80",
+                "hover:text-slate-100", "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-slate-500/60",
+            )
+            attr("role", "menuitem")
+            onClick { closeMenu() }
+        }) {
+            Span({
+                classes(
+                    "grid", "size-7", "shrink-0", "place-items-center", "rounded-lg", "bg-slate-800/80",
+                    "ring-1", "ring-inset", "ring-slate-700/70",
+                )
+            }) {
+                LucideUserRound(Modifier.ariaHidden().attrsModifier { classes("size-4", "text-slate-300") })
+            }
+            Text("My profile")
         }
     }
 }

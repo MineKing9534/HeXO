@@ -3,6 +3,7 @@ package de.mineking.hexo.hds.implementation.game
 import de.mineking.hexo.board.CellCoordinate
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.toGamePosition
+import de.mineking.hexo.game.model.DataProvider
 import de.mineking.hexo.game.model.game.FinishedGame
 import de.mineking.hexo.game.model.game.FinishedGameMove
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
@@ -52,6 +53,7 @@ internal class FinishedGameImpl(
     }.toGamePosition()
 
     override val id = dto.id
+    override val provider = DataProvider.HDS
     override val session = null
     override val startedAt = dto.startedAt
     override val url = client.finishedGameRepository.urlOf(id)

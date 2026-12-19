@@ -16,9 +16,9 @@ import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.game.playerWithColor
 import de.mineking.hexo.game.model.session.JoinedGameSession
 import de.mineking.hexo.game.model.session.JoinedSessionState
-import de.mineking.hexo.web.components.ButtonStyle
 import de.mineking.hexo.web.components.Color
-import de.mineking.hexo.web.components.Dialog
+import de.mineking.hexo.web.components.controls.ButtonStyle
+import de.mineking.hexo.web.components.controls.Dialog
 import de.mineking.hexo.web.components.solidButtonClasses
 import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.dom.Button

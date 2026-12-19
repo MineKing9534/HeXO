@@ -6,7 +6,7 @@ import de.mineking.hexo.game.model.game.TournamentMatchSnapshot
 import de.mineking.hexo.game.model.tournament.requiredWins
 import de.mineking.hexo.web.components.Badge
 import de.mineking.hexo.web.components.Color
-import de.mineking.hexo.web.components.SubCard
+import de.mineking.hexo.web.components.cards.SubCard
 import org.jetbrains.compose.web.css.percent
 import org.jetbrains.compose.web.css.width
 import org.jetbrains.compose.web.dom.Div

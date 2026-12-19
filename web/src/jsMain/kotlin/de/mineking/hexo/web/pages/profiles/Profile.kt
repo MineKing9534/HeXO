@@ -1,0 +1,142 @@
+package de.mineking.hexo.web.pages.profiles
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.core.AppGlobals
+import com.varabyte.kobweb.core.Page
+import com.varabyte.kobweb.core.PageContext
+import com.varabyte.kobweb.core.RouteInfo
+import com.varabyte.kobweb.core.data.add
+import com.varabyte.kobweb.core.init.InitRoute
+import com.varabyte.kobweb.core.init.InitRouteContext
+import com.varabyte.kobweb.core.isExporting
+import de.mineking.hexo.game.model.game.FinishedGameRepository
+import de.mineking.hexo.game.model.profile.ProfileId
+import de.mineking.hexo.game.model.profile.ProfileQueryError
+import de.mineking.hexo.game.model.profile.ProfileWithStatistics
+import de.mineking.hexo.utils.types.EntityState
+import de.mineking.hexo.utils.types.loadResult
+import de.mineking.hexo.utils.types.orThrow
+import de.mineking.hexo.web.components.CardLoadingState
+import de.mineking.hexo.web.components.cards.Card
+import de.mineking.hexo.web.components.cards.EmptyStateCard
+import de.mineking.hexo.web.components.cards.TechnicalErrorState
+import de.mineking.hexo.web.components.lists.RatedFilter
+import de.mineking.hexo.web.layout.AppRoute
+import de.mineking.hexo.web.layout.PageData
+import de.mineking.hexo.web.pages.games.PaginatedGameHistory
+import de.mineking.hexo.web.rememberEffectiveRepositories
+import org.jetbrains.compose.web.dom.Div
+import org.jetbrains.compose.web.dom.H1
+import org.jetbrains.compose.web.dom.P
+import org.jetbrains.compose.web.dom.Text
+import kotlin.math.roundToInt
+
+private val RouteInfo.profileId get() = ProfileId(params["id"]!!)
+
+@InitRoute
+fun initProfilePage(ctx: InitRouteContext) {
+    ctx.data.add(PageData(AppRoute.Profile(ctx.route.profileId)))
+}
+
+@Page("{id}")
+@Composable
+fun ProfilePage(ctx: PageContext) {
+    val repositories = rememberEffectiveRepositories()
+    val id = ctx.route.profileId
+    var profile by remember(repositories, id) { mutableStateOf<EntityState<ProfileWithStatistics, ProfileQueryError>>(EntityState.Loading) }
+
+    LaunchedEffect(repositories, id) {
+        if (!AppGlobals.isExporting && repositories != null) {
+            profile = loadResult { repositories.profileRepository.getProfile(id) }
+        }
+    }
+
+    Div({ classes("flex", "min-h-0", "flex-1", "flex-col", "gap-4", "overflow-y-auto", "pb-4") }) {
+        Div({ classes("lg:h-8", "shrink-0") })
+        when (val state = profile) {
+            EntityState.Loading -> ProfileStateCard { CardLoadingState("Loading profile") }
+            is EntityState.Error -> ProfileStateCard {
+                EmptyStateCard("Profile not found", "This profile is no longer available. Search for another player.")
+            }
+            is EntityState.Failed -> ProfileStateCard { TechnicalErrorState() }
+            is EntityState.Data -> key(state.value.id) {
+                ProfileOverview(state.value)
+                Div({ classes("flex", "min-h-[32rem]", "flex-1", "flex-col") }) {
+                    repositories?.let { ProfileGameHistory(it.finishedGameRepository, state.value.id) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileStateCard(content: @Composable () -> Unit) {
+    Card({ classes("mx-auto", "w-full", "max-w-5xl", "p-4") }) { content() }
+}
+
+@Composable
+private fun ProfileOverview(profile: ProfileWithStatistics) {
+    val games = profile.statistics.totalGames
+    Card({ classes("mx-auto", "w-full", "max-w-5xl", "shrink-0", "p-4", "sm:p-6") }) {
+        Div({ classes("flex", "flex-col", "gap-6", "md:flex-row", "md:items-center", "md:justify-between") }) {
+            Div({ classes("flex", "min-w-0", "flex-1", "items-center", "gap-4") }) {
+                ProfileAvatar(profile, large = true)
+                Div({ classes("min-w-0") }) {
+                    P({ classes("mb-1", "text-xs", "font-medium", "uppercase", "tracking-widest", "text-slate-500") }) {
+                        Text("Player profile")
+                    }
+                    H1({ classes("break-words", "text-2xl", "font-bold", "leading-tight", "text-slate-100") }) {
+                        Text(profile.displayName)
+                    }
+                    P({ classes("mt-2", "text-xs", "text-slate-400") }) {
+                        Text("Member since ${profile.registeredAt.toString().substringBefore('T')}")
+                    }
+                }
+            }
+            Div({
+                classes(
+                    "grid", "w-full", "shrink-0", "grid-cols-3", "gap-3", "border-t", "border-slate-700/60", "pt-5",
+                    "md:w-80", "md:border-t-0", "md:border-l", "md:pt-0", "md:pl-6",
+                )
+            }) {
+                Statistic("Games played", games.total.toString())
+                Statistic("Wins", games.won.toString())
+                Statistic("Win rate", if (games.total == 0) "—" else "${(games.winRate * 100).roundToInt()}%")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Statistic(label: String, value: String) {
+    Div({ classes("flex", "min-w-0", "flex-col", "gap-1") }) {
+        P({ classes("text-xs", "text-slate-400") }) { Text(label) }
+        P({ classes("text-2xl", "font-semibold", "tabular-nums", "text-slate-100") }) { Text(value) }
+    }
+}
+
+@Composable
+private fun ProfileGameHistory(repository: FinishedGameRepository, profileId: ProfileId) {
+    var page by remember(profileId) { mutableStateOf(1) }
+    var filter by remember(profileId) { mutableStateOf(RatedFilter.All) }
+
+    PaginatedGameHistory(
+        sourceKey = repository to profileId,
+        page = page,
+        filter = filter,
+        onPageChange = { page = it },
+        onFilterChange = { filter = it },
+        title = "Profile history",
+        supportingText = "Review this player's completed games",
+        loadHistory = { selector ->
+            repository.getProfileHistory(profileId, selector)
+                .orThrow { IllegalStateException("Profile history unavailable") }
+        },
+    )
+}

@@ -16,13 +16,13 @@ import de.mineking.hexo.board.HexoNotationException
 import de.mineking.hexo.board.parse.RemoteBoardParser
 import de.mineking.hexo.game.model.formation.FormationRepository
 import de.mineking.hexo.game.model.game.FinishedGameRepository
-import de.mineking.hexo.web.components.ActionButton
-import de.mineking.hexo.web.components.ButtonSize
 import de.mineking.hexo.web.components.Color
-import de.mineking.hexo.web.components.Dialog
 import de.mineking.hexo.web.components.LoadingIndicator
 import de.mineking.hexo.web.components.LoadingIndicatorSize
-import de.mineking.hexo.web.components.TextInput
+import de.mineking.hexo.web.components.controls.ActionButton
+import de.mineking.hexo.web.components.controls.ButtonSize
+import de.mineking.hexo.web.components.controls.Dialog
+import de.mineking.hexo.web.components.controls.TextInput
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.dom.Div

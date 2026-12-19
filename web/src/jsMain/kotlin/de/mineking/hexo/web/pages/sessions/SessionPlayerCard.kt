@@ -10,8 +10,8 @@ import de.mineking.hexo.web.board.PlayerName
 import de.mineking.hexo.web.board.gamePlayer
 import de.mineking.hexo.web.components.EloBadge
 import de.mineking.hexo.web.components.PlayerYouBadge
-import de.mineking.hexo.web.components.SubCard
-import de.mineking.hexo.web.components.SubCardVariant
+import de.mineking.hexo.web.components.cards.SubCard
+import de.mineking.hexo.web.components.cards.SubCardVariant
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span

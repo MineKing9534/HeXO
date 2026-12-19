@@ -33,6 +33,7 @@ import org.jetbrains.compose.web.dom.Main
 
 private val LocalEffectiveRepositories = staticCompositionLocalOf<RepositoryContainer?> { null }
 private val LocalHmdApiRepositories = staticCompositionLocalOf<HmdRepositoryContainer?> { null }
+private val LocalHdsApiRepositories = staticCompositionLocalOf<HdsApiClient?> { null }
 private val LocalAuthenticationController = staticCompositionLocalOf<AuthenticationController?> { null }
 private val LocalDiscordOAuth2Client = staticCompositionLocalOf<DiscordOAuth2ApiClient> { error("DiscordOAuth2Client not initialized!") }
 private val LocalSoundPlayer = staticCompositionLocalOf<SoundPlayer> { error("SoundPlayer not initialized!") }
@@ -43,6 +44,9 @@ fun rememberEffectiveRepositories() = LocalEffectiveRepositories.current
 
 @Composable
 fun rememberHmdRepositories() = LocalHmdApiRepositories.current
+
+@Composable
+fun rememberHdsRepositories() = LocalHdsApiRepositories.current
 
 @Composable
 fun rememberAuthenticationController() = LocalAuthenticationController.current
@@ -115,6 +119,7 @@ fun App(content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalEffectiveRepositories provides effectiveRepositories,
             LocalHmdApiRepositories provides hmdApiClient,
+            LocalHdsApiRepositories provides hdsApiClient,
             LocalAuthenticationController provides hmdApiClient?.authenticationController,
             LocalDiscordOAuth2Client provides discordOAuth2Client,
             LocalSoundPlayer provides soundPlayer,

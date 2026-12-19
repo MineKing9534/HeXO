@@ -4,8 +4,14 @@ import de.mineking.hexo.board.HexoNotationException
 import de.mineking.hexo.board.binary.EncodedBoard
 import de.mineking.hexo.board.binary.decode
 import de.mineking.hexo.board.binary.encodeBinary
+import de.mineking.hexo.game.implementation.client.AuthenticationControllerFactory
+import de.mineking.hexo.game.implementation.client.HmdApiClient
+import de.mineking.hexo.game.implementation.client.HmdHttpClient
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.profile.ProfileId
+import de.mineking.hexo.game.model.profile.ProfileRepository
+import de.mineking.hexo.game.model.profile.plus
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.hds.implementation.HdsHttpClient
@@ -39,6 +45,10 @@ private val logger = KotlinLogging.logger {}
 
 fun main() {
     val hds = HdsApiClient(HdsHttpClient.createDefault(BuildConfig.HDS_API_URL))
+    val hmd = HmdApiClient(
+        HmdHttpClient.createDefault(BuildConfig.HMD_API_URL),
+        authenticationController = AuthenticationControllerFactory.None,
+    )
     val config = loadConfig<WebApplicationConfig>()
 
     embeddedServer(Netty, port = config.server.port) {
@@ -47,6 +57,7 @@ fun main() {
         routing {
             sessionsRoute(hds)
             gamesRoute(hds)
+            profilesRoute(hds.profileRepository + hmd.profileRepository)
             watchPartyRoute()
             sandboxRoute()
 
@@ -170,6 +181,37 @@ private fun Route.gamesRoute(hds: HdsApiClient) {
             title = "Review ${game.value.players[0].profile.displayName} vs ${game.value.players[1].profile.displayName}",
             description = "${game.value.result.winner?.profile?.displayName ?: "No one"} won after ${game.value.moveCount} moves in ${game.value.result.duration.inWholeSeconds.seconds}.",
             imageUrl = "${BuildConfig.HMD_API_URL}/render?type=png&notation=${"https://hexo.did.science/games/$id".encodeURLQueryComponent()}",
+        )
+    }
+}
+
+private fun Route.profilesRoute(profiles: ProfileRepository) {
+    entityRoute(
+        path = "profiles",
+        meta = OpenGraphMetadata(
+            title = "Profiles",
+            description = "Search players and preview their profiles.",
+        ),
+    ) { id, call ->
+        if (!call.isCrawler()) {
+            return@entityRoute OpenGraphMetadata(
+                title = "Player Profile",
+                description = "View player statistics and completed games.",
+            )
+        }
+
+        val profile = profiles.getProfile(ProfileId(id))
+        if (!profile.isSuccess()) {
+            return@entityRoute OpenGraphMetadata(
+                title = "Profile Not Found",
+                description = "The requested profile doesn't exist!",
+            )
+        }
+
+        OpenGraphMetadata(
+            title = profile.value.displayName,
+            description = "View ${profile.value.displayName}'s statistics and completed games.",
+            thumbnailUrl = profile.value.avatarUrl,
         )
     }
 }

@@ -8,6 +8,7 @@ data class OpenGraphMetadata(
     val title: String,
     val description: String? = null,
     val imageUrl: String? = null,
+    val thumbnailUrl: String? = null,
 ) {
     companion object {
         val Default = OpenGraphMetadata(
@@ -26,9 +27,10 @@ data class OpenGraphMetadata(
                 meta(name = "description", content = it)
                 openGraphMeta("og:description", it)
             }
-            imageUrl?.let {
+            (imageUrl ?: thumbnailUrl)?.let {
                 openGraphMeta("og:image", it)
-                meta(name = "twitter:card", content = "summary_large_image")
+                meta(name = "twitter:image", content = it)
+                meta(name = "twitter:card", content = if (imageUrl != null) "summary_large_image" else "summary")
             }
             openGraphMeta("og:url", url)
         }

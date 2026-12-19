@@ -14,6 +14,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.protocol.SessionStateTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
 import de.mineking.hexo.game.implementation.protocol.toSummary
+import de.mineking.hexo.game.model.DataProvider
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.game.model.game.GameResult
@@ -46,6 +47,7 @@ internal abstract class BaseSessionSnapshotImpl(
     val revision = dto.revision
     val access = dto.access
     override val id = dto.id
+    override val provider = DataProvider.HMD
     override val url = client.sessionRepository.urlOf(id)
     override val gameOptions = dto.options
     override val tournament = null

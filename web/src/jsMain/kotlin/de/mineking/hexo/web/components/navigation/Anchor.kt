@@ -1,4 +1,4 @@
-package de.mineking.hexo.web.components
+package de.mineking.hexo.web.components.navigation
 
 import androidx.compose.runtime.Composable
 import com.varabyte.kobweb.navigation.Anchor

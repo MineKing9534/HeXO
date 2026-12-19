@@ -16,8 +16,8 @@ import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.render.compose.BoardContentBuilder
 import de.mineking.hexo.board.render.compose.BoardInteraction
 import de.mineking.hexo.board.render.compose.BoardViewport
-import de.mineking.hexo.web.components.ActionButton
 import de.mineking.hexo.web.components.Tooltip
+import de.mineking.hexo.web.components.controls.ActionButton
 import org.jetbrains.compose.web.dom.AttrBuilderContext
 import org.jetbrains.compose.web.dom.Div
 import org.w3c.dom.HTMLCanvasElement

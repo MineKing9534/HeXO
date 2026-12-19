@@ -1,6 +1,6 @@
 @file:Suppress("MatchingDeclarationName")
 
-package de.mineking.hexo.web.components
+package de.mineking.hexo.web.components.cards
 
 import androidx.compose.runtime.Composable
 import org.jetbrains.compose.web.dom.AttrBuilderContext

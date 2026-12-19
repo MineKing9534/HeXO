@@ -1,4 +1,4 @@
-package de.mineking.hexo.web.components
+package de.mineking.hexo.web.components.controls
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
