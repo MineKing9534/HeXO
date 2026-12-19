@@ -29,9 +29,10 @@ sealed interface SoundEffectSource {
             }
 
             override fun play(context: AudioContext, volume: Float) {
-                template.currentTime = 0.0
-                template.volume = volume.toDouble()
-                template.play()
+                val audio = template.cloneNode(deep = true) as HTMLAudioElement
+                audio.currentTime = 0.0
+                audio.volume = volume.toDouble()
+                audio.play()
             }
         }
     }
@@ -83,6 +84,9 @@ enum class OscillatorType(val type: String) {
 enum class SoundEffect(val source: SoundEffectSource) {
     GameStart(SoundEffectSource.AssetSoundEffectSource("game-start.aac")),
     GameWin(SoundEffectSource.AssetSoundEffectSource("game-win.aac")),
+    GameLoss(SoundEffectSource.AssetSoundEffectSource("game-loss.aac")),
+    GameDraw(SoundEffectSource.AssetSoundEffectSource("game-draw.aac")),
+    ChatMessage(SoundEffectSource.AssetSoundEffectSource("chat-message.aac")),
     TilePlaced(SoundEffectSource.SynthesizerSoundEffectSource(
         frequency = 659.25f,
         duration = 70.milliseconds,
@@ -106,9 +110,10 @@ class SoundPlayer(settingsController: SettingsController) {
         val volume = volume.coerceIn(0f, 1f)
         if (volume == 0f) return
 
-        val context = audioContext ?: AudioContext().also { audioContext = it }
-        val _ = context.resume()
-            .then { sounds[sound]?.play(context, volume) }
+        val context = audioContext ?: return
+        if (context.state != "running") return
+
+        sounds[sound]?.play(context, volume)
     }
 
     fun unlock() {

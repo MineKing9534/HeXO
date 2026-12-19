@@ -21,6 +21,7 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideX
 import de.mineking.hexo.game.model.session.SESSION_CHAT_MAX_MESSAGE_LENGTH
 import de.mineking.hexo.game.model.session.SessionChatMessage
 import de.mineking.hexo.game.model.session.SessionChatParticipantType
+import de.mineking.hexo.web.audio.SoundEffect
 import de.mineking.hexo.web.board.BoardActionButton
 import de.mineking.hexo.web.board.GamePlayer
 import de.mineking.hexo.web.board.PlayerName
@@ -32,6 +33,8 @@ import de.mineking.hexo.web.components.Popover
 import de.mineking.hexo.web.components.PopoverAlignment
 import de.mineking.hexo.web.components.PopoverPlacement
 import de.mineking.hexo.web.components.TextInput
+import de.mineking.hexo.web.rememberPrevious
+import de.mineking.hexo.web.rememberSoundPlayer
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.attributes.ButtonType
 import org.jetbrains.compose.web.attributes.onSubmit
@@ -48,6 +51,14 @@ import kotlin.js.Date
 @Composable
 internal fun SessionChatButton(controller: SessionChatController) {
     val unreadCount = controller.unreadCount
+    val previousUnreadCount = rememberPrevious(controller, unreadCount)
+    val soundPlayer = rememberSoundPlayer()
+
+    LaunchedEffect(controller, unreadCount) {
+        if (previousUnreadCount != null && unreadCount > previousUnreadCount) {
+            soundPlayer.play(SoundEffect.ChatMessage)
+        }
+    }
     Popover(
         label = "Session chat",
         placement = PopoverPlacement.Top,

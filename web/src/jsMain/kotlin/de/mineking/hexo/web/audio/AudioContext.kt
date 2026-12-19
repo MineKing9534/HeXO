@@ -5,6 +5,7 @@ import kotlin.js.Promise
 @JsName("AudioContext")
 external class AudioContext {
     val currentTime: Double
+    val state: String
     val destination: AudioNode
 
     fun createOscillator(): OscillatorNode

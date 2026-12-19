@@ -20,7 +20,6 @@ import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.JoinedGameSession
 import de.mineking.hexo.game.model.session.JoinedSession
 import de.mineking.hexo.game.model.session.SessionId
-import de.mineking.hexo.game.model.session.SessionSnapshot
 import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.web.audio.SoundEffect
@@ -81,7 +80,7 @@ fun Session(id: SessionId, boardViewManager: GameBoardViewManager) {
             val chat = session.chat
             val viewerParticipantIds = if (chat != null) rememberViewerChatParticipantIds(chat, viewerPlayerId) else emptySet()
             SideEffect { chatController.update(chat, viewerParticipantIds) }
-            SessionSounds(session)
+            SessionSounds(session, viewerPlayerId)
             SessionBoardPane(session, boardViewManager, viewerPlayerId) {
                 if (chat != null) SessionChatButton(chatController)
             }
@@ -124,7 +123,7 @@ private fun SessionBoardPane(
 }
 
 @Composable
-private fun SessionSounds(session: SessionSnapshot) {
+private fun SessionSounds(session: LiveSession, viewerPlayerId: PlayerId?) {
     val soundPlayer = rememberSoundPlayer()
     val previousState = rememberPrevious(session.id, session.state)
 
@@ -143,7 +142,13 @@ private fun SessionSounds(session: SessionSnapshot) {
             soundPlayer.play(SoundEffect.GameStart)
         }
         if (session.state is SessionState.Finished && previousState is SessionState.InGame) {
-            soundPlayer.play(SoundEffect.GameWin)
+            val result = (session.state as? SessionState.Detailed.Finished)?.result
+            val sound = when {
+                result == null || viewerPlayerId == null || result.winner == null -> SoundEffect.GameDraw
+                result.winner?.id == viewerPlayerId -> SoundEffect.GameWin
+                else -> SoundEffect.GameLoss
+            }
+            soundPlayer.play(sound)
         }
     }
 }
