@@ -30,11 +30,11 @@ import de.mineking.hexo.web.components.Badge
 import de.mineking.hexo.web.components.BadgeSize
 import de.mineking.hexo.web.components.Card
 import de.mineking.hexo.web.components.Color
+import de.mineking.hexo.web.components.GameTypeBadge
 import de.mineking.hexo.web.components.SubCard
 import de.mineking.hexo.web.components.SubCardVariant
 import de.mineking.hexo.web.components.solidButtonClasses
 import de.mineking.hexo.web.format
-import de.mineking.hexo.web.pages.games.GameTypeBadge
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first

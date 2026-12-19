@@ -25,7 +25,7 @@ object GameTable : NanoIdTable<GameId>("games", prefix = "g") {
     override fun NanoId.wrapId() = GameId(value)
     override fun GameId.unwrapId() = NanoId(value)
 
-    val sessionId = text("session_id").transform(::SessionId, SessionId::value)
+    val sessionId = text("session_id").transform(::SessionId, SessionId::value).index()
     val startedAt = timestamp("started_at")
     val public = bool("public")
     val timeControl = json<TimeControl>("time_control", Json, TimeControlSerializer)
@@ -46,6 +46,7 @@ internal object GamePlayerTable : Table("game_players") {
 
     init {
         uniqueIndex(gameId, color)
+        index(isUnique = false, profileId, gameId)
     }
 }
 

@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.implementation.service.session
 
 import de.mineking.hexo.database.NanoId
+import de.mineking.hexo.game.implementation.protocol.FinishedGameSnapshotDto
 import de.mineking.hexo.game.implementation.protocol.ProfileReferenceDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatDrawOfferStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatDto
@@ -8,7 +9,6 @@ import de.mineking.hexo.game.implementation.protocol.SessionChatMessageDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatSystemEventDto
-import de.mineking.hexo.game.implementation.protocol.types.GameResultDto
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.game.model.session.CannotSendMessageError
@@ -44,9 +44,9 @@ internal class ServerSessionChat(private val clock: Clock) {
     }
 
     context(_: LockContext)
-    fun addGameEnded(result: GameResultDto, timestamp: Instant) {
+    fun addGameEnded(game: FinishedGameSnapshotDto, timestamp: Instant) {
         val id = SessionChatMessageId(NanoId.generate("m").value)
-        append(SessionChatMessageDto.System(id, timestamp, SessionChatSystemEventDto.GameEnded(result)))
+        append(SessionChatMessageDto.System(id, timestamp, SessionChatSystemEventDto.GameEnded(game)))
     }
 
     context(_: LockContext)

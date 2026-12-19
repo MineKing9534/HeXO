@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.implementation.client.session
 
-import de.mineking.hexo.game.implementation.client.game.toModel
+import de.mineking.hexo.game.implementation.client.HmdApiClient
+import de.mineking.hexo.game.implementation.client.game.FinishedGameSnapshotImpl
 import de.mineking.hexo.game.implementation.protocol.SessionChatDrawOfferStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatMessageDto
@@ -8,10 +9,8 @@ import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantTypeD
 import de.mineking.hexo.game.implementation.protocol.SessionChatSystemEventDto
 import de.mineking.hexo.game.implementation.protocol.SessionSocketChatMessageRequest
 import de.mineking.hexo.game.implementation.protocol.SessionSocketRequest
-import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileReference
-import de.mineking.hexo.game.model.profile.ProfileRepository
 import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.game.model.session.CannotSendMessageError
 import de.mineking.hexo.game.model.session.GameSessionPlayer
@@ -29,7 +28,7 @@ import de.mineking.hexo.utils.types.Result
 
 internal class SessionChatImpl(
     dto: SessionChatDto,
-    profileRepository: ProfileRepository,
+    private val client: HmdApiClient,
     override val enabled: Boolean,
     private val players: List<SessionPlayer>,
     private val sessionId: SessionId,
@@ -51,7 +50,7 @@ internal class SessionChatImpl(
 
             override val profile = participant.profile.let { profile ->
                 ProfileSnapshot(
-                    reference = profile.id?.let { ProfileReference(profileRepository, FinishedGameRepository.Empty, it) },
+                    reference = profile.id?.let { ProfileReference(client.profileRepository, client.finishedGameRepository, it) },
                     discordId = profile.discordId,
                     displayName = profile.displayName,
                     avatarUrl = profile.avatarUrl,
@@ -77,7 +76,7 @@ internal class SessionChatImpl(
                         status = event.status.toModel(),
                     )
                     is SessionChatSystemEventDto.GameEnded -> SessionChatSystemEvent.GameEnded(
-                        result = event.result.toModel(::getPlayerById),
+                        game = FinishedGameSnapshotImpl(client, event.game),
                     )
                 },
             )

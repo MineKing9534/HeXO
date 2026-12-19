@@ -1,6 +1,5 @@
 package de.mineking.hexo.game.implementation.protocol
 
-import de.mineking.hexo.game.implementation.protocol.types.GameResultDto
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.session.SessionChatMessageId
 import de.mineking.hexo.game.model.session.SessionChatParticipantId
@@ -49,7 +48,7 @@ sealed interface SessionChatSystemEventDto {
 
     @Serializable
     @SerialName("game-ended")
-    data class GameEnded(val result: GameResultDto) : SessionChatSystemEventDto
+    data class GameEnded(val game: FinishedGameSnapshotDto) : SessionChatSystemEventDto
 }
 
 @Serializable

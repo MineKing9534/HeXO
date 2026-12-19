@@ -73,7 +73,7 @@ class HmdSessionSnapshotPreferenceTest {
         createdAt = Instant.fromEpochMilliseconds(0),
         startedAt = null,
         revision = 1,
-        state = SessionStateDto.Lobby(),
+        state = SessionStateDto.Lobby(readyPlayerIds = emptyList()),
         players = CellOwner.entries.mapIndexed { index, color ->
             SessionPlayerDto(
                 id = PlayerId("player-$index"),
@@ -84,7 +84,6 @@ class HmdSessionSnapshotPreferenceTest {
             )
         },
         game = null,
-        closed = false,
         access = SessionAccessDto.Spectator,
         chat = SessionChatDto(),
     )

@@ -31,7 +31,6 @@ data class SessionDto(
     val state: SessionStateDto,
     val players: List<SessionPlayerDto>,
     val game: GameStateDto?,
-    val closed: Boolean,
     val access: SessionAccessDto = SessionAccessDto.Spectator,
     val chat: SessionChatDto,
 )
@@ -64,7 +63,7 @@ sealed interface SessionAccessDto {
 }
 
 @Serializable
-enum class SessionStateTypeDto { Lobby, InGame, Finished }
+enum class SessionStateTypeDto { Lobby, InGame, Finished, Closed }
 
 @Serializable
 data class SessionPlayerSummaryDto(
@@ -84,6 +83,7 @@ fun SessionDto.toSummary() = SessionSummaryDto(
         is SessionStateDto.Lobby -> SessionStateTypeDto.Lobby
         is SessionStateDto.InGame -> SessionStateTypeDto.InGame
         is SessionStateDto.Finished -> SessionStateTypeDto.Finished
+        is SessionStateDto.Closed -> SessionStateTypeDto.Closed
     },
     players = players.map { it.toSummary() },
     access = access,
@@ -109,6 +109,10 @@ enum class SessionPlayerConnectionStatusDto(val model: SessionPlayerConnectionSt
 
 @Serializable
 sealed interface SessionStateDto {
+    @Serializable
+    @SerialName("closed")
+    data class Closed(val games: List<FinishedGameSnapshotDto>) : SessionStateDto
+
     @Serializable
     @SerialName("lobby")
     data class Lobby(val readyPlayerIds: List<PlayerId>) : SessionStateDto

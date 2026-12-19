@@ -30,6 +30,7 @@ import de.mineking.hexo.utils.types.Result
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
+import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -121,52 +122,71 @@ class GameRepository(private val database: DatabaseManager) {
         ))
     }.throwOnDatabaseError()
 
+    suspend fun getSessionHistory(id: SessionId): List<FinishedGameSnapshotDto> = database.transaction(readOnly = true) {
+        getHistory(GameTable.sessionId eq id).entries
+    }.throwOnDatabaseError()
+
     suspend fun getGlobalHistory(selector: FinishedGameSelector) = database.transaction(readOnly = true) {
-        getHistory(selector)
+        val limit = selector.requirePageLimit()
+
+        // HMD currently records only unrated games.
+        if (selector.filter?.rated == true) return@transaction QueryResultDto.Empty
+
+        getHistory(GameTable.public eq true, selector.offset, limit)
     }.throwOnDatabaseError()
 
     suspend fun getProfileHistory(
         profile: ProfileId,
         selector: FinishedGameSelector,
     ): Result<QueryResultDto<FinishedGameSnapshotDto>, ProfileQueryError> = database.transaction(readOnly = true) {
-        val _ = selector.requirePageLimit()
+        val limit = selector.requirePageLimit()
         val exists = ProfileTable.select(ProfileTable.id)
             .where(ProfileTable.id eq profile)
             .execute()
             .firstOrNull() != null
         if (!exists) return@transaction Result.Error(ProfileNotFoundError)
 
-        Result.Success(getHistory(selector, profile))
+        // HMD currently records only unrated games.
+        if (selector.filter?.rated == true) return@transaction Result.Success(QueryResultDto.Empty)
+
+        val membership = GamePlayerTable.select(GamePlayerTable.gameId)
+            .where(GamePlayerTable.profileId eq profile)
+            .createQuery()
+
+        Result.Success(getHistory(
+            condition = (GameTable.public eq true) and (GameTable.id inSubQuery membership),
+            offset = selector.offset,
+            limit = limit,
+        ))
     }.throwOnDatabaseError()
 
     private val completedGames
         get() = GameTable.innerJoin(GameCompletionTable, onColumn = { GameTable.id }, otherColumn = { GameCompletionTable.gameId })
 
     context(_: Transaction)
-    private suspend fun getHistory(selector: FinishedGameSelector, profile: ProfileId? = null): QueryResultDto<FinishedGameSnapshotDto> {
-        val limit = selector.requirePageLimit()
-        // HMD currently records only unrated games.
-        if (selector.filter?.rated == true) return QueryResultDto.Empty
-
-        var condition = GameTable.public eq true
-        if (profile != null) {
-            val membership = GamePlayerTable.select(GamePlayerTable.gameId)
-                .where(GamePlayerTable.profileId eq profile)
-                .createQuery()
-            condition = condition and (GameTable.id inSubQuery membership)
-        }
-
+    private suspend fun getHistory(
+        condition: Op<Boolean>,
+        offset: Int? = null,
+        limit: Int? = null,
+    ): QueryResultDto<FinishedGameSnapshotDto> {
         val columns = GameTable.columns.filterNot { it == GameTable.moves } + GameCompletionTable.columns
         val query = completedGames.select(columns).where(condition)
-        val totalCount = query.count()
+
+        val totalCount = if (offset != null || limit != null) query.count() else null
         val games = query.order(GameCompletionTable.finishedAt to SortOrder.DESC, GameTable.id to SortOrder.DESC)
-            .offset(selector.offset)
+            .offset(offset)
             .limit(limit)
             .execute()
             .toList()
-        if (games.isEmpty()) return QueryResultDto(emptyList(), totalCount)
 
-        val ids = games.map { it[GameTable.id] }
+        return QueryResultDto(games.toSnapshots(), totalCount ?: games.size)
+    }
+
+    context(_: Transaction)
+    private suspend fun List<ResultRow>.toSnapshots(): List<FinishedGameSnapshotDto> {
+        if (isEmpty()) return emptyList()
+
+        val ids = map { it[GameTable.id] }
         val players = GamePlayerTable.select()
             .where(GamePlayerTable.gameId inList ids)
             .order(GamePlayerTable.color to SortOrder.ASC)
@@ -174,20 +194,17 @@ class GameRepository(private val database: DatabaseManager) {
             .toList()
             .groupBy { it[GamePlayerTable.gameId].value }
 
-        return QueryResultDto(
-            entries = games.map { game ->
-                FinishedGameSnapshotDto(
-                    id = game[GameTable.id].value,
-                    sessionId = game[GameTable.sessionId],
-                    startedAt = game[GameTable.startedAt],
-                    options = game.toOptions(),
-                    result = game.toResultDto(),
-                    players = players[game[GameTable.id].value].orEmpty().map { it.toPlayerDto() },
-                    moveCount = game[GameTable.moveCount],
-                )
-            },
-            totalCount = totalCount,
-        )
+        return map { game ->
+            FinishedGameSnapshotDto(
+                id = game[GameTable.id].value,
+                sessionId = game[GameTable.sessionId],
+                startedAt = game[GameTable.startedAt],
+                options = game.toOptions(),
+                result = game.toResultDto(),
+                players = players[game[GameTable.id].value].orEmpty().map { it.toPlayerDto() },
+                moveCount = game[GameTable.moveCount],
+            )
+        }
     }
 
     private fun ResultRow.toPlayerDto() = FinishedGamePlayerDto(

@@ -57,7 +57,7 @@ internal class JoinedSessionImpl private constructor(
     socket: AbstractSocketIOClient<*, SessionSocketRequest>,
 ) : SessionImpl(client, dto, socket), JoinedSession {
     override val self = players.first { it.id == playerId }
-    override val state: JoinedSessionState.Lobby = JoinedLobbyStateImpl(id, socket, super.state)
+    override val state: JoinedSessionState.Lobby = JoinedLobbyStateImpl(id, socket, super.state as SessionState.Detailed.Lobby)
 
     companion object {
         fun of(
@@ -66,10 +66,25 @@ internal class JoinedSessionImpl private constructor(
             playerId: PlayerId,
             socket: AbstractSocketIOClient<*, SessionSocketRequest>,
         ): JoinedSession = when (val state = dto.state) {
+            is SessionStateDto.Closed -> JoinedClosedSessionImpl(client, dto, playerId, socket)
             is SessionStateDto.Game -> JoinedGameSessionImpl(client, dto, state, playerId, socket)
             else -> JoinedSessionImpl(client, dto, playerId, socket)
         }
     }
+}
+
+private class JoinedClosedStateImpl(
+    private val delegate: SessionState.Detailed.Closed,
+) : JoinedSessionState.Closed, SessionState.Detailed.Closed by delegate
+
+private class JoinedClosedSessionImpl(
+    client: HmdApiClient,
+    dto: SessionDto,
+    playerId: PlayerId,
+    socket: AbstractSocketIOClient<*, SessionSocketRequest>,
+) : SessionImpl(client, dto, socket), JoinedSession {
+    override val self = players.firstOrNull { it.id == playerId } ?: throw MissingSessionPlayerException()
+    override val state = JoinedClosedStateImpl(super.state as SessionState.Detailed.Closed)
 }
 
 internal class JoinedGameSessionImpl(

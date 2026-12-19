@@ -1,7 +1,9 @@
 package de.mineking.hexo.hds.implementation.session
 
+import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.PlayerId
+import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.SessionChatDrawOfferStatus
 import de.mineking.hexo.game.model.session.SessionChatMessageId
 import de.mineking.hexo.game.model.session.SessionId
@@ -11,7 +13,6 @@ import de.mineking.hexo.game.model.session.SessionQueryError
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.hds.implementation.Instant
 import de.mineking.hexo.hds.implementation.game.GameFinishReasonDto
-import de.mineking.hexo.hds.implementation.game.GameResultDto
 import de.mineking.hexo.hds.implementation.socket.HdsSocketRequest
 import de.mineking.hexo.hds.implementation.socket.SessionWatchStarted
 import de.mineking.hexo.utils.types.EntityState
@@ -39,7 +40,7 @@ internal sealed interface HdsSessionChatSystemMessage {
     data class GameEnded(
         override val id: SessionChatMessageId,
         override val timestamp: Instant,
-        val result: GameResultDto,
+        val game: FinishedGameSnapshot,
     ) : HdsSessionChatSystemMessage
 }
 
@@ -71,7 +72,8 @@ internal class SessionObservation(
     private var pendingDrawOffer: PendingDrawOffer? = null
     private var lastDrawRequestAvailableAfterTurn: Int? = null
     private val systemMessages = mutableListOf<HdsSessionChatSystemMessage>()
-    private var lastFinishedGameId: GameId? = null
+    private val finishedGameIds = mutableSetOf<GameId>()
+    private val finishedGames = mutableMapOf<GameId, FinishedGameSnapshot>()
     private var nextSystemMessageId = 0
 
     private val observation = SharedEntityObservation<ObservedSessionImpl, SessionQueryError>(
@@ -142,12 +144,15 @@ internal class SessionObservation(
         }
         lastSnapshot = snapshot
         return ObservationUpdate(
-            session?.let { EntityState.Data(it) } ?: EntityState.Error(SessionNotFoundError),
+            session?.let {
+                EntityState.Data(if (closed) ClosedSessionImpl(it, finishedGames.values.sorted()) else it)
+            } ?: EntityState.Error(SessionNotFoundError),
             terminal = closed,
         )
     }
 
     private fun createSession(snapshot: SessionSnapshot): ObservedSessionImpl {
+        val validated = ObservedSessionImpl.of(client, snapshot.dto, snapshot.gameState)
         when (val state = snapshot.dto.state) {
             is SessionStateDto.Lobby -> {
                 resolveDrawOffer(SessionChatDrawOfferStatus.Ended)
@@ -162,20 +167,24 @@ internal class SessionObservation(
                     else -> SessionChatDrawOfferStatus.Ended
                 }
                 resolveDrawOffer(drawStatus)
-                if (state.gameId != lastFinishedGameId) {
+                val game = ObservedFinishedGameSnapshot(client, (validated as GameSession).game, state)
+                if (state.finishReason != GameFinishReasonDto.Aborted) {
+                    finishedGames[state.gameId] = game
+                }
+                if (finishedGameIds.add(state.gameId)) {
                     appendSystemMessage(
                         HdsSessionChatSystemMessage.GameEnded(
                             id = newSystemMessageId(),
                             timestamp = snapshot.gameState.receivedAt,
-                            result = GameResultDto(
-                                winningPlayerId = state.winningPlayerId,
-                                abortedByPlayerId = state.abortedByPlayerId,
-                                duration = state.finishedAt - state.startedAt,
-                                reason = state.finishReason,
-                            ),
+                            game = game,
                         ),
                     )
-                    lastFinishedGameId = state.gameId
+                } else {
+                    val index = systemMessages.indexOfFirst {
+                        it is HdsSessionChatSystemMessage.GameEnded && it.game.id == state.gameId
+                    }
+                    val message = systemMessages.getOrNull(index) as? HdsSessionChatSystemMessage.GameEnded
+                    if (message != null) systemMessages[index] = message.copy(game = game)
                 }
             }
         }

@@ -5,8 +5,11 @@ import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.toGamePosition
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.FinishedGamePlayer
+import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.game.model.game.GameVisibility
+import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.session.DrawOffer
@@ -36,6 +39,8 @@ import de.mineking.hexo.hds.implementation.game.GameResultDto
 import de.mineking.hexo.hds.implementation.game.PlayerImpl
 import de.mineking.hexo.hds.implementation.game.TournamentMatchSnapshotDto
 import de.mineking.hexo.hds.implementation.game.toModel
+import de.mineking.hexo.utils.types.EntityNotFoundException
+import de.mineking.hexo.utils.types.orThrow
 import kotlin.time.Clock
 import kotlin.time.Duration
 
@@ -113,6 +118,51 @@ internal abstract class ObservedSessionImpl : BaseSessionImpl(), Session {
             )
         }
     }
+}
+
+internal class ClosedSessionImpl(
+    source: ObservedSessionImpl,
+    history: List<FinishedGameSnapshot>,
+) : ObservedSessionImpl() {
+    override val client = source.client
+    override val id = source.id
+    override val createdAt = source.createdAt
+    override val startedAt = source.startedAt
+    override val gameOptions = source.gameOptions
+    override val tournament = source.tournament
+    override val players = source.players
+    override val chat = source.chat
+    override val state = object : SessionState.Detailed.Closed {
+        override val games = history
+    }
+}
+
+internal class ObservedFinishedGameSnapshot(
+    private val client: HdsApiClient,
+    source: SessionGame,
+    state: SessionStateDto.Finished,
+) : FinishedGameSnapshot {
+    override val id = source.id
+    override val session = source.session
+    override val startedAt = source.startedAt
+    override val options = source.options
+    override val tournament = source.tournament
+    override val moveCount = source.moveCount
+    override val url = client.finishedGameRepository.urlOf(id)
+    override val players = source.players.map<_, FinishedGamePlayer> { player ->
+        object : FinishedGamePlayer, Player by player {
+            override val eloChange: Int? = null
+        }
+    }
+    override val result = GameResultDto(
+        winningPlayerId = state.winningPlayerId,
+        abortedByPlayerId = state.abortedByPlayerId,
+        duration = state.finishedAt - state.startedAt,
+        reason = state.finishReason,
+    ).toModel(players)
+
+    override suspend fun withPosition() = client.finishedGameRepository.getGame(id)
+        .orThrow { EntityNotFoundException() }
 }
 
 internal class ObservedLobbySessionImpl(
@@ -348,7 +398,7 @@ private class SessionChatImpl(
                                 ?: throw MissingSessionPlayerException(),
                             status = message.status,
                         )
-                        is HdsSessionChatSystemMessage.GameEnded -> SessionChatSystemEvent.GameEnded(message.result.toModel(players))
+                        is HdsSessionChatSystemMessage.GameEnded -> SessionChatSystemEvent.GameEnded(message.game)
                     },
                 ),
             )

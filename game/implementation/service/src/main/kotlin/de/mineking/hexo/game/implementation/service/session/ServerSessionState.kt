@@ -10,6 +10,7 @@ import de.mineking.hexo.board.isWithinPlacementRadius
 import de.mineking.hexo.board.mutable
 import de.mineking.hexo.board.plus
 import de.mineking.hexo.game.implementation.protocol.DrawOfferDto
+import de.mineking.hexo.game.implementation.protocol.FinishedGameSnapshotDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatDrawOfferStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.protocol.SessionTurnDto
@@ -51,6 +52,11 @@ internal sealed class ServerSessionState {
 
     context(_: LockContext)
     open fun onDisconnect(player: ServerSessionPlayer) = Unit
+
+    class Closed(private val games: List<FinishedGameSnapshotDto>) : ServerSessionState() {
+        context(_: LockContext)
+        override suspend fun toDto(viewer: ServerSessionPlayer?) = SessionStateDto.Closed(games)
+    }
 
     class Lobby(session: ServerSession, scope: CoroutineScope) : ServerSessionState() {
         private val confirmations = SessionPlayerConfirmations(session, this, scope)

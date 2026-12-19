@@ -3,6 +3,7 @@ package de.mineking.hexo.game.implementation.client.session
 import de.mineking.hexo.board.toGamePosition
 import de.mineking.hexo.game.implementation.client.HmdApiClient
 import de.mineking.hexo.game.implementation.client.game.AbstractPlayerImpl
+import de.mineking.hexo.game.implementation.client.game.FinishedGameSnapshotImpl
 import de.mineking.hexo.game.implementation.client.game.toModel
 import de.mineking.hexo.game.implementation.protocol.SessionAccessDto
 import de.mineking.hexo.game.implementation.protocol.SessionDto
@@ -60,6 +61,7 @@ internal open class SessionSnapshotImpl(client: HmdApiClient, dto: SessionSummar
         SessionStateTypeDto.Lobby -> SessionState.Lobby
         SessionStateTypeDto.InGame -> SessionState.InGame
         SessionStateTypeDto.Finished -> SessionState.Finished
+        SessionStateTypeDto.Closed -> SessionState.Closed
     }
 
     override val players: List<SessionPlayer> = dto.players.map {
@@ -67,7 +69,8 @@ internal open class SessionSnapshotImpl(client: HmdApiClient, dto: SessionSummar
     }
 
     companion object {
-        fun of(client: HmdApiClient, dto: SessionDto): SessionSnapshot = of(client, dto.toSummary())
+        fun of(client: HmdApiClient, dto: SessionDto): SessionSnapshot =
+            if (dto.state is SessionStateDto.Closed) ClosedSessionSnapshotImpl(client, dto) else of(client, dto.toSummary())
 
         fun of(client: HmdApiClient, dto: SessionSummaryDto): SessionSnapshot =
             if (dto.access == SessionAccessDto.Joinable && client.client.enableSocket) {
@@ -75,6 +78,13 @@ internal open class SessionSnapshotImpl(client: HmdApiClient, dto: SessionSummar
             } else {
                 SessionSnapshotImpl(client, dto)
             }
+    }
+}
+
+private class ClosedSessionSnapshotImpl(client: HmdApiClient, dto: SessionDto) : BaseSessionSnapshotImpl(client, dto.toSummary()) {
+    override val players = dto.players.map { SessionPlayerImpl(client, it) }
+    override val state = object : SessionState.Detailed.Closed {
+        override val games = (dto.state as SessionStateDto.Closed).games.map { FinishedGameSnapshotImpl(client, it) }
     }
 }
 
@@ -93,10 +103,13 @@ internal open class SessionImpl(
     socket: AbstractSocketIOClient<*, SessionSocketRequest>,
 ) : BaseSessionImpl(client, dto) {
     override val players: List<SessionPlayer> = dto.players.map {
-        SessionPlayerImpl(client, it)
+        if (dto.state is SessionStateDto.Closed) GameSessionPlayerImpl(client, it) else SessionPlayerImpl(client, it)
     }
 
     override val state = when (val state = dto.state) {
+        is SessionStateDto.Closed -> object : SessionState.Detailed.Closed {
+            override val games = state.games.map { FinishedGameSnapshotImpl(client, it) }
+        }
         is SessionStateDto.Lobby -> object : SessionState.Detailed.Lobby {
             override val readyPlayers = state.readyPlayerIds.map { id ->
                 players.firstOrNull { it.id == id } ?: throw MissingSessionPlayerException()
@@ -107,8 +120,8 @@ internal open class SessionImpl(
 
     override val chat = SessionChatImpl(
         dto.chat,
-        client.profileRepository,
-        enabled = !dto.closed,
+        client,
+        enabled = dto.state !is SessionStateDto.Closed,
         players = players,
         sessionId = id,
         socket = socket,
@@ -142,8 +155,8 @@ internal open class GameSessionImpl(
 
     override val chat = SessionChatImpl(
         dto.chat,
-        client.profileRepository,
-        enabled = !dto.closed,
+        client,
+        enabled = true,
         players = players,
         sessionId = id,
         socket = socket,
