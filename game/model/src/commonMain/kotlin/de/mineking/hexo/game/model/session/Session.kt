@@ -37,6 +37,9 @@ sealed interface SessionState {
     sealed interface Detailed : SessionState {
         interface InGame : SessionState.InGame, Game {
             val currentTurn: SessionTurn
+            val drawOffer: DrawOffer?
+
+            fun canRequestDraw(): Boolean
         }
 
         interface Finished : SessionState.Finished, Game {
@@ -95,6 +98,11 @@ interface Session : SessionSnapshot {
     val chat: SessionChat?
 }
 
+data class DrawOffer(
+    val offeringPlayer: GameSessionPlayer,
+    val timestamp: Instant,
+)
+
 interface GameSession : Session {
     override val players: List<GameSessionPlayer>
     override val state: SessionState.Game
@@ -146,11 +154,39 @@ interface SessionChat {
 @Serializable
 value class SessionChatMessageId(val value: String)
 
-interface SessionChatMessage {
+sealed interface SessionChatMessage {
     val id: SessionChatMessageId
-    val content: String
     val timestamp: Instant
-    val author: SessionChatParticipant
+
+    data class Text(
+        override val id: SessionChatMessageId,
+        override val timestamp: Instant,
+        val content: String,
+        val author: SessionChatParticipant,
+    ) : SessionChatMessage
+
+    data class System(
+        override val id: SessionChatMessageId,
+        override val timestamp: Instant,
+        val event: SessionChatSystemEvent,
+    ) : SessionChatMessage
+}
+
+sealed interface SessionChatSystemEvent {
+    data class DrawOffer(
+        val offeringPlayer: GameSessionPlayer,
+        val status: SessionChatDrawOfferStatus,
+    ) : SessionChatSystemEvent
+
+    data class GameEnded(val result: GameResult) : SessionChatSystemEvent
+}
+
+enum class SessionChatDrawOfferStatus {
+    Pending,
+    Accepted,
+    Declined,
+    Cancelled,
+    Ended,
 }
 
 @JvmInline

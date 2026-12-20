@@ -126,8 +126,17 @@ sealed interface SessionStateDto {
     @SerialName("in-game")
     data class InGame(
         val currentTurn: SessionTurnDto,
+        val canAbort: Boolean,
+        val canOfferDraw: Boolean,
+        val drawOffer: DrawOfferDto?,
     ) : Game
 }
+
+@Serializable
+data class DrawOfferDto(
+    val offeringPlayerId: PlayerId,
+    val timestamp: Instant,
+)
 
 @Serializable
 data class SessionTurnDto(
@@ -163,6 +172,14 @@ data class SessionSocketGameActionRequest(val id: SessionId, val action: GameReq
         @Serializable
         @SerialName("place-tile")
         data class PlaceTile(val coordinate: CellCoordinate) : GameRequestAction
+
+        @Serializable
+        @SerialName("request-draw")
+        data object RequestDraw : GameRequestAction
+
+        @Serializable
+        @SerialName("decline-draw")
+        data object DeclineDraw : GameRequestAction
 
         @Serializable
         @SerialName("surrender")

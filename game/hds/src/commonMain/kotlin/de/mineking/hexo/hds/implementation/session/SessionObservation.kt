@@ -1,10 +1,17 @@
 package de.mineking.hexo.hds.implementation.session
 
+import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.game.PlayerId
+import de.mineking.hexo.game.model.session.SessionChatDrawOfferStatus
+import de.mineking.hexo.game.model.session.SessionChatMessageId
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.session.SessionNotFoundError
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
 import de.mineking.hexo.game.model.session.SessionQueryError
 import de.mineking.hexo.hds.implementation.HdsApiClient
+import de.mineking.hexo.hds.implementation.Instant
+import de.mineking.hexo.hds.implementation.game.GameFinishReasonDto
+import de.mineking.hexo.hds.implementation.game.GameResultDto
 import de.mineking.hexo.hds.implementation.socket.HdsSocketRequest
 import de.mineking.hexo.hds.implementation.socket.SessionWatchStarted
 import de.mineking.hexo.utils.types.EntityState
@@ -12,12 +19,40 @@ import de.mineking.hexo.utils.types.ObservationUpdate
 import de.mineking.hexo.utils.types.SharedEntityObservation
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CompletableDeferred
+import kotlin.time.Clock
 
 private val logger = KotlinLogging.logger {}
 
 internal data class SessionSnapshot(val dto: SessionDto, val gameState: SessionGameStateDto)
 
-/** Owns HDS snapshots and protocol handling; the shared observation manages watch lifetime. */
+internal sealed interface HdsSessionChatSystemMessage {
+    val id: SessionChatMessageId
+    val timestamp: Instant
+
+    data class DrawOffer(
+        override val id: SessionChatMessageId,
+        override val timestamp: Instant,
+        val offeringPlayerId: PlayerId,
+        val status: SessionChatDrawOfferStatus,
+    ) : HdsSessionChatSystemMessage
+
+    data class GameEnded(
+        override val id: SessionChatMessageId,
+        override val timestamp: Instant,
+        val result: GameResultDto,
+    ) : HdsSessionChatSystemMessage
+}
+
+// HDS snapshots omit offer timestamps, so keep the active chat event with its opening move count.
+private data class PendingDrawOffer(
+    val message: HdsSessionChatSystemMessage.DrawOffer,
+    val moveCount: Int,
+)
+
+private fun SessionDto.isObservationClosed() =
+    players.none { it.connectionStatus == SessionPlayerConnectionStatus.Connected } &&
+        (tournament == null || state is SessionStateDto.Finished)
+
 internal class SessionObservation(
     private val client: HdsApiClient,
     private val id: SessionId,
@@ -28,22 +63,18 @@ internal class SessionObservation(
     private var lastData: ObservedSessionImpl? = null
     private var pendingResponse: CompletableDeferred<Unit>? = null
     private var snapshotConnection: Long? = null
+    private var pendingDrawOffer: PendingDrawOffer? = null
+    private var lastDrawRequestAvailableAfterTurn: Int? = null
+    private val systemMessages = mutableListOf<HdsSessionChatSystemMessage>()
+    private var lastFinishedGameId: GameId? = null
+    private var nextSystemMessageId = 0
 
     private val observation = SharedEntityObservation<ObservedSessionImpl, SessionQueryError>(
         scope = client.coroutineScope,
         connections = { client.client.awaitSocketClient().readyConnections },
         isConnected = socket::isInitialized,
         watch = { _, _ -> requestSnapshot() },
-        unwatch = {
-            snapshotConnection = null
-            pendingResponse?.cancel()
-            pendingResponse = null
-            try {
-                socket.request(HdsSocketRequest.UnwatchSession(id))
-            } catch (cause: IllegalStateException) {
-                logger.warn(cause) { "Could not enqueue unwatch for session ${id.value}" }
-            }
-        },
+        unwatch = ::unwatch,
         onClosed = { onClosed(this) },
     )
 
@@ -79,10 +110,9 @@ internal class SessionObservation(
         }
     }
 
-    // Called under the observation's lock; transient transport states never discard these snapshots.
+    // Called while the shared observation serializes updates; transient transport states retain snapshots.
     private fun reduce(snapshot: SessionSnapshot): ObservationUpdate<ObservedSessionImpl, SessionQueryError> {
-        val closed = snapshot.dto.players.none { it.connectionStatus == SessionPlayerConnectionStatus.Connected } &&
-            (snapshot.dto.tournament == null || snapshot.dto.state is SessionStateDto.Finished)
+        val closed = snapshot.dto.isObservationClosed()
         val session = if (closed) {
             terminalSessionOrNull { createSession(snapshot) } ?: lastData
         } else {
@@ -96,9 +126,94 @@ internal class SessionObservation(
         )
     }
 
-    private fun createSession(snapshot: SessionSnapshot) = ObservedSessionImpl.of(client, snapshot.dto, snapshot.gameState)
+    private fun createSession(snapshot: SessionSnapshot): ObservedSessionImpl {
+        when (val state = snapshot.dto.state) {
+            is SessionStateDto.Lobby -> {
+                resolveDrawOffer(SessionChatDrawOfferStatus.Ended)
+                lastDrawRequestAvailableAfterTurn = null
+            }
+            is SessionStateDto.InGame -> updateDrawOffer(state, snapshot.gameState)
+            is SessionStateDto.Finished -> {
+                val drawStatus = when {
+                    state.finishReason == GameFinishReasonDto.DrawAgreement -> SessionChatDrawOfferStatus.Accepted
+                    pendingDrawOffer?.let { snapshot.gameState.cells.orEmpty().size > it.moveCount } == true ->
+                        SessionChatDrawOfferStatus.Cancelled
+                    else -> SessionChatDrawOfferStatus.Ended
+                }
+                resolveDrawOffer(drawStatus)
+                if (state.gameId != lastFinishedGameId) {
+                    appendSystemMessage(
+                        HdsSessionChatSystemMessage.GameEnded(
+                            id = newSystemMessageId(),
+                            timestamp = snapshot.gameState.receivedAt,
+                            result = GameResultDto(
+                                winningPlayerId = state.winningPlayerId,
+                                abortedByPlayerId = state.abortedByPlayerId,
+                                duration = state.finishedAt - state.startedAt,
+                                reason = state.finishReason,
+                            ),
+                        ),
+                    )
+                    lastFinishedGameId = state.gameId
+                }
+            }
+        }
+        return ObservedSessionImpl.of(
+            client,
+            snapshot.dto,
+            snapshot.gameState,
+            pendingDrawOffer?.message?.timestamp,
+            systemMessages.toList(),
+        )
+    }
 
-    // Called under the observation's ownership lock, before any acknowledgement can arrive.
+    private fun updateDrawOffer(state: SessionStateDto.InGame, gameState: SessionGameStateDto) {
+        val requesterId = state.drawRequesterPlayerId
+        val activeOffer = pendingDrawOffer
+        if (requesterId == null) {
+            val previousCooldown = lastDrawRequestAvailableAfterTurn
+            val declined = activeOffer != null && previousCooldown != null &&
+                state.drawRequestAvailableAfterTurn > previousCooldown
+            val cancelledByMove = activeOffer != null &&
+                gameState.cells.orEmpty().size > activeOffer.moveCount
+            val status = when {
+                declined -> SessionChatDrawOfferStatus.Declined
+                cancelledByMove -> SessionChatDrawOfferStatus.Cancelled
+                else -> SessionChatDrawOfferStatus.Ended
+            }
+            resolveDrawOffer(status)
+            lastDrawRequestAvailableAfterTurn = state.drawRequestAvailableAfterTurn
+            return
+        }
+
+        if (requesterId != activeOffer?.message?.offeringPlayerId) {
+            resolveDrawOffer(SessionChatDrawOfferStatus.Ended)
+            val message = HdsSessionChatSystemMessage.DrawOffer(
+                id = newSystemMessageId(),
+                timestamp = Clock.System.now(),
+                offeringPlayerId = requesterId,
+                status = SessionChatDrawOfferStatus.Pending,
+            )
+            appendSystemMessage(message)
+            pendingDrawOffer = PendingDrawOffer(message, gameState.cells.orEmpty().size)
+        }
+        lastDrawRequestAvailableAfterTurn = state.drawRequestAvailableAfterTurn
+    }
+
+    private fun resolveDrawOffer(status: SessionChatDrawOfferStatus) {
+        val activeOffer = pendingDrawOffer ?: return
+        val index = systemMessages.indexOfFirst { it.id == activeOffer.message.id }
+        if (index >= 0) systemMessages[index] = activeOffer.message.copy(status = status)
+        pendingDrawOffer = null
+    }
+
+    private fun newSystemMessageId() = SessionChatMessageId("hds-system-${nextSystemMessageId++}")
+
+    private fun appendSystemMessage(message: HdsSessionChatSystemMessage) {
+        systemMessages += message
+        if (systemMessages.size > 100) systemMessages.removeAt(0)
+    }
+
     private fun requestSnapshot(): CompletableDeferred<Unit> {
         val response = CompletableDeferred<Unit>()
         pendingResponse = response
@@ -110,5 +225,17 @@ internal class SessionObservation(
             throw cause
         }
         return response
+    }
+
+    private fun unwatch(generation: Long) {
+        snapshotConnection = null
+        pendingResponse?.cancel()
+        pendingResponse = null
+        if (!socket.isInitialized(generation)) return
+        try {
+            socket.request(HdsSocketRequest.UnwatchSession(id))
+        } catch (cause: IllegalStateException) {
+            logger.warn(cause) { "Could not enqueue unwatch for session ${id.value}" }
+        }
     }
 }

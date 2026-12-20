@@ -14,18 +14,28 @@ import com.varabyte.kobweb.compose.ui.attrsModifier
 import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideEye
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideEyeOff
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideHandshake
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideLoaderCircle
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideMessageSquareText
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideSendHorizontal
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideX
+import de.mineking.hexo.game.model.game.GameFinishReason
+import de.mineking.hexo.game.model.game.GameResult
+import de.mineking.hexo.game.model.profile.ProfileSnapshot
+import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.SESSION_CHAT_MAX_MESSAGE_LENGTH
+import de.mineking.hexo.game.model.session.SessionChatDrawOfferStatus
 import de.mineking.hexo.game.model.session.SessionChatMessage
 import de.mineking.hexo.game.model.session.SessionChatParticipantType
+import de.mineking.hexo.game.model.session.SessionChatSystemEvent
 import de.mineking.hexo.web.audio.SoundEffect
 import de.mineking.hexo.web.board.BoardActionButton
+import de.mineking.hexo.web.board.DrawAction
 import de.mineking.hexo.web.board.GamePlayer
+import de.mineking.hexo.web.board.JoinedGameController
 import de.mineking.hexo.web.board.PlayerName
 import de.mineking.hexo.web.components.ActionButton
+import de.mineking.hexo.web.components.ButtonSize
 import de.mineking.hexo.web.components.ButtonStyle
 import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.PlayerYouBadge
@@ -47,9 +57,10 @@ import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import org.w3c.dom.HTMLDivElement
 import kotlin.js.Date
+import kotlin.time.Instant
 
 @Composable
-internal fun SessionChatButton(controller: SessionChatController) {
+internal fun SessionChatButton(controller: SessionChatController, gameController: JoinedGameController? = null) {
     val unreadCount = controller.unreadCount
     val previousUnreadCount = rememberPrevious(controller, unreadCount)
     val soundPlayer = rememberSoundPlayer()
@@ -81,7 +92,7 @@ internal fun SessionChatButton(controller: SessionChatController) {
         )
         ChatMessages(controller)
         if (!controller.isReadOnly) {
-            ChatMessageForm(controller)
+            ChatMessageForm(controller, gameController)
         } else {
             P({ classes("shrink-0", "border-t", "border-white/5", "bg-slate-800/40", "px-4", "py-3", "text-xs", "text-slate-400") }) {
                 Text("This chat is read-only.")
@@ -118,7 +129,11 @@ private fun ChatToggleButton(open: Boolean, unreadCount: Int, onClick: () -> Uni
 }
 
 @Composable
-private fun ChatHeader(showSpectators: Boolean, onToggleSpectators: () -> Unit, onClose: () -> Unit) {
+private fun ChatHeader(
+    showSpectators: Boolean,
+    onToggleSpectators: () -> Unit,
+    onClose: () -> Unit,
+) {
     Div({
         classes("flex", "shrink-0", "items-center", "gap-3", "border-b", "border-white/5", "bg-slate-800/60", "px-4", "py-2")
     }) {
@@ -193,52 +208,170 @@ private fun ChatMessages(controller: SessionChatController) {
                 }
             }
         }
-        controller.messageGroups.forEach { group ->
-            val first = group.first()
-            key(first.id) { ChatMessageGroup(group, controller.isYou(first)) }
+        controller.timelineItems.forEach { item ->
+            key(item.key) {
+                when (item) {
+                    is SessionChatTimelineItem.TextGroup -> ChatMessageGroup(item.group, item.isYou)
+                    is SessionChatTimelineItem.System -> when (val event = item.message.event) {
+                        is SessionChatSystemEvent.DrawOffer -> ChatDrawNotice(item.message, event, controller)
+                        is SessionChatSystemEvent.GameEnded -> ChatGameEnded(event.result)
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ChatMessageGroup(messages: List<SessionChatMessage>, isYou: Boolean) {
+private fun ChatMessageGroup(messages: List<SessionChatMessage.Text>, isYou: Boolean) {
     val message = messages.first()
-    val spectator = message.author.type is SessionChatParticipantType.Spectator
     val profile = message.author.profile
+    val player = (message.author.type as? SessionChatParticipantType.Player)?.let {
+        GamePlayer(profile.displayName, it.player.color)
+    }
+    ChatMessageLayout(profile, player, isYou, message.timestamp, dimmed = message.author.type is SessionChatParticipantType.Spectator) {
+        Div({ classes("space-y-0.5") }) {
+            messages.forEach { entry ->
+                key(entry.id) {
+                    P({ classes("whitespace-pre-wrap", "wrap-anywhere", "text-slate-300") }) { Text(entry.content) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatMessageLayout(
+    profile: ProfileSnapshot,
+    player: GamePlayer?,
+    isYou: Boolean,
+    timestamp: Instant,
+    dimmed: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     Div({
         classes("flex", "min-w-0", "items-start", "gap-3", "text-sm")
-        if (spectator) classes("opacity-60")
+        if (dimmed) classes("opacity-60")
     }) {
         Img(profile.avatarUrl ?: "https://cdn.discordapp.com/embed/avatars/1.png", "") {
             classes("size-9", "shrink-0", "rounded-full", "object-cover")
         }
         Div({ classes("min-w-0", "flex-1") }) {
             Div({ classes("flex", "flex-wrap", "items-baseline", "gap-x-2") }) {
-                when (val type = message.author.type) {
-                    is SessionChatParticipantType.Player -> {
-                        PlayerName(GamePlayer(profile.displayName, type.player.color), colorAfter = true) {
-                            classes("font-semibold", "text-slate-100")
-                        }
-                    }
-                    SessionChatParticipantType.Spectator -> {
-                        Span({ classes("font-semibold", "text-slate-100", "wrap-anywhere") }) {
-                            Text(profile.displayName)
-                        }
-                    }
+                if (player != null) {
+                    PlayerName(player, colorAfter = true) { classes("font-semibold", "text-slate-100") }
+                } else {
+                    Span({ classes("font-semibold", "text-slate-100", "wrap-anywhere") }) { Text(profile.displayName) }
                 }
                 if (isYou) PlayerYouBadge()
                 Span({ classes("text-[10px]", "text-slate-400") }) {
-                    Text(Date(message.timestamp.toEpochMilliseconds().toDouble()).toLocaleTimeString())
+                    Text(Date(timestamp.toEpochMilliseconds().toDouble()).toLocaleTimeString())
                 }
             }
-            Div({ classes("space-y-0.5") }) {
-                messages.forEach { entry ->
-                    key(entry.id) {
-                        P({ classes("whitespace-pre-wrap", "wrap-anywhere", "text-slate-300") }) { Text(entry.content) }
-                    }
-                }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun ChatDrawNotice(
+    message: SessionChatMessage.System,
+    notice: SessionChatSystemEvent.DrawOffer,
+    controller: SessionChatController,
+) {
+    val scope = rememberCoroutineScope()
+    val enabled = controller.canRespondToDraw(message) && !controller.isResolvingDraw(message)
+    val profile = notice.offeringPlayer.profile
+    ChatMessageLayout(
+        profile = profile,
+        player = GamePlayer(profile.displayName, notice.offeringPlayer.color),
+        isYou = controller.isYou(message),
+        timestamp = message.timestamp,
+    ) {
+        Div({ classes("mt-2", "rounded-lg", "border", "border-white/10", "bg-slate-800/70", "p-3") }) {
+            Div({ classes("text-sm", "font-medium", "text-slate-100") }) {
+                Text(
+                    when (notice.status) {
+                        SessionChatDrawOfferStatus.Pending -> "Draw offered"
+                        SessionChatDrawOfferStatus.Accepted -> "Draw offer accepted"
+                        SessionChatDrawOfferStatus.Declined -> "Draw offer declined"
+                        SessionChatDrawOfferStatus.Cancelled -> "Draw offer cancelled"
+                        SessionChatDrawOfferStatus.Ended -> "Draw offer ended"
+                    },
+                )
+            }
+            Div({ classes("mt-1", "text-xs", "text-slate-400") }) {
+                Text(notice.status.description(enabled))
+            }
+            Div({ classes("mt-3", "grid", "w-full", "grid-cols-2", "gap-2") }) {
+                ActionButton(
+                    tooltip = "Accept draw",
+                    color = Color.Emerald,
+                    style = ButtonStyle.Solid,
+                    enabled = enabled,
+                    attrs = {
+                        classes(
+                            "w-full", "justify-center", "py-1.5!", "border-emerald-400/70!", "bg-emerald-400!",
+                            "not-disabled:hover:bg-emerald-300!",
+                        )
+                    },
+                    onClick = { scope.launch { controller.respondToDraw(message, accept = true) } },
+                ) { Text("Accept") }
+                ActionButton(
+                    tooltip = "Decline draw",
+                    color = Color.Rose,
+                    style = ButtonStyle.Solid,
+                    enabled = enabled,
+                    attrs = { classes("w-full", "justify-center", "py-1.5!") },
+                    onClick = { scope.launch { controller.respondToDraw(message, accept = false) } },
+                ) { Text("Decline") }
+            }
+            controller.drawError(message)?.let { text ->
+                P({ classes("mt-2", "text-xs", "text-rose-300") }) { Text(text) }
             }
         }
+    }
+}
+
+private fun SessionChatDrawOfferStatus.description(canRespond: Boolean): String = when (this) {
+    SessionChatDrawOfferStatus.Pending -> if (canRespond) {
+        "Choose whether to accept or decline."
+    } else {
+        "Waiting for the other player to respond."
+    }
+    SessionChatDrawOfferStatus.Accepted -> "The game ended in a draw."
+    SessionChatDrawOfferStatus.Declined -> "You can make another offer after the seven-turn cooldown."
+    SessionChatDrawOfferStatus.Cancelled -> "The offer was withdrawn after a move."
+    SessionChatDrawOfferStatus.Ended -> "The offer ended with the game."
+}
+
+@Composable
+private fun ChatGameEnded(result: GameResult) {
+    Div({ classes("flex", "items-center", "gap-3", "py-2") }) {
+        Div({
+            classes("h-px", "flex-1", "bg-slate-700")
+            attr("role", "separator")
+        }) {}
+        Span({ classes("shrink-0", "text-xs", "text-slate-400") }) {
+            val winner = result.winner
+            when {
+                winner is GameSessionPlayer -> {
+                    PlayerName(GamePlayer(winner.profile.displayName, winner.color)) {
+                        classes("font-semibold", "text-slate-200")
+                    }
+                    Text(" won")
+                }
+                winner != null -> Text("A player won")
+                result.reason == GameFinishReason.DrawAgreement -> Text("Draw agreed")
+                result.reason is GameFinishReason.Aborted -> Text("Game aborted")
+                result.reason == GameFinishReason.Terminated -> Text("Game ended")
+                else -> Text("Game ended")
+            }
+        }
+        Div({
+            classes("h-px", "flex-1", "bg-slate-700")
+            attr("role", "separator")
+        }) {}
     }
 }
 
@@ -265,7 +398,32 @@ private fun ChatSendButton(controller: SessionChatController) {
 }
 
 @Composable
-private fun ChatMessageForm(controller: SessionChatController) {
+private fun DrawOfferButton(controller: JoinedGameController) {
+    val state = controller.state
+    val action = state.drawAction ?: return
+    val pending = action == DrawAction.Pending
+    ActionButton(
+        tooltip = when {
+            pending -> "Your draw offer is pending"
+            !state.canRequestDraw -> "You can offer another draw after the cooldown"
+            else -> "Offer a draw"
+        },
+        size = ButtonSize.Small,
+        color = if (pending) Color.Neutral else Color.Sky,
+        style = ButtonStyle.Solid,
+        enabled = !pending && !state.pending && state.canRequestDraw,
+        attrs = {
+            type(ButtonType.Button)
+            classes("p-1.5!")
+        },
+        onClick = controller::offerDraw,
+    ) {
+        LucideHandshake(Modifier.ariaHidden().attrsModifier { classes("size-3.5") })
+    }
+}
+
+@Composable
+private fun ChatMessageForm(controller: SessionChatController, gameController: JoinedGameController?) {
     val scope = rememberCoroutineScope()
     Form(attrs = {
         classes("flex", "shrink-0", "flex-col", "gap-2", "p-3")
@@ -291,6 +449,7 @@ private fun ChatMessageForm(controller: SessionChatController) {
                     attr("maxlength", SESSION_CHAT_MAX_MESSAGE_LENGTH.toString())
                 },
             )
+            gameController?.let { DrawOfferButton(it) }
             ChatSendButton(controller)
         }
         controller.error?.let { error ->

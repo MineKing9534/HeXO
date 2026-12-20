@@ -26,6 +26,7 @@ import de.mineking.hexo.web.audio.SoundEffect
 import de.mineking.hexo.web.board.GameBoardPane
 import de.mineking.hexo.web.board.GameBoardViewManager
 import de.mineking.hexo.web.board.JoinedGameBoardPane
+import de.mineking.hexo.web.board.JoinedGameController
 import de.mineking.hexo.web.board.rememberGameBoardViewManager
 import de.mineking.hexo.web.components.BackLink
 import de.mineking.hexo.web.components.LoadingCard
@@ -79,10 +80,10 @@ fun Session(id: SessionId, boardViewManager: GameBoardViewManager) {
             val viewerPlayerId = rememberViewerPlayerId(session.players, (session as? JoinedSession)?.self)
             val chat = session.chat
             val viewerParticipantIds = if (chat != null) rememberViewerChatParticipantIds(chat, viewerPlayerId) else emptySet()
-            SideEffect { chatController.update(chat, viewerParticipantIds) }
+            SideEffect { chatController.update(chat, viewerParticipantIds, session, viewerPlayerId) }
             SessionSounds(session, viewerPlayerId)
-            SessionBoardPane(session, boardViewManager, viewerPlayerId) {
-                if (chat != null) SessionChatButton(chatController)
+            SessionBoardPane(session, boardViewManager, viewerPlayerId) { gameController ->
+                if (chat != null) SessionChatButton(chatController, gameController)
             }
         }
     }
@@ -93,7 +94,7 @@ private fun SessionBoardPane(
     session: LiveSession,
     boardViewManager: GameBoardViewManager,
     viewerPlayerId: PlayerId?,
-    toolbarContent: @Composable () -> Unit,
+    toolbarContent: @Composable (JoinedGameController?) -> Unit,
 ) {
     Div({ classes("flex", "min-h-0", "min-w-0", "flex-1", "flex-col", "gap-3", "overflow-hidden") }) {
         when (session) {
@@ -101,7 +102,9 @@ private fun SessionBoardPane(
                 val state = session.state
                 if (session is JoinedGameSession) {
                     key(session.game.id, session.game.startedAt) {
-                        JoinedGameBoardPane(session, boardViewManager, viewerPlayerId, toolbarContent)
+                        JoinedGameBoardPane(session, boardViewManager, viewerPlayerId) { gameController ->
+                            toolbarContent(gameController)
+                        }
                     }
                 } else {
                     GameBoardPane(
@@ -109,14 +112,14 @@ private fun SessionBoardPane(
                         isLive = state is SessionState.InGame,
                         boardViewManager = boardViewManager,
                         viewerPlayerId = viewerPlayerId,
-                        toolbarContent = toolbarContent,
+                        toolbarContent = { toolbarContent(null) },
                     )
                 }
                 if (state is SessionState.Detailed.Finished) SessionFinishedOverlay(session, state, viewerPlayerId)
             }
             else -> {
                 LobbyOverlay(session, viewerPlayerId)
-                Div({ classes("flex", "shrink-0", "justify-end", "p-3") }) { toolbarContent() }
+                Div({ classes("flex", "shrink-0", "justify-end", "p-3") }) { toolbarContent(null) }
             }
         }
     }

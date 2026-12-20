@@ -9,6 +9,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionSocketRequest
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.session.AbortError
+import de.mineking.hexo.game.model.session.DrawAgreementError
 import de.mineking.hexo.game.model.session.JoinableSession
 import de.mineking.hexo.game.model.session.JoinedGameSession
 import de.mineking.hexo.game.model.session.JoinedSession
@@ -117,6 +118,18 @@ private class JoinedInGameStateImpl(
             SessionSocketGameActionRequest.GameRequestAction.Abort,
         ).resultOrThrow()
     }
+
+    override suspend fun requestDraw(): Result<Unit, DrawAgreementError> = drawAction(
+        SessionSocketGameActionRequest.GameRequestAction.RequestDraw,
+    )
+
+    override suspend fun declineDraw(): Result<Unit, DrawAgreementError> = drawAction(
+        SessionSocketGameActionRequest.GameRequestAction.DeclineDraw,
+    )
+
+    private suspend fun drawAction(
+        action: SessionSocketGameActionRequest.GameRequestAction,
+    ) = session.request<GameActionResponse<Unit, DrawAgreementError>>(action).resultOrThrow()
 }
 
 private class JoinedFinishedStateImpl(

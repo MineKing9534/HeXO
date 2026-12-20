@@ -6,6 +6,7 @@ import de.mineking.hexo.game.implementation.protocol.GameMoveDto
 import de.mineking.hexo.game.implementation.protocol.GameStateDto
 import de.mineking.hexo.game.implementation.protocol.PlayerClockDto
 import de.mineking.hexo.game.implementation.protocol.ProfileReferenceDto
+import de.mineking.hexo.game.implementation.protocol.SessionChatDrawOfferStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerConnectionStatusDto
@@ -23,6 +24,7 @@ import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.game.model.session.CannotSendMessageError
 import de.mineking.hexo.game.model.session.JoinSessionError
 import de.mineking.hexo.game.model.session.NoEmptySeatError
+import de.mineking.hexo.game.model.session.SessionChatMessageId
 import de.mineking.hexo.game.model.session.SessionCreation
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.session.SessionNotFoundError
@@ -73,6 +75,13 @@ internal class ServerSession(
     }
 
     context(_: LockContext)
+    fun addDrawOfferMessage(playerId: PlayerId, timestamp: Instant) = chat.addDrawOffer(playerId, timestamp)
+
+    context(_: LockContext)
+    fun resolveDrawOfferMessage(id: SessionChatMessageId, status: SessionChatDrawOfferStatusDto) =
+        chat.resolveDrawOffer(id, status)
+
+    context(_: LockContext)
     fun startNewGame() {
         if (closed) throw InvalidSessionStateException()
 
@@ -92,6 +101,8 @@ internal class ServerSession(
         )
 
         currentState.stop()
+        currentState.resolveDrawOffer(reason)
+        chat.addGameEnded(result.toDto(), clock.now())
 
         state = ServerSessionState.Finished(this, currentState.position, currentState.clock, result)
         onChanged()
