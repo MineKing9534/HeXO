@@ -35,7 +35,7 @@ interface ProfileRepository : EntityRepository<Profile, ProfileId> {
 }
 
 suspend fun ProfileRepository.getProfileByName(name: String) = getProfile(ProfileIdentifier.Name(name))
-suspend fun ProfileRepository.getProfileStatisticsByName(name: String) = getProfileStatistics(ProfileIdentifier.Name(name))
+suspend fun ProfileRepository.getProfileByDiscord(id: DiscordUserId) = getProfile(ProfileIdentifier.Discord(id))
 
 operator fun ProfileRepository.plus(other: ProfileRepository) = object : ProfileRepository {
     override val url = this@plus.url

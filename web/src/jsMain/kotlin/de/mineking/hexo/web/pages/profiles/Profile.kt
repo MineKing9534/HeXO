@@ -19,10 +19,10 @@ import de.mineking.hexo.game.model.DataProvider
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.profile.Profile
 import de.mineking.hexo.game.model.profile.ProfileId
-import de.mineking.hexo.game.model.profile.ProfileIdentifier
 import de.mineking.hexo.game.model.profile.ProfileQueryError
 import de.mineking.hexo.game.model.profile.ProfileRepository
 import de.mineking.hexo.game.model.profile.ProfileWithStatistics
+import de.mineking.hexo.game.model.profile.getProfileByName
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.utils.types.loadResult
 import de.mineking.hexo.utils.types.loadValue
@@ -152,7 +152,7 @@ private fun OtherProviderProfileLink(profile: Profile, repository: ProfileReposi
     }
     LaunchedEffect(profile.id, profile.displayName, repository) {
         matchingProfile = loadValue {
-            repository.getProfile(ProfileIdentifier.Name(profile.displayName))
+            repository.getProfileByName(profile.displayName)
                 .orNull()
         }
     }

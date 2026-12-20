@@ -16,7 +16,7 @@ import de.mineking.hexo.discord.bot.HeXODiscordBot
 import de.mineking.hexo.discord.bot.throwValidationError
 import de.mineking.hexo.discord.bot.userId
 import de.mineking.hexo.game.model.profile.ProfileId
-import de.mineking.hexo.game.model.profile.ProfileIdentifier
+import de.mineking.hexo.game.model.profile.getProfileByDiscord
 import de.mineking.hexo.game.model.profile.getProfileByName
 import de.mineking.hexo.utils.types.map
 import de.mineking.hexo.utils.types.orElse
@@ -26,7 +26,7 @@ fun CommandRegistrationScope.profileCommand(profileMenu: MessageMenu<ProfileId>)
     slashCommand("profile", localized { description() }) {
         val profile = profileIdOption("name", localized { optionDescription() }, optional {
             context.main.repositories.profileRepository
-                .getProfile(ProfileIdentifier.Discord(interaction.user.userId))
+                .getProfileByDiscord(interaction.user.userId)
                 .orElse { bind().profileNotLinked().throwValidationError() }
                 .id
         })

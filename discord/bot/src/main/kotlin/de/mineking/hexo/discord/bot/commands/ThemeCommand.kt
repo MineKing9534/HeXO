@@ -362,7 +362,7 @@ private fun ComponentScope<TextInput>.percentageInput(
             val percent = text.toDoubleOrNull()
             if (percent == null || percent !in 0.0..100.0) {
                 localization.editErrorInvalidValue().throwValidationError(
-                    InvalidValueParameter(property, localization.editInvalidOpacityMessage())
+                    InvalidValueParameter(property, localization.editInvalidOpacityMessage()),
                 )
             }
             percent

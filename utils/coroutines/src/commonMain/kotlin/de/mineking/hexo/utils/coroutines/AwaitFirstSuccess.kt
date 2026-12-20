@@ -21,6 +21,10 @@ private suspend fun <T> captureRequest(
 
 suspend fun <T, E : IError> awaitFirstSuccess(
     vararg operations: suspend () -> Result<T, E>,
+) = awaitFirstSuccess(operations.toList())
+
+suspend fun <T, E : IError> awaitFirstSuccess(
+    operations: Collection<suspend () -> Result<T, E>>,
 ): Result<T, E> = coroutineScope {
     require(operations.isNotEmpty()) { "At least one operation is required" }
 
