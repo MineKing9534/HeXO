@@ -18,6 +18,7 @@ import kotlin.coroutines.CoroutineContext
 @PublishedApi
 internal const val DEFAULT_PATH = "socket.io/"
 
+@IgnorableReturnValue
 @OptIn(InternalSerializationApi::class)
 inline fun <reified Incoming : Any, Outgoing : Any> Route.socketIO(
     path: String = DEFAULT_PATH,
@@ -28,12 +29,13 @@ inline fun <reified Incoming : Any, Outgoing : Any> Route.socketIO(
     configure = configure,
 )
 
+@IgnorableReturnValue
 @OptIn(InternalSerializationApi::class)
 fun <Incoming : Any, Outgoing : Any> Route.socketIO(
     incomingSerializer: SealedClassSerializer<Incoming>,
     path: String = DEFAULT_PATH,
     configure: SocketIOConfig<Incoming, Outgoing>.() -> Unit,
-) {
+): SocketIOConfig<Incoming, Outgoing> {
     val socketIO = application.plugin(SocketIO)
     val (engine, server) = socketIO.createServer()
 
@@ -42,6 +44,8 @@ fun <Incoming : Any, Outgoing : Any> Route.socketIO(
     config.configure()
 
     socketIOTransport(path, socketIO, engine)
+
+    return config
 }
 
 class SocketIOSession<Incoming : Any, Outgoing : Any>(
@@ -51,6 +55,7 @@ class SocketIOSession<Incoming : Any, Outgoing : Any>(
     coroutineContext: CoroutineContext,
 ) : Socket<Incoming, Outgoing>(socket, incoming, format, coroutineContext)
 
+@IgnorableReturnValue
 @OptIn(InternalSerializationApi::class)
 inline fun <reified Incoming : Any, Outgoing : Any> Route.socketIOSession(
     path: String = DEFAULT_PATH,
@@ -61,17 +66,20 @@ inline fun <reified Incoming : Any, Outgoing : Any> Route.socketIOSession(
     handler = handler,
 )
 
+@IgnorableReturnValue
 @OptIn(InternalSerializationApi::class)
 fun <Incoming : Any, Outgoing : Any> Route.socketIOSession(
     incomingSerializer: SealedClassSerializer<Incoming>,
     path: String = DEFAULT_PATH,
     handler: suspend SocketIOSession<Incoming, Outgoing>.() -> Unit,
-) {
-    socketIO<Incoming, Outgoing>(incomingSerializer, path) {
-        useIncoming = true
-        onConnect {
+) = socketIO<Incoming, Outgoing>(incomingSerializer, path) {
+    useIncoming = true
+    onConnect {
+        try {
             val session = SocketIOSession<Incoming, Outgoing>(socket, incoming, format, coroutineContext)
             handler(session)
+        } finally {
+            disconnect()
         }
     }
 }

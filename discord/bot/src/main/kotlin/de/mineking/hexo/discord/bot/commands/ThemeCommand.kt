@@ -36,7 +36,7 @@ import de.mineking.discord.menu.state.ref
 import de.mineking.discord.menu.state.state
 import de.mineking.discord.menu.submodal
 import de.mineking.hexo.board.InternalBoardApi
-import de.mineking.hexo.board.focusWinningRows
+import de.mineking.hexo.board.focusWinningLines
 import de.mineking.hexo.board.mutable
 import de.mineking.hexo.board.parse.notation.CombinedNotationParser
 import de.mineking.hexo.board.render.image.theme.BaseTheme
@@ -76,7 +76,7 @@ private val DEMO_BOARD = completeImmediately {
         """
         5(!)o(!)/-x-(o)x(o)/oo(q7o)o(q3)xo(x)x(x)/x.oo(<2).x/-o(d2)x.x/o.oo(<4o)x[*]o/x.x.(q6x)/-(>6x) || p CCW x A0 B0 o C0 B3.0 x A1 C1.2 o B1.1 C5.1 x B1.0 C1.0 o A4 D1.0 x D3 C1.1 o E3 C2.0 x B1 C2 o D1.2 C5.2 x E4 F5
         """,
-    ).rotate(1).mutable().focusWinningRows()
+    ).rotate(1).mutable().focusWinningLines()
 }
 
 context(context: DiscordToolKitContext<HeXODiscordBot>)

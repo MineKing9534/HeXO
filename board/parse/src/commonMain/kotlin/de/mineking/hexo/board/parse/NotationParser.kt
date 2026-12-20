@@ -7,7 +7,7 @@ import de.mineking.hexo.board.BoardAttribute
 import de.mineking.hexo.board.HexoNotationException
 import de.mineking.hexo.board.HexoNotationFormatException
 import de.mineking.hexo.board.InternalBoardApi
-import de.mineking.hexo.board.focusWinningRows
+import de.mineking.hexo.board.focusWinningLines
 import de.mineking.hexo.board.mutable
 import de.mineking.hexo.board.parse.notation.CombinedNotationParser
 import de.mineking.hexo.board.parse.notation.HTTTXNotationParser
@@ -33,10 +33,10 @@ interface NotationParser {
     }
 }
 
-fun NotationParser.focusWinningRows() = object : NotationParser {
-    override suspend fun parse(notation: String) = this@focusWinningRows.parse(notation)
+fun NotationParser.focusWinningLines() = object : NotationParser {
+    override suspend fun parse(notation: String) = this@focusWinningLines.parse(notation)
         .mutable()
-        .focusWinningRows()
+        .focusWinningLines()
 }
 
 fun NotationParser.allowTurnLabels(marker: String = "#") = object : NotationParser {

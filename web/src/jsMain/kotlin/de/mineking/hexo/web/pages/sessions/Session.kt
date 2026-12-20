@@ -13,8 +13,7 @@ import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
 import com.varabyte.kobweb.core.isExporting
-import de.mineking.hexo.game.model.session.LiveSession
-import de.mineking.hexo.game.model.session.LobbySession
+import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.Session
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.session.SessionState
@@ -26,6 +25,7 @@ import de.mineking.hexo.web.board.rememberGameBoardViewManager
 import de.mineking.hexo.web.components.BackLink
 import de.mineking.hexo.web.components.LoadingCard
 import de.mineking.hexo.web.components.NotFoundCard
+import de.mineking.hexo.web.components.TechnicalErrorCard
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.rememberHdsRepositories
@@ -62,12 +62,13 @@ fun Session(id: SessionId, boardViewManager: GameBoardViewManager) {
     val state by remember(id) { hdsClient.sessionRepository.observeSession(id) }.collectAsState()
     when (val state = state) {
         is EntityState.Loading -> LoadingState()
-        is EntityState.NotFound -> NotFoundState()
+        is EntityState.Error -> NotFoundState()
+        is EntityState.Failed -> TechnicalErrorCard()
         is EntityState.Data -> {
             SessionSounds(state.value)
 
             when (val session = state.value) {
-                is LiveSession -> {
+                is GameSession -> {
                     val state = session.state
 
                     GameBoardPane(
@@ -77,8 +78,7 @@ fun Session(id: SessionId, boardViewManager: GameBoardViewManager) {
                     )
                     if (state is SessionState.Detailed.Finished) SessionFinishedOverlay(session, state)
                 }
-                is LobbySession -> LobbyOverlay(session)
-                else -> ClosedState()
+                else -> LobbyOverlay(session)
             }
         }
     }
@@ -89,7 +89,7 @@ private fun SessionSounds(session: Session) {
     val soundPlayer = rememberSoundPlayer()
     val previousState = rememberPrevious(session.id, session.state)
 
-    if (session is LiveSession) {
+    if (session is GameSession) {
         val previousMoveCount = rememberPrevious(session.id, session.game.moveCount)
 
         LaunchedEffect(session.game.moveCount) {
@@ -119,16 +119,6 @@ private fun NotFoundState() {
     NotFoundCard(
         title = "Session not found",
         description = "This session may have finished, been closed, or the link may be incorrect.",
-    ) {
-        BackLink(AppRoute.SessionList, "Back to lobbies")
-    }
-}
-
-@Composable
-private fun ClosedState() {
-    NotFoundCard(
-        title = "Session closed",
-        description = "This session has been closed and is no longer available.",
     ) {
         BackLink(AppRoute.SessionList, "Back to lobbies")
     }

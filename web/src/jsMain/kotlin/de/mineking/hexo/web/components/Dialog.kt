@@ -1,7 +1,9 @@
 package de.mineking.hexo.web.components
 
 import androidx.compose.runtime.Composable
-import de.mineking.hexo.web.icons.CloseIcon
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideX
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H1
@@ -51,7 +53,7 @@ fun Dialog(
                     )
                     onClick { onClose() }
                 }) {
-                    CloseIcon()
+                    LucideX(Modifier.ariaHidden())
                 }
 
                 Div({ classes("flex", "flex-col", "space-y-2") }) {

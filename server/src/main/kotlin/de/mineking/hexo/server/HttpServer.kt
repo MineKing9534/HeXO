@@ -116,6 +116,13 @@ private fun Application.installErrorHandling() {
             )
         }
 
+        exception<NumberFormatException> { call, cause ->
+            call.respondError(
+                status = HttpStatusCode.BadRequest,
+                message = cause.message ?: "Invalid number",
+            )
+        }
+
         exception<ContentTransformationException> { call, cause ->
             logger.debug(cause) { "Rejected invalid HTTP request" }
             call.respondError(

@@ -1,9 +1,9 @@
 package de.mineking.hexo.game.model.profile
 
 import de.mineking.hexo.discord.core.DiscordUserId
-import de.mineking.hexo.game.model.game.FinishedGame
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.FinishedGameSelector
+import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.utils.types.Entity
 import de.mineking.hexo.utils.types.EntityId
 import de.mineking.hexo.utils.types.EntityNotFoundException
@@ -23,7 +23,7 @@ interface ProfileReference {
     val id: ProfileId
 
     suspend fun retrieve(): ProfileWithStatistics
-    suspend fun retrieveGames(selector: FinishedGameSelector = Selector): QueryResult<FinishedGame>
+    suspend fun retrieveGames(selector: FinishedGameSelector = Selector): QueryResult<FinishedGameSnapshot>
 }
 
 @Suppress("FunctionNaming")
@@ -103,7 +103,7 @@ interface Profile : Entity<ProfileId>, ProfileSnapshot.Identified {
     suspend fun retrieveStatistics(forceUpdate: Boolean = false): ProfileStatistics
     suspend fun withStatistics(forceUpdate: Boolean = false): ProfileWithStatistics
 
-    suspend fun retrieveGames(selector: FinishedGameSelector = Selector): QueryResult<FinishedGame>
+    suspend fun retrieveGames(selector: FinishedGameSelector = Selector): QueryResult<FinishedGameSnapshot>
 }
 
 interface ProfileWithStatistics : Profile {

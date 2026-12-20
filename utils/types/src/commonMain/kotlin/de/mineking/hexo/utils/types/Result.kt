@@ -61,14 +61,14 @@ inline fun <T, E : IError, F : IError> Result<T, E>.mapError(mapper: (E) -> F): 
 fun <T> Result<T, *>.orNull() = orElse { null }
 
 @OptIn(ExperimentalContracts::class)
-inline fun <T> Result<T, *>.orElse(other: () -> T): T {
+inline fun <T, E : IError> Result<T, E>.orElse(other: (E) -> T): T {
     contract {
         callsInPlace(other, InvocationKind.AT_MOST_ONCE)
     }
 
     return when {
         isSuccess() -> this.value
-        else -> other()
+        else -> other(error)
     }
 }
 

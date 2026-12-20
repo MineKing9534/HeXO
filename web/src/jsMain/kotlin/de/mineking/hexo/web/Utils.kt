@@ -19,9 +19,6 @@ import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.web.settings.SettingsKey
 import de.mineking.hexo.web.settings.collectAsState
 import kotlinx.browser.window
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.css.rgba
 import org.w3c.dom.events.EventListener
 import org.w3c.dom.url.URL
@@ -40,41 +37,6 @@ fun <T> rememberPrevious(key: Any?, value: T): T? {
 
 @Composable
 fun <T> rememberPrevious(value: T) = rememberPrevious(Unit, value)
-
-@OptIn(DelicateCoroutinesApi::class)
-@Composable
-fun <T> rememberAsyncResourceState(
-    key: Any?,
-    initialState: T,
-    load: suspend () -> T,
-    dispose: suspend (T) -> Unit,
-): T {
-    var state by remember(key) { mutableStateOf(initialState) }
-
-    DisposableEffect(key) {
-        var disposed = false
-
-        state = initialState
-        val job = GlobalScope.launch {
-            val loadedResource = load()
-            if (disposed) {
-                dispose(loadedResource)
-                return@launch
-            }
-
-            state = loadedResource
-        }
-
-        onDispose {
-            disposed = true
-            job.cancel()
-
-            GlobalScope.launch { dispose(state) }
-        }
-    }
-
-    return state
-}
 
 fun <T> MutableState<T>.interceptSet(handler: MutableState<T>.(T) -> Boolean) = object : MutableState<T> by this {
     override var value: T

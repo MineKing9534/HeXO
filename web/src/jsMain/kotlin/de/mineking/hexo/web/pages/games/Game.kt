@@ -14,17 +14,18 @@ import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
 import com.varabyte.kobweb.core.isExporting
-import de.mineking.hexo.game.model.game.FinishedGameWithPosition
+import de.mineking.hexo.game.model.game.FinishedGame
 import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.game.GameQueryError
 import de.mineking.hexo.utils.types.EntityState
-import de.mineking.hexo.utils.types.map
-import de.mineking.hexo.utils.types.orElse
+import de.mineking.hexo.utils.types.loadResult
 import de.mineking.hexo.web.board.GameBoardPane
 import de.mineking.hexo.web.board.GameBoardViewManager
 import de.mineking.hexo.web.board.rememberGameBoardViewManager
 import de.mineking.hexo.web.components.BackLink
 import de.mineking.hexo.web.components.LoadingCard
 import de.mineking.hexo.web.components.NotFoundCard
+import de.mineking.hexo.web.components.TechnicalErrorCard
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.map
@@ -73,18 +74,17 @@ fun Game(id: GameId, boardViewManager: GameBoardViewManager) {
         return
     }
 
-    var state by remember { mutableStateOf<EntityState<FinishedGameWithPosition>>(EntityState.Loading) }
+    var state by remember { mutableStateOf<EntityState<FinishedGame, GameQueryError>>(EntityState.Loading) }
     LaunchedEffect(id) {
         state = EntityState.Loading
 
-        state = hdsClient.finishedGameRepository.getGame(id)
-            .map { EntityState.Data(it) }
-            .orElse { EntityState.NotFound }
+        state = loadResult { hdsClient.finishedGameRepository.getGame(id) }
     }
 
     when (val state = state) {
         is EntityState.Loading -> LoadingState()
-        is EntityState.NotFound -> NotFoundState()
+        is EntityState.Error -> NotFoundState()
+        is EntityState.Failed -> TechnicalErrorCard()
         is EntityState.Data -> {
             GameBoardPane(state.value, isLive = false, boardViewManager = boardViewManager)
             FinishedGameOverlay(state.value)

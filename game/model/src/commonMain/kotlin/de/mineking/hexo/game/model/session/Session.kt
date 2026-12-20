@@ -1,9 +1,9 @@
 package de.mineking.hexo.game.model.session
 
-import de.mineking.hexo.game.model.LiveDuration
+import de.mineking.hexo.game.model.PlayerClock
+import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameResult
-import de.mineking.hexo.game.model.game.GameWithPosition
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.TournamentMatchSnapshot
 import de.mineking.hexo.utils.types.Entity
@@ -31,18 +31,27 @@ class SessionReference(
 }
 
 sealed interface SessionState {
-    sealed interface Live : Detailed
+    sealed interface Game : Detailed
 
     sealed interface Detailed : SessionState {
-        data class InGame(val currentTurn: SessionTurn) : SessionState.InGame, Live
-        data class Finished(val result: GameResult, val rematchAcceptedPlayers: List<LiveSessionPlayer>) : SessionState.Finished, Live
+        interface InGame : SessionState.InGame, Game {
+            val currentTurn: SessionTurn
+        }
+
+        interface Finished : SessionState.Finished, Game {
+            val result: GameResult
+            val rematchAcceptedPlayers: List<GameSessionPlayer>
+        }
     }
 
-    data object Lobby : Detailed
-    data object Closed : Detailed
+    data object Lobby : JoinedSessionState
 
     sealed interface InGame : SessionState {
-        companion object : InGame
+        fun canAbort(): Boolean
+
+        companion object : InGame {
+            override fun canAbort() = false
+        }
     }
 
     sealed interface Finished : SessionState {
@@ -50,7 +59,22 @@ sealed interface SessionState {
     }
 }
 
-interface Session : Entity<SessionId> {
+interface SessionCreation : Comparable<SessionCreation> {
+    val createdAt: Instant
+    val startedAt: Instant?
+
+    /** Non-started sessions first, then newest-created first within each group. */
+    override fun compareTo(other: SessionCreation) = compareValuesBy(
+        other,
+        this,
+        { !it.hasStarted() },
+        { it.createdAt },
+    )
+}
+
+fun SessionCreation.hasStarted() = startedAt != null
+
+interface SessionSnapshot : Entity<SessionId>, SessionCreation {
     override val id: SessionId
     override val url: String
     val gameOptions: GameOptions
@@ -59,26 +83,19 @@ interface Session : Entity<SessionId> {
     val players: List<SessionPlayer>
     val state: SessionState
 
-    val createdAt: Instant
-    val startedAt: Instant?
+    override val createdAt: Instant
+    override val startedAt: Instant?
 
-    fun observe(): StateFlow<EntityState<Session>>
+    fun observe(): StateFlow<EntityState<Session, SessionQueryError>>
 }
 
-fun Session.hasStarted() = startedAt != null
-
-interface DetailedSession : Session {
+interface Session : SessionSnapshot {
     override val state: SessionState.Detailed
 }
 
-interface LobbySession : DetailedSession {
-    override val state: SessionState.Lobby get() = SessionState.Lobby
-    override val startedAt: Nothing? get() = null
-}
-
-interface LiveSession : DetailedSession {
-    override val players: List<LiveSessionPlayer>
-    override val state: SessionState.Live
+interface GameSession : Session {
+    override val players: List<GameSessionPlayer>
+    override val state: SessionState.Game
 
     override val startedAt: Instant
 
@@ -95,24 +112,26 @@ interface SessionPlayer : Player {
     val connectionStatus: SessionPlayerConnectionStatus
 }
 
+fun SessionPlayer.isConnected() = connectionStatus == SessionPlayerConnectionStatus.Connected
+
 data class RatingAdjustment(
     val eloGain: Int,
     val eloLoss: Int,
 )
 
-interface LiveSessionPlayer : SessionPlayer {
+interface GameSessionPlayer : SessionPlayer {
     val ratingAdjustment: RatingAdjustment?
-    val timeRemaining: LiveDuration?
+    val clock: PlayerClock?
 }
 
 data class SessionTurn(
-    val player: LiveSessionPlayer,
+    val player: GameSessionPlayer,
     val placementsRemaining: Int,
-    val expiresIn: LiveDuration?,
+    val clock: PlayerClock.Running?,
 )
 
-interface SessionGame : GameWithPosition {
-    override val players: List<LiveSessionPlayer>
+interface SessionGame : Game {
+    override val players: List<GameSessionPlayer>
 
     override val moveCount get() = position.moves.size
 }

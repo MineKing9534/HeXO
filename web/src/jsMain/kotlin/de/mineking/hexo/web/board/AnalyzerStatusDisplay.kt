@@ -2,15 +2,18 @@ package de.mineking.hexo.web.board
 
 import androidx.compose.runtime.Composable
 import com.varabyte.kobweb.compose.css.borderColor
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronLeft
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronRight
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideShield
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideSword
 import de.mineking.hexo.solver.FindDefenseResult
 import de.mineking.hexo.solver.FindWinResult
 import de.mineking.hexo.solver.isDefendable
 import de.mineking.hexo.web.components.LoadingIndicator
 import de.mineking.hexo.web.components.LoadingIndicatorSize
-import de.mineking.hexo.web.icons.ChevronLeftIcon
-import de.mineking.hexo.web.icons.ChevronRightIcon
-import de.mineking.hexo.web.icons.ShieldIcon
-import de.mineking.hexo.web.icons.SwordIcon
 import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.css.Color
 import org.jetbrains.compose.web.css.backgroundColor
@@ -76,7 +79,11 @@ private fun AnalyzerResultDisplay(
                 Text(" has a forced win")
             },
             color = "emerald-400",
-            icon = { SwordIcon { classes("size-5") } },
+            icon = {
+                LucideSword(Modifier.ariaHidden().attrsModifier {
+                    classes("size-5")
+                })
+            },
             detail = { Text("Winning sequence highlighted") },
         )
     }
@@ -90,7 +97,11 @@ private fun AnalyzerResultDisplay(
                 Text(" threatens a forced win")
             },
             color = "rose-400",
-            icon = { ShieldIcon { classes("size-5") } },
+            icon = {
+                LucideShield(Modifier.ariaHidden().attrsModifier {
+                    classes("size-5")
+                })
+            },
             detail = {
                 when {
                     state.threat is FindWinResult.Win -> Text("The other player can win before this win takes effect")
@@ -139,18 +150,18 @@ private fun DefenseSelector(
             DefenseSelectorButton("Previous defense", selectedIndex > 0, {
                 onSelectedIndexChange(selectedIndex - 1)
             }) {
-                ChevronLeftIcon {
+                LucideChevronLeft(Modifier.ariaHidden().attrsModifier {
                     classes("size-3")
                     if (selectedIndex > 0) classes("transition-transform", "group-hover:-translate-x-px")
-                }
+                })
             }
             DefenseSelectorButton("Next defense", selectedIndex < defenseCount - 1, {
                 onSelectedIndexChange(selectedIndex + 1)
             }) {
-                ChevronRightIcon {
+                LucideChevronRight(Modifier.ariaHidden().attrsModifier {
                     classes("size-3")
                     if (selectedIndex < defenseCount - 1) classes("transition-transform", "group-hover:translate-x-px")
-                }
+                })
             }
         }
     }

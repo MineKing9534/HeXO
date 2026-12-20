@@ -100,26 +100,13 @@ data class TournamentMatchInfo(
 
 val TournamentMatchInfo.requiredWins get() = bestOf / 2 + 1
 
-sealed interface TournamentMatchPlayer {
-    val wins: Int
-    val currentColor: CellOwner
+data class TournamentMatchPlayer(
+    val wins: Int,
+    val currentColor: CellOwner,
+    val participant: TournamentParticipant?,
+)
 
-    val profile: ProfileSnapshot?
-
-    class Bye(
-        override val wins: Int,
-        override val currentColor: CellOwner,
-    ) : TournamentMatchPlayer {
-        override val profile = null
-    }
-
-    interface Participant : TournamentMatchPlayer {
-        val participant: TournamentParticipant
-        val seed: Int
-
-        override val profile get() = participant.profile
-    }
-}
+fun TournamentMatchPlayer.isBye() = participant == null
 
 enum class TournamentMatchResultType {
     Played,
@@ -128,7 +115,7 @@ enum class TournamentMatchResultType {
 }
 
 data class TournamentMatchResult(
-    val winner: TournamentParticipant,
+    val winner: TournamentMatchPlayer,
     val type: TournamentMatchResultType,
 )
 

@@ -4,7 +4,7 @@ import de.mineking.hexo.game.model.game.FinishedGame
 import de.mineking.hexo.game.model.game.FinishedGameFilter
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.FinishedGameSelector
-import de.mineking.hexo.game.model.game.FinishedGameWithPosition
+import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameNotFoundError
 import de.mineking.hexo.game.model.profile.ProfileId
@@ -23,16 +23,16 @@ import kotlinx.serialization.Serializable
 internal class FinishedGameRepositoryImpl(private val client: HdsApiClient) : FinishedGameRepository {
     override val url = "${client.publicUrl}/games"
 
-    private val requester = client.entityRequesterFactory.createEntityRequester<GameId, FinishedGameWithPosition?>(client.coroutineScope) { id ->
+    private val requester = client.entityRequesterFactory.createEntityRequester<GameId, FinishedGame?>(client.coroutineScope) { id ->
         val response = client.request("/finished-games") {
             appendPathSegments(id.value)
         }
-        response.parseBodyOrNull<FinishedGameDto, FinishedGameWithPosition> {
+        response.parseBodyOrNull<FinishedGameDto, FinishedGame> {
             FinishedGameImpl(client, it)
         }
     }
 
-    private val listRequester = client.entityRequesterFactory.createPaginated<ProfileId?, FinishedGame, FinishedGameFilter>(
+    private val listRequester = client.entityRequesterFactory.createPaginated<ProfileId?, FinishedGameSnapshot, FinishedGameFilter>(
         client = client,
         config = { scope, filter ->
             if (scope == null) {
@@ -44,7 +44,7 @@ internal class FinishedGameRepositoryImpl(private val client: HdsApiClient) : Fi
             parameter("rated", when (filter?.rated) {
                 true -> "rated"
                 false -> "unrated"
-                else -> "all"
+                null -> "all"
             })
         },
     ) { response ->

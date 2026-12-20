@@ -1,5 +1,6 @@
 plugins {
     id("kotlin-multiplatform")
+    alias(libs.plugins.kotlin.atomicfu)
 
     id("publish")
 }
@@ -15,6 +16,12 @@ kotlin {
 
             implementation(projects.utils.cache)
             implementation(libs.logging)
+        }
+    }
+
+    sourceSets.commonTest {
+        dependencies {
+            implementation(libs.kotlin.coroutines.test)
         }
     }
 

@@ -1,0 +1,242 @@
+package de.mineking.hexo.hds.implementation.test.session
+
+import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.game.GameVisibility
+import de.mineking.hexo.game.model.game.PlayerId
+import de.mineking.hexo.game.model.profile.ProfileId
+import de.mineking.hexo.game.model.session.Session
+import de.mineking.hexo.game.model.session.SessionId
+import de.mineking.hexo.game.model.tournament.TournamentId
+import de.mineking.hexo.game.model.tournament.TournamentMatchId
+import de.mineking.hexo.hds.implementation.HdsApiClient
+import de.mineking.hexo.hds.implementation.HdsHttpClient
+import de.mineking.hexo.hds.implementation.Instant
+import de.mineking.hexo.hds.implementation.game.GameFinishReasonDto
+import de.mineking.hexo.hds.implementation.game.GameOptionsDto
+import de.mineking.hexo.hds.implementation.game.TournamentMatchSnapshotDto
+import de.mineking.hexo.hds.implementation.session.SessionDto
+import de.mineking.hexo.hds.implementation.session.SessionGameStateDto
+import de.mineking.hexo.hds.implementation.session.SessionPlayerDto
+import de.mineking.hexo.hds.implementation.session.SessionStateDto
+import de.mineking.hexo.hds.implementation.socket.HdsSocketClient
+import de.mineking.hexo.hds.implementation.socket.HdsSocketEvent
+import de.mineking.hexo.hds.implementation.socket.HdsSocketRequest
+import de.mineking.hexo.hds.implementation.socket.Initialized
+import de.mineking.hexo.hds.implementation.socket.SessionUpdated
+import de.mineking.hexo.hds.implementation.socket.SessionWatchStarted
+import de.mineking.hexo.hds.implementation.tournament.TournamentBracketDto
+import de.mineking.hexo.utils.socketio.client.SocketIOConnection
+import de.mineking.hexo.utils.socketio.client.SocketIOEvent
+import de.mineking.hexo.utils.socketio.client.SocketListener
+import de.mineking.hexo.utils.types.EntityState
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.json.Json
+import kotlin.reflect.KType
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class HdsSessionObservationBehaviorTest {
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `disconnected non-tournament session closes while retaining its last snapshot`() = runTest {
+        val (client, socket) = createClient()
+        try {
+            val state = client.sessionRepository.observeSession(SESSION)
+            val collection = backgroundScope.launch { state.collect {} }
+            runCurrent()
+            socket.emit(Initialized)
+            socket.awaitWatchRequest()
+            socket.emit(SessionWatchStarted(session(), gameState()))
+            state.first { it is EntityState.Data }
+
+            socket.emit(
+                SessionUpdated(SESSION, SessionUpdated.PartialSessionDto(players = listOf(player(connected = false)))),
+            )
+            socket.awaitUnwatchRequest()
+            val retained = state.value
+            assertIs<EntityState.Data<Session>>(retained)
+            assertEquals(SESSION, retained.value.id)
+            collection.cancel()
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `disconnected tournament session stays open until its game finishes`() = runTest {
+        val (client, socket) = createClient()
+        try {
+            val state = client.sessionRepository.observeSession(SESSION)
+            val collection = backgroundScope.launch { state.collect {} }
+            runCurrent()
+            socket.emit(Initialized)
+            socket.awaitWatchRequest()
+            socket.emit(SessionWatchStarted(session(tournament()), gameState()))
+            state.first { it is EntityState.Data }
+
+            socket.emit(
+                SessionUpdated(SESSION, SessionUpdated.PartialSessionDto(players = listOf(player(connected = false)))),
+            )
+            assertTrue(socket.requests.none { it is HdsSocketRequest.UnwatchSession })
+            assertIs<EntityState.Data<*>>(state.value)
+
+            val now = Instant.fromEpochMilliseconds(1)
+            socket.emit(
+                SessionUpdated(
+                    SESSION,
+                    SessionUpdated.PartialSessionDto(
+                        state = SessionStateDto.Finished(
+                            gameId = GameId("game"),
+                            createdAt = Instant.fromEpochMilliseconds(0),
+                            startedAt = now,
+                            finishedAt = now,
+                            finishReason = GameFinishReasonDto.Terminated,
+                            winningPlayerId = null,
+                            rematchAcceptedPlayerIds = emptyList(),
+                        ),
+                    ),
+                ),
+            )
+            socket.awaitUnwatchRequest()
+            assertIs<EntityState.Data<*>>(state.value)
+            collection.cancel()
+        } finally {
+            client.close()
+        }
+    }
+
+    private fun createClient(): Pair<HdsApiClient, FakeConnection> {
+        val connection = FakeConnection()
+        val client = HdsApiClient(
+            HdsHttpClient("http://localhost", HttpClient(), HdsSocketClient(connection)),
+        )
+        return client to connection
+    }
+
+    private fun session(tournament: TournamentMatchSnapshotDto? = null) = SessionDto(
+        id = SESSION,
+        gameOptions = GameOptionsDto(false, GameVisibility.Public, TimeControl.Unlimited),
+        players = listOf(player(connected = true)),
+        tournament = tournament,
+        state = SessionStateDto.Lobby(Instant.fromEpochMilliseconds(0)),
+    )
+
+    private fun player(connected: Boolean) = SessionPlayerDto(
+        id = PLAYER,
+        profileId = ProfileId("profile"),
+        displayName = "Player",
+        rating = SessionPlayerDto.Rating(1200, 0),
+        ratingAdjustment = null,
+        connection = if (connected) {
+            SessionPlayerDto.SessionPlayerConnectionDto.Connected
+        } else {
+            SessionPlayerDto.SessionPlayerConnectionDto.Disconnected
+        },
+    )
+
+    private fun gameState() = SessionGameStateDto(
+        cells = emptyList(),
+        currentTurnPlayerId = null,
+        placementsRemaining = 0,
+        turnCount = 0,
+        currentTurnExpiresIn = null,
+        playerTimeRemaining = emptyMap(),
+    )
+
+    private fun tournament() = TournamentMatchSnapshotDto(
+        tournamentId = TournamentId("tournament"),
+        tournamentName = "Tournament",
+        matchId = TournamentMatchId("match"),
+        bracket = TournamentBracketDto.Winners,
+        round = 1,
+        order = 1,
+        bestOf = 1,
+        currentGameNumber = 1,
+        leftWins = 0,
+        rightWins = 0,
+        leftProfileId = ProfileId("profile"),
+        rightProfileId = ProfileId("other"),
+        leftDisplayName = "Player",
+        rightDisplayName = "Other",
+    )
+
+    private class FakeConnection : SocketIOConnection<HdsSocketEvent, HdsSocketRequest> {
+        override val format = Json
+        override val connectionStarted = false
+        override val connected = MutableStateFlow(true)
+        override val connectionId = MutableStateFlow(1L)
+        val requests = mutableListOf<HdsSocketRequest>()
+        private val watchRequested = CompletableDeferred<Unit>()
+        private val unwatchRequested = CompletableDeferred<Unit>()
+        private val listeners = mutableListOf<suspend (SocketIOEvent<HdsSocketEvent>) -> Unit>()
+
+        override fun request(request: HdsSocketRequest, vararg raw: Any) {
+            requests += request
+            when (request) {
+                is HdsSocketRequest.WatchSession -> watchRequested.complete(Unit)
+                is HdsSocketRequest.UnwatchSession -> unwatchRequested.complete(Unit)
+            }
+        }
+
+        override suspend fun <A : Any> requestAwait(
+            request: HdsSocketRequest,
+            vararg raw: Any,
+            ack: DeserializationStrategy<A>,
+        ): A = error("The HDS session watch uses an event acknowledgement")
+
+        override fun listenAll(handler: suspend (SocketIOEvent<HdsSocketEvent>) -> Unit) = object : SocketListener {
+            init {
+                listeners += handler
+            }
+
+            override fun remove() {
+                listeners -= handler
+            }
+        }
+
+        override suspend fun awaitEvent(
+            expected: KType,
+            failOnOther: Boolean,
+            matches: (HdsSocketEvent) -> Boolean,
+        ): SocketIOEvent<HdsSocketEvent> = error("No direct event waits are expected")
+
+        override fun connect(): Deferred<SocketIOConnection<HdsSocketEvent, HdsSocketRequest>> =
+            CompletableDeferred(this)
+        override fun disconnect() = Unit
+        override suspend fun awaitServerDisconnect() = Unit
+        override fun onServerDisconnect(block: () -> Unit) = Unit
+
+        suspend fun emit(event: HdsSocketEvent) {
+            val wrapped = SocketIOEvent(event, emptyArray(), connectionId.value)
+            listeners.toList().forEach { it(wrapped) }
+        }
+
+        suspend fun awaitWatchRequest() {
+            watchRequested.await()
+            assertTrue(requests.any { it is HdsSocketRequest.WatchSession })
+        }
+
+        suspend fun awaitUnwatchRequest() {
+            unwatchRequested.await()
+            assertTrue(requests.any { it is HdsSocketRequest.UnwatchSession })
+        }
+    }
+
+    private companion object {
+        val SESSION = SessionId("session")
+        val PLAYER = PlayerId("player")
+    }
+}

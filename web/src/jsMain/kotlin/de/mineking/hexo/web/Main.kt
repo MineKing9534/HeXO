@@ -18,7 +18,6 @@ import de.mineking.hexo.game.implementation.client.HmdApiClient
 import de.mineking.hexo.game.implementation.client.HmdHttpClient
 import de.mineking.hexo.game.implementation.client.HmdRepositoryContainer
 import de.mineking.hexo.game.model.RepositoryContainer
-import de.mineking.hexo.hds.implementation.DEFAULT_HDS_PUBLIC_URL
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.hds.implementation.HdsHttpClient
 import de.mineking.hexo.web.audio.SoundPlayer
@@ -60,15 +59,12 @@ private fun rememberSharedHdsApiClient(): HdsApiClient? {
     if (AppGlobals.isExporting) return null
     val apiUrl = BuildConfig.HDS_API_URL
 
-    return rememberAsyncResourceState(
-        key = apiUrl,
-        initialState = null,
-        load = {
-            val client = HdsHttpClient.createDefault(apiUrl).withSocketClient()
-            HdsApiClient(client = client, publicUrl = DEFAULT_HDS_PUBLIC_URL)
-        },
-        dispose = { it?.close() },
-    )
+    val client = remember { HdsApiClient(HdsHttpClient.createDefault(apiUrl).withSocket()) }
+    DisposableEffect(Unit) {
+        onDispose { client.close() }
+    }
+
+    return client
 }
 
 @Composable
@@ -76,15 +72,19 @@ private fun rememberSharedHmdApiClient(): HmdApiClient? {
     if (AppGlobals.isExporting) return null
     val apiUrl = BuildConfig.HMD_API_URL
 
-    return rememberAsyncResourceState(
-        key = apiUrl,
-        initialState = null,
-        load = {
-            val client = HmdHttpClient.createDefault(apiUrl)
-            HmdApiClient(client = client, publicUrl = DEFAULT_HMD_PUBLIC_URL, authenticationController = AuthenticationControllerFactory.Cookie)
-        },
-        dispose = { it?.close() },
-    )
+    val client = remember {
+        HmdApiClient(
+            client = HmdHttpClient.createDefault(apiUrl),
+            publicUrl = DEFAULT_HMD_PUBLIC_URL,
+            authenticationController = AuthenticationControllerFactory.Cookie,
+        )
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { client.close() }
+    }
+
+    return client
 }
 
 @Composable

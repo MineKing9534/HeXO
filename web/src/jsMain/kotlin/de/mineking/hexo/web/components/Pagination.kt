@@ -1,8 +1,11 @@
 package de.mineking.hexo.web.components
 
 import androidx.compose.runtime.Composable
-import de.mineking.hexo.web.icons.ChevronLeftIcon
-import de.mineking.hexo.web.icons.ChevronRightIcon
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronLeft
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronRight
 import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
@@ -28,10 +31,10 @@ fun Pagination(
         attr("role", "navigation")
     }) {
         PaginationArrowButton("Previous page", currentPage > 1, { onPageChange(currentPage - 1) }) {
-            ChevronLeftIcon {
+            LucideChevronLeft(Modifier.ariaHidden().attrsModifier {
                 classes("size-4", "transition-transform")
                 if (currentPage > 1) classes("group-hover:-translate-x-0.5")
-            }
+            })
         }
 
         Div({
@@ -43,10 +46,10 @@ fun Pagination(
         }
 
         PaginationArrowButton("Next page", currentPage < totalPages, { onPageChange(currentPage + 1) }) {
-            ChevronRightIcon {
+            LucideChevronRight(Modifier.ariaHidden().attrsModifier {
                 classes("size-4", "transition-transform")
                 if (currentPage < totalPages) classes("group-hover:translate-x-0.5")
-            }
+            })
         }
     }
 }

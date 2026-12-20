@@ -40,7 +40,7 @@ internal fun SessionPlayerMeta(
     eloAdjustment: Int? = null,
     rematchAccepted: Boolean = false,
 ) {
-    Div({ classes("mt-2", "flex", "flex-col", "items-center", "justify-center", "gap-2", "text-xs") }) {
+    Div({ classes("flex", "flex-col", "items-center", "justify-center", "gap-2", "text-xs") }) {
         player.elo?.let { EloBadge(it, eloAdjustment) }
         PlayerConnectionStatus(player.connectionStatus, disconnectedAsWaiting, rematchAccepted)
     }

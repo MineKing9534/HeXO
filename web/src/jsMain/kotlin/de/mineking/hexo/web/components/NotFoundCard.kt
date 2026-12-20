@@ -1,7 +1,10 @@
 package de.mineking.hexo.web.components
 
 import androidx.compose.runtime.Composable
-import de.mineking.hexo.web.icons.AlertTriangleIcon
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideTriangleAlert
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
@@ -21,7 +24,9 @@ fun NotFoundCard(
                 truncateSupportingText = false,
                 iconAttrs = { classes("border-rose-400/25", "bg-rose-500/10", "text-rose-300") },
             ) {
-                AlertTriangleIcon { classes("size-4") }
+                LucideTriangleAlert(Modifier.ariaHidden().attrsModifier {
+                    classes("size-4")
+                })
             }
             SubCard({ classes("p-4", "sm:p-5") }, SubCardVariant.Inset) {
                 Span({ classes("text-xs", "font-bold", "tracking-wider", "text-slate-400", "uppercase") }) {

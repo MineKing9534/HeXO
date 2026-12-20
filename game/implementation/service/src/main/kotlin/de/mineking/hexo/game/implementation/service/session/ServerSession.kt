@@ -1,0 +1,347 @@
+package de.mineking.hexo.game.implementation.service.session
+
+import de.mineking.hexo.board.CellOwner
+import de.mineking.hexo.database.NanoId
+import de.mineking.hexo.game.implementation.protocol.GameMoveDto
+import de.mineking.hexo.game.implementation.protocol.GameStateDto
+import de.mineking.hexo.game.implementation.protocol.PlayerClockDto
+import de.mineking.hexo.game.implementation.protocol.ProfileReferenceDto
+import de.mineking.hexo.game.implementation.protocol.SessionDto
+import de.mineking.hexo.game.implementation.protocol.SessionPlayerConnectionStatusDto
+import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
+import de.mineking.hexo.game.implementation.service.auth.User
+import de.mineking.hexo.game.model.game.FinishedGameRepository
+import de.mineking.hexo.game.model.game.GameFinishReason
+import de.mineking.hexo.game.model.game.GameOptions
+import de.mineking.hexo.game.model.game.GameResult
+import de.mineking.hexo.game.model.game.Player
+import de.mineking.hexo.game.model.game.PlayerId
+import de.mineking.hexo.game.model.profile.ProfileReference
+import de.mineking.hexo.game.model.profile.ProfileRepository
+import de.mineking.hexo.game.model.profile.ProfileSnapshot
+import de.mineking.hexo.game.model.session.JoinSessionError
+import de.mineking.hexo.game.model.session.NoEmptySeatError
+import de.mineking.hexo.game.model.session.SessionCreation
+import de.mineking.hexo.game.model.session.SessionId
+import de.mineking.hexo.game.model.session.SessionNotFoundError
+import de.mineking.hexo.game.model.session.SessionPlayer
+import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
+import de.mineking.hexo.utils.coroutines.LockContext
+import de.mineking.hexo.utils.coroutines.withLock
+import de.mineking.hexo.utils.socketio.server.SocketId
+import de.mineking.hexo.utils.types.Result
+import de.mineking.hexo.utils.types.isSuccess
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+internal class InvalidSessionStateException : RuntimeException()
+
+internal class ServerSession(
+    val id: SessionId,
+    private val service: SessionService,
+    val options: GameOptions,
+    private val scope: CoroutineScope,
+    private val clock: Clock = Clock.System,
+) : SessionCreation {
+    private val lock = Mutex()
+    override val createdAt = clock.now()
+    override var startedAt: Instant? = null
+        private set
+    private val players = mutableMapOf<SessionMemberId, ServerSessionPlayer>()
+    private val disconnectJobs = mutableMapOf<ServerSessionPlayer, Job>()
+    private var state: ServerSessionState = ServerSessionState.Lobby
+    private var closed = false
+    private var revision = 0L
+    private var latestPublication: SessionPublication? = null
+
+    context(expected: ServerSessionState)
+    internal suspend fun <T> withUnchangedState(block: suspend context(LockContext) () -> T): T? = lock.withLock {
+        if (closed || expected !== state) return@withLock null
+        block()
+    }
+
+    context(_: LockContext)
+    fun startNewGame() {
+        if (closed) throw InvalidSessionStateException()
+
+        val game = ServerSessionState.InGame(this, clock, scope)
+        state = game
+        startedAt = clock.now()
+        game.start()
+    }
+
+    context(_: LockContext)
+    suspend fun finishWith(reason: GameFinishReason, winner: Player?) {
+        val currentState = checkNotNull(state as? ServerSessionState.InGame)
+        val result = GameResult(
+            winner = winner,
+            duration = clock.now() - checkNotNull(startedAt),
+            reason = reason,
+        )
+
+        currentState.stop()
+
+        state = ServerSessionState.Finished(this, currentState.position, currentState.clock, result)
+        onChanged()
+
+        // TODO record finished game
+    }
+
+    context(user: User)
+    suspend fun join(connection: SocketId): Result<Unit, JoinSessionError> = lock.withLock {
+        if (closed) return@withLock Result.Error(SessionNotFoundError)
+
+        if (connectMember(user, connection)) return@withLock Result.Success(Unit)
+        if (players.size >= 2) return@withLock Result.Error(NoEmptySeatError)
+
+        players[user.sessionMemberId] = createPlayer(user).also { it.connect(connection) }
+
+        if (players.size == 2) {
+            startNewGame()
+        }
+
+        onChanged()
+        Result.Success(Unit)
+    }
+
+    // Observing reconnects an existing seat, but must never allocate one.
+    context(user: User)
+    suspend fun observe(connection: SocketId) = lock.withLock {
+        if (closed) return@withLock Result.Error(SessionNotFoundError)
+        connectMember(user, connection)
+        Result.Success(Unit)
+    }
+
+    @IgnorableReturnValue
+    context(_: LockContext)
+    private suspend fun connectMember(user: User, connection: SocketId): Boolean {
+        val player = players[user.sessionMemberId] ?: return false
+        disconnectJobs.remove(player)?.cancel()
+        if (player.connect(connection)) onChanged()
+        return true
+    }
+
+    context(user: User)
+    suspend fun disconnect(connection: SocketId) = updateLifecycle {
+        if (closed) return@updateLifecycle
+        val player = players[user.sessionMemberId] ?: return@updateLifecycle
+        if (!player.disconnect(connection)) return@updateLifecycle
+
+        if (state is ServerSessionState.Lobby && players.size == 1) {
+            player.expireDisconnect()
+            closeLocked()
+            return@updateLifecycle
+        }
+        if (state is ServerSessionState.Finished && noConnectedPlayers()) {
+            closeLocked()
+            return@updateLifecycle
+        }
+
+        disconnectJobs[player] = scope.launch {
+            delay(30.seconds)
+            expireDisconnect(player, coroutineContext.job)
+        }
+        onChanged()
+    }
+
+    context(_: LockContext)
+    private fun noConnectedPlayers() = players.values.none { it.connectionStatus == SessionPlayerConnectionStatus.Connected }
+
+    private suspend fun expireDisconnect(disconnectedPlayer: ServerSessionPlayer, disconnectJob: Job) = updateLifecycle {
+        if (closed || disconnectJobs[disconnectedPlayer] !== disconnectJob) return@updateLifecycle
+        disconnectJobs.remove(disconnectedPlayer)
+        disconnectedPlayer.expireDisconnect()
+
+        when (state) {
+            is ServerSessionState.InGame -> {
+                finishWith(
+                    GameFinishReason.Disconnect(disconnectedPlayer),
+                    winner = getPlayer { it != disconnectedPlayer },
+                )
+            }
+
+            is ServerSessionState.Finished if !noConnectedPlayers() -> onChanged()
+            else -> closeLocked()
+        }
+    }
+
+    private suspend fun updateLifecycle(block: suspend context(LockContext) () -> Unit) = withContext(NonCancellable) {
+        lock.withLock { block() }
+        // Service creation takes the service lock before the session lock; never invert that order.
+        if (closed) service.removeSession(this@ServerSession)
+    }
+
+    context(_: LockContext)
+    private suspend fun closeLocked() {
+        if (closed) return
+
+        disconnectJobs.values.forEach { it.cancel() }
+        disconnectJobs.clear()
+        if (state is ServerSessionState.InGame) finishWith(GameFinishReason.Terminated, winner = null)
+
+        // Clients retain their last data on closure; publish the result/status before the terminal signal.
+        closed = true
+        onChanged()
+    }
+
+    suspend inline fun <reified S : ServerSessionState> withState(block: suspend context(LockContext) S.() -> Unit) = lock.withLock {
+        if (closed) throw InvalidSessionStateException()
+
+        // Settle an elapsed clock under the same lock as the action, before selecting
+        // its state. A delayed timeout job must not let a late move or surrender win.
+        (state as? ServerSessionState.InGame)?.expireIfNeeded()
+        val state = state as? S
+            ?: throw InvalidSessionStateException()
+
+        block(state)
+    }
+
+    context(user: User, _: LockContext)
+    internal fun currentPlayer() = players[user.sessionMemberId]
+        ?: throw InvalidSessionStateException()
+
+    context(_: LockContext)
+    internal fun getPlayer(predicate: (ServerSessionPlayer) -> Boolean) = players.values.single(predicate)
+
+    suspend fun publication(): SessionPublication = lock.withLock {
+        latestPublication ?: snapshot().also { latestPublication = it }
+    }
+
+    context(_: LockContext)
+    private suspend fun snapshot(): SessionPublication {
+        val game = state as? ServerSessionState.GameServerSessionState
+        val data = SessionDto(
+            id = id,
+            options = options,
+            createdAt = createdAt,
+            startedAt = startedAt,
+            revision = revision,
+            state = state.toDto(),
+            players = players.values.map { player ->
+                val playerClock = game
+                    ?.takeIf { it.position.nextTurn.player == player.color }?.clock?.expiresAt
+                    ?.let { PlayerClockDto.Running(it) }
+                    ?: game?.clock?.playerTimeRemaining(player.color)?.let { PlayerClockDto.Stopped(it) }
+
+                player.toDto(playerClock)
+            },
+            game = game?.let { game ->
+                GameStateDto(game.position.moves.map { GameMoveDto(it.player.id, it.coordinate) })
+            },
+            closed = closed,
+        )
+        return SessionPublication(
+            data = data,
+            audience = SessionAudience(players.mapValues { it.value.id }, canJoin = !closed && players.size < 2, visibility = options.visibility),
+            previous = latestPublication,
+        )
+    }
+
+    context(_: LockContext)
+    internal suspend fun onChanged() {
+        withContext(NonCancellable) {
+            revision += 1
+            val publication = snapshot()
+            latestPublication = publication
+            service.emitSessionUpdate(publication)
+        }
+    }
+
+    context(_: LockContext)
+    private suspend fun createPlayer(user: User): ServerSessionPlayer {
+        val profile = when (user) {
+            is User.Anonymous -> ProfileSnapshot(
+                reference = null,
+                discordId = null,
+                displayName = "Guest ${user.clientId.displayId}",
+                avatarUrl = null,
+            )
+            is User.Authenticated -> {
+                val profile = service.profileRepository.getProfile(user.profileId)
+                    .let {
+                        check(it.isSuccess())
+                        it.value
+                    }
+
+                ProfileSnapshot(
+                    reference = ProfileReference(ProfileRepository.Empty, FinishedGameRepository.Empty, user.profileId),
+                    discordId = profile.discordId,
+                    displayName = profile.displayName,
+                    avatarUrl = profile.avatarUrl,
+                )
+            }
+        }
+
+        return ServerSessionPlayer(
+            id = PlayerId(NanoId.generate().value),
+            color = CellOwner.entries[players.size],
+            profile = profile,
+        )
+    }
+}
+
+internal class ServerSessionPlayer(
+    override val id: PlayerId,
+    override val color: CellOwner,
+    override val profile: ProfileSnapshot,
+) : SessionPlayer {
+    override val tournamentMatchWins = null
+    override val elo = null
+
+    private val connections = mutableSetOf<SocketId>()
+
+    override var connectionStatus = SessionPlayerConnectionStatus.Disconnected
+        private set
+
+    @IgnorableReturnValue
+    context(_: LockContext)
+    fun connect(connection: SocketId): Boolean {
+        connections += connection
+        val changed = connectionStatus != SessionPlayerConnectionStatus.Connected
+        connectionStatus = SessionPlayerConnectionStatus.Connected
+
+        return changed
+    }
+
+    @IgnorableReturnValue
+    context(_: LockContext)
+    fun disconnect(connection: SocketId): Boolean {
+        if (!connections.remove(connection) || connections.isNotEmpty()) return false
+
+        connectionStatus = SessionPlayerConnectionStatus.Orphaned
+        return true
+    }
+
+    context(_: LockContext)
+    fun expireDisconnect() {
+        check(connections.isEmpty())
+        connectionStatus = SessionPlayerConnectionStatus.Disconnected
+    }
+
+    context(_: LockContext)
+    fun toDto(clock: PlayerClockDto?) = SessionPlayerDto(
+        id = id,
+        profile = ProfileReferenceDto(
+            id = profile.reference?.id,
+            discordId = profile.discordId,
+            displayName = profile.displayName,
+            avatarUrl = profile.avatarUrl,
+        ),
+        connectionStatus = when (connectionStatus) {
+            SessionPlayerConnectionStatus.Connected -> SessionPlayerConnectionStatusDto.Connected
+            SessionPlayerConnectionStatus.Disconnected -> SessionPlayerConnectionStatusDto.Disconnected
+            SessionPlayerConnectionStatus.Orphaned -> SessionPlayerConnectionStatusDto.Orphaned
+        },
+        clock = clock,
+        color = color,
+    )
+}

@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.model.caching
 
 import de.mineking.hexo.game.model.profile.Profile
+import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.profile.ProfileIdentifier
 import de.mineking.hexo.game.model.profile.ProfileQueryError
 import de.mineking.hexo.game.model.profile.ProfileRepository
@@ -22,7 +23,8 @@ open class CachingProfileRepository(
     profileConfig: CacheConfiguration<ProfileIdentifier, Result<ProfileWithStatistics, ProfileQueryError>>,
     searchConfig: CacheConfiguration<String, List<Profile>>,
 ) : ProfileRepository {
-    override val url by delegate::url
+    override val url get() = delegate.url
+    override fun urlOf(id: ProfileId) = delegate.urlOf(id)
 
     private val cache = InMemoryCache(profileConfig)
     private val searchCache = InMemoryCache(searchConfig)

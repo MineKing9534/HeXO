@@ -4,9 +4,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.core.AppGlobals
 import com.varabyte.kobweb.core.isExporting
 import com.varabyte.kobweb.navigation.BasePath
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideEraser
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideFlaskConical
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideHouse
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideMaximize
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideMinimize
 import de.mineking.hexo.board.Board
 import de.mineking.hexo.board.GamePosition
 import de.mineking.hexo.board.binary.encodeBinary
@@ -17,17 +25,12 @@ import de.mineking.hexo.board.render.compose.BoardViewport
 import de.mineking.hexo.board.render.compose.DEFAULT_CELL_HOVER_COlOR
 import de.mineking.hexo.board.render.image.BoardRenderingHook
 import de.mineking.hexo.board.take
+import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.GameMove
-import de.mineking.hexo.game.model.game.GameWithPosition
 import de.mineking.hexo.web.components.ActionButton
 import de.mineking.hexo.web.components.ButtonSize
 import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.LoadingIndicator
-import de.mineking.hexo.web.icons.ClearHighlightsIcon
-import de.mineking.hexo.web.icons.EnterFullscreenIcon
-import de.mineking.hexo.web.icons.ExitFullscreenIcon
-import de.mineking.hexo.web.icons.ResetViewIcon
-import de.mineking.hexo.web.icons.SandboxIcon
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.rememberAppLayout
 import de.mineking.hexo.web.rememberTheme
@@ -43,7 +46,7 @@ import org.w3c.dom.HTMLDivElement
 import org.w3c.dom.url.URL
 
 @Composable
-fun GameWithPosition.rememberPosition(move: Int): GamePosition<GameMove> {
+fun Game.rememberPosition(move: Int): GamePosition<GameMove> {
     return remember(this, move) { position.take(move) }
 }
 
@@ -183,7 +186,9 @@ private fun DefaultBoardControls(
     Div({ classes("ml-auto", "flex", "shrink-0", "max-w-full", "flex-wrap", "justify-end", "gap-2", "@min-[40rem]/board:gap-3") }) {
         if (boardViewManager.hasClearableHighlights) {
             BoardActionButton(tooltip = "Clear highlights", onClick = { boardViewManager.clearHighlights() }, color = Color.Yellow) {
-                ClearHighlightsIcon { classes("size-4") }
+                LucideEraser(Modifier.ariaHidden().attrsModifier {
+                    classes("size-4")
+                })
             }
         }
 
@@ -192,7 +197,9 @@ private fun DefaultBoardControls(
         BoardActionButton(tooltip = "Reset board view", onClick = {
             onViewportChange(BoardViewport())
         }) {
-            ResetViewIcon { classes("size-4") }
+            LucideHouse(Modifier.ariaHidden().attrsModifier {
+                classes("size-4")
+            })
         }
 
         BoardTransformationButton(viewport, onViewportChange)
@@ -213,7 +220,9 @@ private fun OpenInSandboxButton(board: Board) {
             window.open(url.toString(), if (watchPartyController.hostWatchParty == null) "_blank" else "_self")
         },
     ) {
-        SandboxIcon { classes("size-4") }
+        LucideFlaskConical(Modifier.ariaHidden().attrsModifier {
+            classes("size-4")
+        })
     }
 }
 
@@ -233,9 +242,13 @@ private fun FullScreenButton() {
         onClick = { layout.fullscreen = !layout.fullscreen },
     ) {
         if (layout.fullscreen) {
-            ExitFullscreenIcon { classes("size-4") }
+            LucideMinimize(Modifier.ariaHidden().attrsModifier {
+                classes("size-4")
+            })
         } else {
-            EnterFullscreenIcon { classes("size-4") }
+            LucideMaximize(Modifier.ariaHidden().attrsModifier {
+                classes("size-4")
+            })
         }
     }
 }

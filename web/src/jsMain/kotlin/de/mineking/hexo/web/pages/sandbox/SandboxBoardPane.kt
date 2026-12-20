@@ -2,12 +2,17 @@ package de.mineking.hexo.web.pages.sandbox
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideRedo2
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideUndo2
 import de.mineking.hexo.board.Board
 import de.mineking.hexo.board.CellCoordinate
 import de.mineking.hexo.board.CellOverride
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.copy
-import de.mineking.hexo.board.focusWinningRows
+import de.mineking.hexo.board.focusWinningLines
 import de.mineking.hexo.board.render.compose.BoardInteraction
 import de.mineking.hexo.board.render.compose.BoardModifierKeys
 import de.mineking.hexo.board.render.compose.BoardViewport
@@ -16,8 +21,6 @@ import de.mineking.hexo.web.board.AnalysedBoardPane
 import de.mineking.hexo.web.board.BoardActionButton
 import de.mineking.hexo.web.board.GamePlayer
 import de.mineking.hexo.web.board.SandboxBoardViewManager
-import de.mineking.hexo.web.icons.RedoIcon
-import de.mineking.hexo.web.icons.UndoIcon
 import de.mineking.hexo.web.settings.SettingsKey
 import de.mineking.hexo.web.settings.collectAsState
 import org.jetbrains.compose.web.dom.Div
@@ -34,7 +37,7 @@ internal fun SandboxBoardPane(
     val shouldAnalyze by SettingsKey.SandboxAnalyzer.collectAsState()
 
     AnalysedBoardPane(
-        board = boardViewManager.board.copy().focusWinningRows(),
+        board = boardViewManager.board.copy().focusWinningLines(),
         boardViewManager = boardViewManager,
         readOnly = false,
         showOpenInSandbox = false,
@@ -58,10 +61,14 @@ internal fun SandboxBoardPane(
         toolbarContent = {
             Div({ classes("flex", "shrink-0", "items-center", "gap-2", "@min-[40rem]/board:gap-3") }) {
                 BoardActionButton(tooltip = "Undo", enabled = boardViewManager.canUndo(), onClick = boardViewManager::undo) {
-                    UndoIcon { classes("size-4") }
+                    LucideUndo2(Modifier.ariaHidden().attrsModifier {
+                        classes("size-4")
+                    })
                 }
                 BoardActionButton(tooltip = "Redo", enabled = boardViewManager.canRedo(), onClick = boardViewManager::redo) {
-                    RedoIcon { classes("size-4") }
+                    LucideRedo2(Modifier.ariaHidden().attrsModifier {
+                        classes("size-4")
+                    })
                 }
             }
         },

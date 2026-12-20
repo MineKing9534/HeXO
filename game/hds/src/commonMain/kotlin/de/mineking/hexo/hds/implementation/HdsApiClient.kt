@@ -9,9 +9,10 @@ import de.mineking.hexo.hds.implementation.profile.ProfileRepositoryImpl
 import de.mineking.hexo.hds.implementation.session.SessionRepositoryImpl
 import de.mineking.hexo.hds.implementation.socket.HdsSocketClient
 import de.mineking.hexo.hds.implementation.socket.HdsSocketOptions
-import de.mineking.hexo.hds.implementation.socket.connectHdsSocket
+import de.mineking.hexo.hds.implementation.socket.createHdsSocket
 import de.mineking.hexo.hds.implementation.tournament.TournamentRepositoryImpl
 import de.mineking.hexo.utils.coroutines.createSupervised
+import de.mineking.hexo.utils.socketio.client.connectAwait
 import de.mineking.hexo.utils.types.EntityRequestException
 import de.mineking.hexo.utils.types.EntityRequesterFactory
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -50,7 +51,7 @@ internal val json = Json {
 data class HdsHttpClient(
     val apiUrl: String,
     val httpClient: HttpClient,
-    val socketClient: HdsSocketClient?,
+    val socketClient: HdsSocketClient? = null,
 ) : AutoCloseable {
     companion object {
         fun createDefault(
@@ -72,20 +73,21 @@ data class HdsHttpClient(
         ) = HdsHttpClient(
             apiUrl = apiUrl,
             httpClient = httpClient,
-            socketClient = null,
         )
     }
 
-    suspend fun withSocketClient(options: HdsSocketOptions = HdsSocketOptions.createDefault(apiUrl.removeSuffix("/api"))) = copy(
-        socketClient = connectHdsSocket(
-            client = httpClient,
-            options = options,
-        ),
-    )
+    fun withSocket(
+        options: HdsSocketOptions = HdsSocketOptions.createDefault(apiUrl.trimEnd('/').removeSuffix("/api")),
+    ) = copy(socketClient = createHdsSocket(httpClient, options))
+
+    suspend fun awaitSocketClient(): HdsSocketClient = checkNotNull(socketClient).also {
+        it.connectAwait()
+        it.awaitInitialized()
+    }
 
     override fun close() {
-        httpClient.close()
         socketClient?.disconnect()
+        httpClient.close()
     }
 }
 
@@ -95,6 +97,12 @@ class HdsApiClient(
     internal val entityRequesterFactory: EntityRequesterFactory = EntityRequesterFactory.Debouncing(),
     repositoryWrapper: RepositoryWrapper = RepositoryWrapper,
 ) : RepositoryContainer, AutoCloseable {
+    init {
+        require(client.socketClient?.connectionStarted != true) {
+            "The socket must not start connecting before repository listeners are registered"
+        }
+    }
+
     internal val coroutineScope = client.httpClient.createSupervised(CoroutineExceptionHandler { _, cause ->
         logger.error(cause) { "HDS background task failed" }
     })

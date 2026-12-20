@@ -6,8 +6,8 @@ import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
+import de.mineking.hexo.hds.implementation.Duration
 import de.mineking.hexo.hds.implementation.Instant
-import de.mineking.hexo.hds.implementation.LiveDuration
 import de.mineking.hexo.hds.implementation.TimeControl
 import de.mineking.hexo.hds.implementation.game.AbstractPlayerDto
 import de.mineking.hexo.hds.implementation.game.GameFinishReasonDto
@@ -17,7 +17,9 @@ import de.mineking.hexo.hds.implementation.game.TournamentMatchSnapshotDto
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlin.time.Clock
 
 internal interface AbstractSessionPlayerDto : AbstractPlayerDto {
     val connectionStatus: SessionPlayerConnectionStatus
@@ -143,8 +145,9 @@ internal data class SessionGameStateDto(
     val currentTurnPlayerId: PlayerId?,
     val placementsRemaining: Int,
     val turnCount: Int,
-    @SerialName("currentTurnExpiresInMs") val currentTurnExpiresIn: LiveDuration?,
-    @SerialName("playerTimeRemainingMs") val playerTimeRemaining: Map<PlayerId, LiveDuration>,
+    @SerialName("currentTurnExpiresInMs") val currentTurnExpiresIn: Duration?,
+    @SerialName("playerTimeRemainingMs") val playerTimeRemaining: Map<PlayerId, Duration>,
+    @Transient val receivedAt: Instant = Clock.System.now(),
 )
 
 @Serializable

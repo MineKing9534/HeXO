@@ -8,6 +8,7 @@ plugins {
 kotlin {
     sourceSets.commonMain {
         dependencies {
+            api(projects.board)
             api(projects.game.model)
             api(projects.discord.core)
 

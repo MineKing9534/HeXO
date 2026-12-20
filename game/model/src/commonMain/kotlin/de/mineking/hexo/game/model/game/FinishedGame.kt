@@ -5,16 +5,20 @@ import de.mineking.hexo.board.GamePosition
 import de.mineking.hexo.utils.types.Entity
 import kotlin.time.Instant
 
-interface FinishedGame : Game, Entity<GameId> {
+interface FinishedGameSnapshot : GameSnapshot, Entity<GameId>, Comparable<FinishedGameSnapshot> {
     override val url: String
 
     override val result: GameResult
     override val players: List<FinishedGamePlayer>
 
-    suspend fun withPosition(): FinishedGameWithPosition
+    suspend fun withPosition(): FinishedGame
+
+    override fun compareTo(other: FinishedGameSnapshot): Int = other.finishedAt.compareTo(finishedAt)
 }
 
-interface FinishedGameWithPosition : FinishedGame, GameWithPosition {
+val FinishedGameSnapshot.finishedAt get() = startedAt + result.duration
+
+interface FinishedGame : FinishedGameSnapshot, Game {
     override val position: GamePosition<FinishedGameMove>
 }
 

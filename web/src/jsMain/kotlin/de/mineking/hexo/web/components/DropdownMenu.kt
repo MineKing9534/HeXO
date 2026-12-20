@@ -5,7 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import de.mineking.hexo.web.icons.ChevronDownIcon
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronDown
 import kotlinx.browser.document
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
@@ -41,10 +44,10 @@ fun DropdownMenu(
             onClick { open = !open }
         }) {
             Div({ classes("min-w-0", "truncate") }) { label() }
-            ChevronDownIcon {
+            LucideChevronDown(Modifier.ariaHidden().attrsModifier {
                 classes("size-4", "shrink-0", "transition-transform")
                 if (open) classes("rotate-180")
-            }
+            })
         }
         if (open) {
             Div({

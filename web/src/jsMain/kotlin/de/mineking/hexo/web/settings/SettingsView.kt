@@ -3,13 +3,16 @@ package de.mineking.hexo.web.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideCheck
 import de.mineking.hexo.board.render.image.theme.CellShape
 import de.mineking.hexo.board.render.image.theme.Color
 import de.mineking.hexo.board.render.image.theme.DefaultTheme
 import de.mineking.hexo.web.components.Checkbox
 import de.mineking.hexo.web.components.DropdownMenu
 import de.mineking.hexo.web.components.Slider
-import de.mineking.hexo.web.icons.CheckIcon
 import org.jetbrains.compose.web.attributes.ATarget
 import org.jetbrains.compose.web.attributes.target
 import org.jetbrains.compose.web.css.backgroundColor
@@ -90,7 +93,11 @@ private fun TimerDecimalDisplaySettingsField() {
                     }
                 }) {
                     Text(entry.displayName)
-                    if (entry == value) CheckIcon { classes("size-4", "shrink-0") }
+                    if (entry == value) {
+                        LucideCheck(Modifier.ariaHidden().attrsModifier {
+                            classes("size-4", "shrink-0")
+                        })
+                    }
                 }
             }
         }
@@ -173,7 +180,11 @@ private fun ThemeOption(theme: DefaultTheme, selected: Boolean, onClick: () -> U
             ThemePreview(theme)
             Text(theme.displayName)
         }
-        if (selected) CheckIcon { classes("size-4", "shrink-0") }
+        if (selected) {
+            LucideCheck(Modifier.ariaHidden().attrsModifier {
+                classes("size-4", "shrink-0")
+            })
+        }
     }
 }
 

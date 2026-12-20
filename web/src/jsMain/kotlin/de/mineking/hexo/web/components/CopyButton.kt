@@ -6,8 +6,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import de.mineking.hexo.web.icons.CheckIcon
-import de.mineking.hexo.web.icons.CopyIcon
+import com.varabyte.kobweb.compose.ui.Modifier
+import com.varabyte.kobweb.compose.ui.attrsModifier
+import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideCheck
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideCopy
 import kotlinx.browser.window
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.web.dom.Button
@@ -48,9 +51,13 @@ fun CopyButton(
         }
     }) {
         if (copied) {
-            CheckIcon { classes("size-4") }
+            LucideCheck(Modifier.ariaHidden().attrsModifier {
+                classes("size-4")
+            })
         } else {
-            CopyIcon { classes("size-4") }
+            LucideCopy(Modifier.ariaHidden().attrsModifier {
+                classes("size-4")
+            })
         }
     }
 }
