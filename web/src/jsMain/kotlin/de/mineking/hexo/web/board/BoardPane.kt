@@ -88,6 +88,7 @@ fun BoardPane(
     renderingHook: BoardRenderingHook? = null,
     attrs: AttrBuilderContext<HTMLCanvasElement>? = null,
     toolbarContent: (@Composable () -> Unit)? = null,
+    controlsContent: (@Composable () -> Unit)? = null,
     content: BoardContentBuilder? = null,
 ) {
     if (AppGlobals.isExporting) {
@@ -158,6 +159,7 @@ fun BoardPane(
                 showOpenInSandbox = showOpenInSandbox,
                 viewport = viewport,
                 onViewportChange = onViewportChange,
+                content = controlsContent,
             )
         }
     }
@@ -186,8 +188,10 @@ private fun DefaultBoardControls(
     showOpenInSandbox: Boolean,
     viewport: BoardViewport,
     onViewportChange: (BoardViewport) -> Unit,
+    content: (@Composable () -> Unit)?,
 ) {
     Div({ classes("ml-auto", "flex", "shrink-0", "max-w-full", "flex-wrap", "justify-end", "gap-2", "@min-[40rem]/board:gap-3") }) {
+        content?.invoke()
         if (boardViewManager.hasClearableHighlights) {
             BoardActionButton(tooltip = "Clear highlights", onClick = { boardViewManager.clearHighlights() }, color = Color.Yellow) {
                 LucideEraser(Modifier.ariaHidden().attrsModifier {

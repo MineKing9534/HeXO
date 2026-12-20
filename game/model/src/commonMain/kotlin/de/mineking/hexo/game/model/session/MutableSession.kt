@@ -22,11 +22,15 @@ data object PlacementOutOfRangeError : PlaceTileError
 @Serializable
 data object AbortError : IError
 
+interface MutableSession : Session {
+    override val chat: MutableSessionChat?
+}
+
 interface JoinableSessionSnapshot : SessionSnapshot {
     suspend fun join(): StateFlow<EntityState<JoinedSession, JoinSessionError>>
 }
 
-interface JoinableSession : JoinableSessionSnapshot, Session
+interface JoinableSession : JoinableSessionSnapshot, MutableSession
 
 sealed interface JoinedSessionState : SessionState.Detailed {
     sealed interface Game : JoinedSessionState, SessionState.Game {
@@ -42,7 +46,7 @@ sealed interface JoinedSessionState : SessionState.Detailed {
     }
 }
 
-interface JoinedSession : Session {
+interface JoinedSession : MutableSession {
     val self: SessionPlayer
     override val state: JoinedSessionState
 }
@@ -50,4 +54,14 @@ interface JoinedSession : Session {
 interface JoinedGameSession : GameSession, JoinedSession {
     override val self: GameSessionPlayer
     override val state: JoinedSessionState.Game
+}
+
+const val SESSION_CHAT_MAX_MESSAGE_LENGTH = 256
+
+@Serializable
+data object CannotSendMessageError : IError
+
+interface MutableSessionChat : SessionChat {
+    val enabled: Boolean
+    suspend fun sendMessage(content: String): Result<Unit, CannotSendMessageError>
 }

@@ -4,6 +4,7 @@ import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.tournament.TournamentId
 import de.mineking.hexo.hds.implementation.Instant
 import de.mineking.hexo.hds.implementation.session.LobbyInfoDto
+import de.mineking.hexo.hds.implementation.session.SessionChatMessageDto
 import de.mineking.hexo.hds.implementation.session.SessionDto
 import de.mineking.hexo.hds.implementation.session.SessionGameStateDto
 import de.mineking.hexo.hds.implementation.session.SessionMoveDto
@@ -93,6 +94,13 @@ internal data class GameCellPlace(
 @SerialName("lobby-removed")
 internal data class LobbyRemoved(
     val id: SessionId,
+) : HdsSocketEvent
+
+@Serializable
+@SerialName("session-chat")
+internal data class SessionChatEvent(
+    val sessionId: SessionId,
+    val message: SessionChatMessageDto,
 ) : HdsSocketEvent
 
 @Serializable(with = LobbyUpdated.LobbyUpdateSerializer::class)

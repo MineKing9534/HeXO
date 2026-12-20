@@ -2,6 +2,7 @@ package de.mineking.hexo.web.pages.sessions
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -19,7 +20,6 @@ import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.JoinedGameSession
 import de.mineking.hexo.game.model.session.JoinedSession
 import de.mineking.hexo.game.model.session.SessionId
-import de.mineking.hexo.game.model.session.SessionSnapshot
 import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.web.audio.SoundEffect
@@ -36,6 +36,7 @@ import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.rememberEffectiveRepositories
 import de.mineking.hexo.web.rememberPrevious
 import de.mineking.hexo.web.rememberSoundPlayer
+import de.mineking.hexo.web.rememberViewerChatParticipantIds
 import de.mineking.hexo.web.rememberViewerPlayerId
 import org.jetbrains.compose.web.dom.Div
 import de.mineking.hexo.game.model.session.Session as LiveSession
@@ -67,6 +68,7 @@ fun Session(id: SessionId, boardViewManager: GameBoardViewManager) {
         return
     }
 
+    val chatController = remember(id) { SessionChatController() }
     val state by remember(id) { hdsClient.sessionRepository.observeSession(id) }.collectAsState()
     when (val state = state) {
         is EntityState.Loading -> LoadingState()
@@ -75,21 +77,31 @@ fun Session(id: SessionId, boardViewManager: GameBoardViewManager) {
         is EntityState.Data -> {
             val session = state.value
             val viewerPlayerId = rememberViewerPlayerId(session.players, (session as? JoinedSession)?.self)
-            SessionSounds(session)
-            SessionBoardPane(session, boardViewManager, viewerPlayerId)
+            val chat = session.chat
+            val viewerParticipantIds = if (chat != null) rememberViewerChatParticipantIds(chat, viewerPlayerId) else emptySet()
+            SideEffect { chatController.update(chat, viewerParticipantIds) }
+            SessionSounds(session, viewerPlayerId)
+            SessionBoardPane(session, boardViewManager, viewerPlayerId) {
+                if (chat != null) SessionChatButton(chatController)
+            }
         }
     }
 }
 
 @Composable
-private fun SessionBoardPane(session: LiveSession, boardViewManager: GameBoardViewManager, viewerPlayerId: PlayerId?) {
-    Div({ classes("flex", "min-h-0", "flex-1", "flex-col", "gap-3", "overflow-hidden") }) {
+private fun SessionBoardPane(
+    session: LiveSession,
+    boardViewManager: GameBoardViewManager,
+    viewerPlayerId: PlayerId?,
+    toolbarContent: @Composable () -> Unit,
+) {
+    Div({ classes("flex", "min-h-0", "min-w-0", "flex-1", "flex-col", "gap-3", "overflow-hidden") }) {
         when (session) {
             is GameSession -> {
                 val state = session.state
                 if (session is JoinedGameSession) {
                     key(session.game.id, session.game.startedAt) {
-                        JoinedGameBoardPane(session, boardViewManager, viewerPlayerId)
+                        JoinedGameBoardPane(session, boardViewManager, viewerPlayerId, toolbarContent)
                     }
                 } else {
                     GameBoardPane(
@@ -97,17 +109,21 @@ private fun SessionBoardPane(session: LiveSession, boardViewManager: GameBoardVi
                         isLive = state is SessionState.InGame,
                         boardViewManager = boardViewManager,
                         viewerPlayerId = viewerPlayerId,
+                        toolbarContent = toolbarContent,
                     )
                 }
                 if (state is SessionState.Detailed.Finished) SessionFinishedOverlay(session, state, viewerPlayerId)
             }
-            else -> LobbyOverlay(session, viewerPlayerId)
+            else -> {
+                LobbyOverlay(session, viewerPlayerId)
+                Div({ classes("flex", "shrink-0", "justify-end", "p-3") }) { toolbarContent() }
+            }
         }
     }
 }
 
 @Composable
-private fun SessionSounds(session: SessionSnapshot) {
+private fun SessionSounds(session: LiveSession, viewerPlayerId: PlayerId?) {
     val soundPlayer = rememberSoundPlayer()
     val previousState = rememberPrevious(session.id, session.state)
 
@@ -126,7 +142,13 @@ private fun SessionSounds(session: SessionSnapshot) {
             soundPlayer.play(SoundEffect.GameStart)
         }
         if (session.state is SessionState.Finished && previousState is SessionState.InGame) {
-            soundPlayer.play(SoundEffect.GameWin)
+            val result = (session.state as? SessionState.Detailed.Finished)?.result
+            val sound = when {
+                result == null || viewerPlayerId == null || result.winner == null -> SoundEffect.GameDraw
+                result.winner?.id == viewerPlayerId -> SoundEffect.GameWin
+                else -> SoundEffect.GameLoss
+            }
+            soundPlayer.play(sound)
         }
     }
 }

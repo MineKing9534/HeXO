@@ -37,6 +37,7 @@ fun AnalysedBoardPane(
     onBoardInteraction: (BoardInteraction) -> Unit,
     attrs: AttrBuilderContext<HTMLCanvasElement>? = null,
     toolbarContent: (@Composable () -> Unit)? = null,
+    controlsContent: (@Composable () -> Unit)? = null,
     content: BoardContentBuilder? = null,
 ) {
     val analyzerState = if (turn != null) rememberBoardAnalysis(board, turn) else null
@@ -56,6 +57,7 @@ fun AnalysedBoardPane(
             ?.renderingHook(selectedDefenseIndex),
         attrs = attrs,
         toolbarContent = toolbarContent,
+        controlsContent = controlsContent,
     ) {
         content?.invoke(this)
 

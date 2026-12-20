@@ -39,11 +39,8 @@ internal fun SessionPlayerIcon(player: Player?, size: String = "size-11", compac
             classes("grid", "size-full", "place-items-center", "overflow-hidden", "rounded-full", "border", "text-sm", "font-bold")
             playerIconColor(player)
         }) {
-            val avatarUrl = player?.profile?.avatarUrl
-            if (avatarUrl != null) {
-                Img(avatarUrl, "") { classes("size-full", "object-cover") }
-            } else if (player != null) {
-                Img("https://cdn.discordapp.com/embed/avatars/1.png", "") { classes("size-full", "object-cover") }
+            if (player != null) {
+                Img(player.profile.avatarUrl ?: "https://cdn.discordapp.com/embed/avatars/1.png", "") { classes("size-full", "object-cover") }
             } else {
                 Text("?")
             }

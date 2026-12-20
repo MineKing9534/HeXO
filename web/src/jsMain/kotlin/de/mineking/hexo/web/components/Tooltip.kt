@@ -35,7 +35,7 @@ fun Tooltip(
 
         Span({
             classes(
-                "fixed", "z-50", "rounded-lg", "border", "border-white/10", "bg-slate-800",
+                "fixed", "z-100", "rounded-lg", "border", "border-white/10", "bg-slate-800",
                 "w-max", "max-w-64",
                 "px-3", "py-1.5", "text-xs", "font-medium", "leading-relaxed", "text-slate-200",
                 "text-center", "whitespace-normal", "wrap-break-word", "shadow-md", "shadow-black/40",

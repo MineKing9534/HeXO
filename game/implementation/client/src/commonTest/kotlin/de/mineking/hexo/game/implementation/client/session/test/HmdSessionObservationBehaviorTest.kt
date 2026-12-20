@@ -8,6 +8,7 @@ import de.mineking.hexo.game.implementation.client.session.SessionObservation
 import de.mineking.hexo.game.implementation.protocol.GameStateDto
 import de.mineking.hexo.game.implementation.protocol.ProfileReferenceDto
 import de.mineking.hexo.game.implementation.protocol.SessionAccessDto
+import de.mineking.hexo.game.implementation.protocol.SessionChatDto
 import de.mineking.hexo.game.implementation.protocol.SessionDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerConnectionStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
@@ -203,6 +204,7 @@ class HmdSessionObservationBehaviorTest {
         game = game,
         closed = closed,
         access = access,
+        chat = SessionChatDto(),
     )
 
     private companion object {

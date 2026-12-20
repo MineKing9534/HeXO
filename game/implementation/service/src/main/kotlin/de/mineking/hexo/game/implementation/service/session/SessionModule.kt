@@ -2,6 +2,7 @@ package de.mineking.hexo.game.implementation.service.session
 
 import de.mineking.hexo.game.implementation.protocol.GameActionResponse
 import de.mineking.hexo.game.implementation.protocol.SessionDto
+import de.mineking.hexo.game.implementation.protocol.SessionSocketChatMessageRequest
 import de.mineking.hexo.game.implementation.protocol.SessionSocketCreateRequest
 import de.mineking.hexo.game.implementation.protocol.SessionSocketEvent
 import de.mineking.hexo.game.implementation.protocol.SessionSocketGameActionRequest
@@ -17,6 +18,7 @@ import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.implementation.service.auth.user
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.session.AbortError
+import de.mineking.hexo.game.model.session.CannotSendMessageError
 import de.mineking.hexo.game.model.session.PlaceTileError
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.session.SessionSelector
@@ -198,6 +200,16 @@ private class SessionConnection(
                     val session = service.getSession(data.id)
                     if (session.isSuccess()) session.value.disconnect(socket.id)
                 }
+            }
+
+            is SessionSocketChatMessageRequest -> {
+                val session = service.getSession(data.id)
+                val result = if (data.id in observed && session.isSuccess()) {
+                    session.value.sendMessage(data.content)
+                } else {
+                    Result.Error(CannotSendMessageError)
+                }
+                frame.acknowledge { result }
             }
 
             is SessionSocketGameActionRequest -> {

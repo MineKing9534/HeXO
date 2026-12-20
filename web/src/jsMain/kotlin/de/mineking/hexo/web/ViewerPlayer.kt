@@ -6,6 +6,9 @@ import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.Profile
 import de.mineking.hexo.game.model.profile.ProfileSnapshot
+import de.mineking.hexo.game.model.session.SessionChat
+import de.mineking.hexo.game.model.session.SessionChatParticipantId
+import de.mineking.hexo.game.model.session.SessionChatParticipantType
 import de.mineking.hexo.utils.types.EntityState
 
 @Composable
@@ -14,6 +17,19 @@ internal fun rememberViewerPlayerId(players: List<Player>, joinedPlayer: Player?
     val state = rememberHmdRepositories()?.profileRepository?.currentProfile?.collectAsState()?.value
     val currentProfile = (state as? EntityState.Data)?.value
     return players.firstOrNull { it.profile.belongsTo(currentProfile) }?.id
+}
+
+@Composable
+internal fun rememberViewerChatParticipantIds(chat: SessionChat, viewerPlayerId: PlayerId?): Set<SessionChatParticipantId> {
+    if (viewerPlayerId != null) {
+        return chat.messages.filter {
+            val type = it.author.type
+            type is SessionChatParticipantType.Player && type.player.id == viewerPlayerId
+        }.mapTo(mutableSetOf()) { it.author.id }
+    }
+    val state = rememberHmdRepositories()?.profileRepository?.currentProfile?.collectAsState()?.value
+    val currentProfile = (state as? EntityState.Data)?.value
+    return chat.messages.filter { it.author.profile.belongsTo(currentProfile) }.mapTo(mutableSetOf()) { it.author.id }
 }
 
 private fun ProfileSnapshot.belongsTo(current: Profile?): Boolean {
