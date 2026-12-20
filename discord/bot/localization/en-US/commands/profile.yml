@@ -4,7 +4,11 @@ slash:
 
   profileNotLinked:
     title: Profile Not Linked
-    description: Link your HeXO account to view your profile, or specify the profile to view explicitly
+    description: "Run `/link` to connect your HeXO account, then try `/profile` again. To view another profile, supply its name, ID, or URL."
+
+  invalidProfileUrl:
+    title: Invalid Profile URL
+    description: "Copy the link from a HeXO profile page, or enter the profile name or ID instead."
 
 context:
   name: View HeXO profile

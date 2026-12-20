@@ -23,14 +23,18 @@ import de.mineking.hexo.utils.cache.InMemoryCache
 import de.mineking.hexo.utils.cache.entries
 import de.mineking.hexo.utils.types.Selector
 import de.mineking.hexo.utils.types.limit
+import de.mineking.hexo.utils.types.map
 import de.mineking.hexo.utils.types.orNull
-import dev.freya02.jda.emojis.unicode.Emojis
 import kotlinx.coroutines.flow.toList
+import java.text.BreakIterator
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toJavaInstant
+
+private const val MAX_AUTOCOMPLETE_LABEL_LENGTH = 100
 
 context(_: DiscordToolKitContext<HeXODiscordBot>)
 fun CommandRegistrationScope.gameCommand(gameMenu: MessageMenu<GameMenuParameter>) = localizedWith<GameCommandLocalization> {
@@ -42,8 +46,6 @@ fun CommandRegistrationScope.gameCommand(gameMenu: MessageMenu<GameMenuParameter
         }
     }
 }
-
-private val winnerEmoji = Emojis.FIRST_PLACE.formatted
 
 context(context: DiscordToolKitContext<HeXODiscordBot>)
 private fun <T> SlashCommandBuilder.gameOption(
@@ -61,32 +63,65 @@ private fun <T> SlashCommandBuilder.gameOption(
         GameId(it.split("/").last())
     }) {
         autocomplete {
-            val games = cache.getOrPut(focusedText) {
-                val profile = context.main.repositories.profileRepository.getProfilesByName(it).firstOrNull()
-                val profileGames = profile
-                    ?.let { context.main.repositories.finishedGameRepository.getProfileHistory(profile.id, Selector.limit(20)) }
-                    ?.orNull()
-                    ?.toList()
-                profileGames ?: context.main.repositories.finishedGameRepository.getGlobalHistory(Selector.limit(20)).toList()
-            }
-
-            games.map { game ->
-                val winnerId = game.result.winner?.id
-                val players = game.players.mapIndexed { index, player ->
-                    when {
-                        player.id != winnerId -> player.profile.displayName
-                        index == 0 -> "$winnerEmoji ${player.profile.displayName}"
-                        else -> "${player.profile.displayName} $winnerEmoji"
-                    }
-                }.joinToString(" vs. ")
-                val date = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
-                    .withLocale(interaction.userLocale.toLocale())
-                    .format(game.startedAt.toJavaInstant().atZone(ZoneOffset.UTC))
-
-                CommandChoice(game.id.value, label = "$players • $date")
-            }
+            cache.getOrPut(focusedText.trim()) { search ->
+                loadGamesForAutocomplete(search)
+            }.map { game -> game.toAutocompleteChoice(interaction.userLocale.toLocale()) }
         }
     }
+}
+
+context(context: DiscordToolKitContext<HeXODiscordBot>)
+private suspend fun loadGamesForAutocomplete(search: String): List<FinishedGameSnapshot> {
+    if (search.isBlank()) {
+        return context.main.repositories.finishedGameRepository
+            .getGlobalHistory(Selector.limit(20))
+            .toList()
+    }
+
+    return context.main.repositories.profileRepository.getProfilesByName(search)
+        .firstOrNull()
+        ?.let { context.main.repositories.finishedGameRepository.getProfileHistory(it.id, Selector.limit(20)) }
+        ?.map { it.toList() }
+        ?.orNull()
+        ?: emptyList()
+}
+
+private fun FinishedGameSnapshot.toAutocompleteChoice(locale: Locale): CommandChoice<String> {
+    val players = players.joinToString(" — ") { player ->
+        if (player.id == result.winner?.id) {
+            player.profile.displayName.toUnicodeBold()
+        } else {
+            player.profile.displayName
+        }
+    }
+
+    val date = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+        .withLocale(locale)
+        .format(startedAt.toJavaInstant().atZone(ZoneOffset.UTC))
+
+    val metadata = " • $date • ${id.value.takeLast(6)}"
+    val label = players.truncateAutocompleteLabel(MAX_AUTOCOMPLETE_LABEL_LENGTH - metadata.length) + metadata
+
+    return CommandChoice(id.value, label = label)
+}
+
+private fun String.toUnicodeBold() = buildString(length) {
+    for (character in this@toUnicodeBold) {
+        when (character) {
+            in 'A'..'Z' -> appendCodePoint(0x1D400 + (character - 'A'))
+            in 'a'..'z' -> appendCodePoint(0x1D41A + (character - 'a'))
+            in '0'..'9' -> appendCodePoint(0x1D7CE + (character - '0'))
+            else -> append(character)
+        }
+    }
+}
+
+private fun String.truncateAutocompleteLabel(maxLength: Int): String {
+    if (length <= maxLength) return this
+
+    val iterator = BreakIterator.getCharacterInstance(Locale.ROOT)
+    iterator.setText(this)
+    return substring(0, iterator.preceding(maxLength.coerceAtLeast(1))) + "…"
 }
 
 @LocalizationBundle("command", ".game")

@@ -28,6 +28,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 private val logger = KotlinLogging.logger {}
+private val PROFILE_ID_PATTERN = Regex("p[0-9a-z]{8}")
 
 interface HmdProfileRepository : ProfileRepository {
     val currentProfile: StateFlow<EntityState<Profile, ProfileQueryError>>
@@ -35,8 +36,6 @@ interface HmdProfileRepository : ProfileRepository {
     override suspend fun getProfile(id: ProfileIdentifier): Result<ProfileWithStatistics, ProfileQueryError>
     override suspend fun getProfilesByName(name: String): List<Profile>
 }
-
-suspend fun HmdProfileRepository.getProfileByName(name: String) = getProfile(ProfileIdentifier.Name(name))
 
 internal class ProfileRepositoryImpl(
     private val client: HmdApiClient,
@@ -98,8 +97,15 @@ internal class ProfileRepositoryImpl(
         }
     }
 
-    override suspend fun getProfile(id: ProfileIdentifier) = requester.fetch(id)
-    override suspend fun getProfileStatistics(id: ProfileIdentifier) = statisticsRequester.fetch(id)
+    override suspend fun getProfile(id: ProfileIdentifier): Result<ProfileWithStatistics, ProfileQueryError> {
+        if (id is ProfileId && !id.value.matches(PROFILE_ID_PATTERN)) return Result.Error(ProfileNotFoundError)
+        return requester.fetch(id)
+    }
+
+    override suspend fun getProfileStatistics(id: ProfileIdentifier): Result<ProfileStatistics, ProfileQueryError> {
+        if (id is ProfileId && !id.value.matches(PROFILE_ID_PATTERN)) return Result.Error(ProfileNotFoundError)
+        return statisticsRequester.fetch(id)
+    }
 
     override suspend fun getProfilesByName(name: String) = searchRequester.fetch(name)
 }

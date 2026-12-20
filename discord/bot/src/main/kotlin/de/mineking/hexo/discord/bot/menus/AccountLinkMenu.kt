@@ -29,8 +29,8 @@ import de.mineking.hexo.discord.bot.userId
 import de.mineking.hexo.discord.bot.utils.heading
 import de.mineking.hexo.discord.bot.utils.reloadButton
 import de.mineking.hexo.discord.core.DiscordUserId
-import de.mineking.hexo.game.model.profile.ProfileIdentifier
 import de.mineking.hexo.game.model.profile.ProfileWithStatistics
+import de.mineking.hexo.game.model.profile.getProfileByDiscord
 import de.mineking.hexo.utils.types.orNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -89,7 +89,7 @@ context(context: DiscordToolKitContext<HeXODiscordBot>)
 private suspend fun loadAccountLinkState(user: DiscordUserId) = coroutineScope {
     val profile = async {
         context.main.repositories.profileRepository
-            .getProfile(ProfileIdentifier.Discord(user))
+            .getProfileByDiscord(user)
             .orNull()
     }
 

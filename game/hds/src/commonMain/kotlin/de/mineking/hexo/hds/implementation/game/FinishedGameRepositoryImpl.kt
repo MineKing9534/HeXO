@@ -7,6 +7,7 @@ import de.mineking.hexo.game.model.game.FinishedGameSelector
 import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameNotFoundError
+import de.mineking.hexo.game.model.game.GameQueryError
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.profile.ProfileNotFoundError
 import de.mineking.hexo.hds.implementation.HdsApiClient
@@ -19,6 +20,8 @@ import de.mineking.hexo.utils.types.successIfNotNullOrElse
 import io.ktor.client.request.parameter
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.Serializable
+
+private val GAME_ID_PATTERN = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 
 internal class FinishedGameRepositoryImpl(private val client: HdsApiClient) : FinishedGameRepository {
     override val url = "${client.publicUrl}/games"
@@ -64,8 +67,10 @@ internal class FinishedGameRepositoryImpl(private val client: HdsApiClient) : Fi
         } ?: throw ProfileNotFoundException()
     }
 
-    override suspend fun getGame(id: GameId) = requester.fetch(id)
-        .successIfNotNullOrElse(GameNotFoundError)
+    override suspend fun getGame(id: GameId): Result<FinishedGame, GameQueryError> {
+        if (!id.value.matches(GAME_ID_PATTERN)) return Result.Error(GameNotFoundError)
+        return requester.fetch(id).successIfNotNullOrElse(GameNotFoundError)
+    }
     private suspend fun getHistory(profile: ProfileId?, selector: FinishedGameSelector) = listRequester.fetchPaginated(profile, selector)
 
     override suspend fun getGlobalHistory(selector: FinishedGameSelector) = getHistory(null, selector)

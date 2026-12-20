@@ -24,6 +24,8 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
 
+private val PROFILE_ID_PATTERN = Regex("[0-9a-f]{24}")
+
 internal class ProfileRepositoryImpl(internal val client: HdsApiClient) : ProfileRepository {
     override val url = "${client.publicUrl}/profile"
 
@@ -78,17 +80,24 @@ internal class ProfileRepositoryImpl(internal val client: HdsApiClient) : Profil
         }
     }
 
-    override suspend fun getProfileStatistics(id: ProfileIdentifier) = when (id) {
-        is ProfileId -> statisticsRequester.fetch(id).successIfNotNullOrElse(ProfileNotFoundError)
-        else -> getProfile(id).map { it.statistics }
+    override suspend fun getProfileStatistics(id: ProfileIdentifier): Result<ProfileStatistics, ProfileQueryError> {
+        if (id is ProfileId && !id.value.matches(PROFILE_ID_PATTERN)) return Result.Error(ProfileNotFoundError)
+        return when (id) {
+            is ProfileId -> statisticsRequester.fetch(id).successIfNotNullOrElse(ProfileNotFoundError)
+            else -> getProfile(id).map { it.statistics }
+        }
     }
 
-    override suspend fun getProfile(id: ProfileIdentifier): Result<ProfileWithStatistics, ProfileQueryError> = when (id) {
-        is ProfileIdentifier.Name -> getProfilesByName(id.name)
-            .firstOrNull { it.displayName == id.name }
-            ?.withStatistics()
-        else -> requester.fetch(id)
-    }.successIfNotNullOrElse(ProfileNotFoundError)
+    override suspend fun getProfile(id: ProfileIdentifier): Result<ProfileWithStatistics, ProfileQueryError> {
+        if (id is ProfileId && !id.value.matches(PROFILE_ID_PATTERN)) return Result.Error(ProfileNotFoundError)
+        return when (id) {
+            is ProfileIdentifier.Name -> getProfilesByName(id.name)
+                .firstOrNull { it.displayName == id.name }
+                ?.withStatistics()
+            is ProfileId -> requester.fetch(id)
+            else -> requester.fetch(id)
+        }.successIfNotNullOrElse(ProfileNotFoundError)
+    }
 
     override suspend fun getProfilesByName(name: String) = searchRequester.fetch(name)
 }
