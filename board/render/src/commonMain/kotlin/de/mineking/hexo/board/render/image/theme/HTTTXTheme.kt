@@ -47,6 +47,8 @@ data class HTTTXTheme(
     override val playerXColor = playerXBackgroundColor
     override val playerOColor = playerOBackgroundColor
 
+    override val emptyBoardBackgroundColor: Color get() = backgroundColor.tint(cellBorderColor.withAlpha(224))
+
     override fun renderer(context: RenderingContext) = HTTTXRenderer(context, this)
 
     fun Cell.backgroundColor() = when {

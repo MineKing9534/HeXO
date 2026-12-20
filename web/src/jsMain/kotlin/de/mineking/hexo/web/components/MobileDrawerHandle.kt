@@ -28,7 +28,7 @@ internal fun MobileDrawerHandle(
 
     Button({
         classes(
-            "group", "mx-auto", "flex", "h-8", "w-full", "shrink-0", "cursor-grab", "touch-none",
+            "group", "mx-auto", "flex", "md:hidden", "h-8", "w-full", "shrink-0", "cursor-grab", "touch-none",
             "items-center", "justify-center", "rounded-full", "active:cursor-grabbing",
             "focus-visible:outline-none", "focus-visible:ring-2",
             "focus-visible:ring-inset", "focus-visible:ring-sky-400/60",

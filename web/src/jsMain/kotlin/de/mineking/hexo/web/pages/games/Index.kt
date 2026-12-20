@@ -51,14 +51,16 @@ import de.mineking.hexo.web.components.RatedFilter
 import de.mineking.hexo.web.components.RatedFilterControl
 import de.mineking.hexo.web.components.ScrollableView
 import de.mineking.hexo.web.components.TechnicalErrorState
+import de.mineking.hexo.web.components.Toaster
+import de.mineking.hexo.web.components.rememberToaster
+import de.mineking.hexo.web.components.toListWithToasts
 import de.mineking.hexo.web.formatCompact
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.map
-import de.mineking.hexo.web.rememberHdsRepositories
+import de.mineking.hexo.web.rememberEffectiveRepositories
 import de.mineking.hexo.web.rememberQueryParameter
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.dom.AttrBuilderContext
 import org.jetbrains.compose.web.dom.Button
@@ -118,7 +120,7 @@ fun initLobbyListPage(ctx: InitRouteContext) {
 @Page
 @Composable
 fun GameHistoryPage() {
-    val client = rememberHdsRepositories()
+    val client = rememberEffectiveRepositories()
     var page by rememberQueryParameter("page").map(transform = { it?.toIntOrNull() ?: 1 }, transformBack = { it.toString() })
     var filter by rememberQueryParameter("rated").map(
         transform = { RatedFilter.fromQuery(it) },
@@ -161,6 +163,7 @@ private fun GameList(
     onFilterChange: (RatedFilter) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val toaster = rememberToaster()
 
     var state by remember { mutableStateOf<EntityState<Pair<List<FinishedGameSnapshot>, Int>, Nothing>>(EntityState.Loading) }
     var previousGames by remember { mutableStateOf(emptyList<FinishedGameSnapshot>()) }
@@ -173,13 +176,7 @@ private fun GameList(
         previousGames = games
         state = EntityState.Loading
         preview.reset()
-        state = loadValue {
-            val result = finishedGameRepository.getGlobalHistory(
-                Selector.page(page, PAGE_SIZE)
-                    .rated(filter.rated),
-            )
-            result.toList() to result.totalCount
-        }
+        state = loadValue { loadGameHistory(finishedGameRepository, page, filter, toaster) }
     }
 
     Div({ classes("lg:h-12") })
@@ -203,7 +200,11 @@ private fun GameList(
             onPageChange = onPageChange,
             onPreview = { game ->
                 coroutineScope.launch {
-                    if (preview.selection?.id == game.id) preview.close() else preview.open(game)
+                    if (preview.selection?.id == game.id) {
+                        preview.close()
+                    } else {
+                        preview.open(game)
+                    }
                 }
             },
         )
@@ -214,6 +215,21 @@ private fun GameList(
             }
         }
     }
+}
+
+private suspend fun loadGameHistory(
+    repository: FinishedGameRepository,
+    page: Int,
+    filter: RatedFilter,
+    toaster: Toaster,
+): Pair<List<FinishedGameSnapshot>, Int> {
+    val result = repository.getGlobalHistory(Selector.page(page, PAGE_SIZE).rated(filter.rated))
+    val games = result.toListWithToasts(
+        toaster,
+        errorMessage = "Some game history sources failed; results may be incomplete.",
+        toastKey = "game-history-errors",
+    )
+    return games to result.totalCount
 }
 
 @Composable

@@ -30,8 +30,9 @@ import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.map
 import de.mineking.hexo.web.pages.sessions.FinishedGameOverlay
-import de.mineking.hexo.web.rememberHdsRepositories
+import de.mineking.hexo.web.rememberEffectiveRepositories
 import de.mineking.hexo.web.rememberQueryParameter
+import de.mineking.hexo.web.rememberViewerPlayerId
 
 private val RouteInfo.gameId get() = GameId(params["id"]!!)
 
@@ -68,7 +69,7 @@ fun GamePage(ctx: PageContext) {
 
 @Composable
 fun Game(id: GameId, boardViewManager: GameBoardViewManager) {
-    val hdsClient = rememberHdsRepositories()
+    val hdsClient = rememberEffectiveRepositories()
     if (hdsClient == null) {
         LoadingState()
         return
@@ -86,8 +87,9 @@ fun Game(id: GameId, boardViewManager: GameBoardViewManager) {
         is EntityState.Error -> NotFoundState()
         is EntityState.Failed -> TechnicalErrorCard()
         is EntityState.Data -> {
-            GameBoardPane(state.value, isLive = false, boardViewManager = boardViewManager)
-            FinishedGameOverlay(state.value)
+            val viewerPlayerId = rememberViewerPlayerId(state.value.players)
+            GameBoardPane(state.value, isLive = false, boardViewManager = boardViewManager, viewerPlayerId = viewerPlayerId)
+            FinishedGameOverlay(state.value, viewerPlayerId = viewerPlayerId)
         }
     }
 }

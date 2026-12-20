@@ -11,6 +11,7 @@ import de.mineking.hexo.board.render.image.SQRT3
 import de.mineking.hexo.board.render.image.Stroke
 import de.mineking.hexo.board.render.image.createHex
 import de.mineking.hexo.board.render.image.drawCircle
+import de.mineking.hexo.board.render.image.renderOrigins
 import kotlinx.serialization.Serializable
 
 enum class CellShape {
@@ -109,10 +110,17 @@ abstract class BaseTheme : Theme() {
 
     abstract val playerXColor: Color
     abstract val playerOColor: Color
+    protected open val emptyBoardBackgroundColor: Color? get() = null
 
     protected abstract fun renderer(context: RenderingContext): Renderer
 
     protected fun Renderer.render(context: RenderingContext, middleLayer: () -> Unit) = context.run {
+        if (layout.board.renderOrigins().isEmpty()) {
+            emptyBoardBackgroundColor?.let { color ->
+                cellShape.run { backend.drawCellShape(Point.Zero, hexSize, color) }
+            }
+        }
+
         context.visibleCoordinates.forEach {
             val point = it.toPixel()
             val hex = point.createHex(context.hexSize)

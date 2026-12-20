@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import com.varabyte.kobweb.core.AppGlobals
 import com.varabyte.kobweb.core.Page
@@ -13,14 +14,18 @@ import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
 import com.varabyte.kobweb.core.isExporting
+import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.session.GameSession
-import de.mineking.hexo.game.model.session.Session
+import de.mineking.hexo.game.model.session.JoinedGameSession
+import de.mineking.hexo.game.model.session.JoinedSession
 import de.mineking.hexo.game.model.session.SessionId
+import de.mineking.hexo.game.model.session.SessionSnapshot
 import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.web.audio.SoundEffect
 import de.mineking.hexo.web.board.GameBoardPane
 import de.mineking.hexo.web.board.GameBoardViewManager
+import de.mineking.hexo.web.board.JoinedGameBoardPane
 import de.mineking.hexo.web.board.rememberGameBoardViewManager
 import de.mineking.hexo.web.components.BackLink
 import de.mineking.hexo.web.components.LoadingCard
@@ -28,9 +33,12 @@ import de.mineking.hexo.web.components.NotFoundCard
 import de.mineking.hexo.web.components.TechnicalErrorCard
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
-import de.mineking.hexo.web.rememberHdsRepositories
+import de.mineking.hexo.web.rememberEffectiveRepositories
 import de.mineking.hexo.web.rememberPrevious
 import de.mineking.hexo.web.rememberSoundPlayer
+import de.mineking.hexo.web.rememberViewerPlayerId
+import org.jetbrains.compose.web.dom.Div
+import de.mineking.hexo.game.model.session.Session as LiveSession
 
 private val RouteInfo.sessionId get() = SessionId(params["id"]!!)
 
@@ -53,7 +61,7 @@ fun SessionPage(ctx: PageContext) {
 
 @Composable
 fun Session(id: SessionId, boardViewManager: GameBoardViewManager) {
-    val hdsClient = rememberHdsRepositories()
+    val hdsClient = rememberEffectiveRepositories()
     if (hdsClient == null) {
         LoadingState()
         return
@@ -65,27 +73,41 @@ fun Session(id: SessionId, boardViewManager: GameBoardViewManager) {
         is EntityState.Error -> NotFoundState()
         is EntityState.Failed -> TechnicalErrorCard()
         is EntityState.Data -> {
-            SessionSounds(state.value)
-
-            when (val session = state.value) {
-                is GameSession -> {
-                    val state = session.state
-
-                    GameBoardPane(
-                        game = session.game,
-                        isLive = state is SessionState.InGame,
-                        boardViewManager = boardViewManager,
-                    )
-                    if (state is SessionState.Detailed.Finished) SessionFinishedOverlay(session, state)
-                }
-                else -> LobbyOverlay(session)
-            }
+            val session = state.value
+            val viewerPlayerId = rememberViewerPlayerId(session.players, (session as? JoinedSession)?.self)
+            SessionSounds(session)
+            SessionBoardPane(session, boardViewManager, viewerPlayerId)
         }
     }
 }
 
 @Composable
-private fun SessionSounds(session: Session) {
+private fun SessionBoardPane(session: LiveSession, boardViewManager: GameBoardViewManager, viewerPlayerId: PlayerId?) {
+    Div({ classes("flex", "min-h-0", "flex-1", "flex-col", "gap-3", "overflow-hidden") }) {
+        when (session) {
+            is GameSession -> {
+                val state = session.state
+                if (session is JoinedGameSession) {
+                    key(session.game.id, session.game.startedAt) {
+                        JoinedGameBoardPane(session, boardViewManager, viewerPlayerId)
+                    }
+                } else {
+                    GameBoardPane(
+                        game = session.game,
+                        isLive = state is SessionState.InGame,
+                        boardViewManager = boardViewManager,
+                        viewerPlayerId = viewerPlayerId,
+                    )
+                }
+                if (state is SessionState.Detailed.Finished) SessionFinishedOverlay(session, state, viewerPlayerId)
+            }
+            else -> LobbyOverlay(session, viewerPlayerId)
+        }
+    }
+}
+
+@Composable
+private fun SessionSounds(session: SessionSnapshot) {
     val soundPlayer = rememberSoundPlayer()
     val previousState = rememberPrevious(session.id, session.state)
 

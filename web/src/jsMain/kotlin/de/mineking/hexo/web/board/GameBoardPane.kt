@@ -16,34 +16,31 @@ import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronDown
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronLeft
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronRight
-import de.mineking.hexo.board.BoardAttribute
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.DEFAULT_MOVES_PER_TURN
 import de.mineking.hexo.board.Move
-import de.mineking.hexo.board.focusWinningLines
-import de.mineking.hexo.board.plus
 import de.mineking.hexo.board.render.compose.BoardContentBuilder
 import de.mineking.hexo.board.render.compose.BoardInteraction
 import de.mineking.hexo.board.render.compose.BoardScope
 import de.mineking.hexo.board.render.compose.BoardViewport
 import de.mineking.hexo.board.render.image.theme.withAlpha
-import de.mineking.hexo.board.toBoard
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
 import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.Player
+import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.game.playerWithColor
 import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.tournament.requiredWins
-import de.mineking.hexo.utils.types.EntityState
+import de.mineking.hexo.web.components.PlayerYouBadge
 import de.mineking.hexo.web.components.Slider
 import de.mineking.hexo.web.components.Tooltip
 import de.mineking.hexo.web.css
 import de.mineking.hexo.web.layout.rememberAppLayout
+import de.mineking.hexo.web.pages.sessions.SessionPlayerIcon
 import de.mineking.hexo.web.playerColor
 import de.mineking.hexo.web.playerCssColor
 import de.mineking.hexo.web.rememberTheme
-import de.mineking.hexo.web.rememberWatchPartyController
 import de.mineking.hexo.web.settings.SettingsKey
 import de.mineking.hexo.web.settings.TimerDecimalDisplayMode
 import de.mineking.hexo.web.settings.collectAsState
@@ -70,37 +67,22 @@ fun GameBoardPane(
     isLive: Boolean,
     plain: Boolean = false,
     boardViewManager: GameBoardViewManager,
+    viewerPlayerId: PlayerId? = null,
     content: BoardContentBuilder? = null,
 ) {
-    val viewport = remember { mutableStateOf(BoardViewport()) }
-
-    val watchPartyController = rememberWatchPartyController()
-    LaunchedEffect(game.id) {
-        viewport.value = BoardViewport()
-
-        // Don't clear highlights when subscribed to a watch party
-        if (watchPartyController.subscribedWatchParty !is EntityState.Data<*>) {
-            boardViewManager.clearHighlights()
-        }
-    }
-
-    val position = game.rememberPosition(boardViewManager.currentMove)
+    val viewport = rememberGameBoardViewport(game, boardViewManager)
+    val currentMove = boardViewManager.currentMove
+    val position = game.rememberPosition(currentMove)
     val allowAnalyzerOverlay = !(isLive && game.options.rated)
 
     val shouldAnalyze by SettingsKey.SessionAnalyzer.collectAsState()
-    val analyzerTurn = if (shouldAnalyze && (isLive || boardViewManager.currentMove < game.moveCount)) {
+    val analyzerTurn = if (shouldAnalyze && (isLive || currentMove < game.moveCount)) {
         AnalyzerTurn(position.nextTurn.player, position.nextTurn.placementsRemaining)
     } else {
         null
     }
 
-    val board = remember(position, boardViewManager.overlay) {
-        val board = position.toBoard(focusWinningLines = false)
-        (board + boardViewManager.overlay).apply {
-            focusWinningLines()
-            attributes[BoardAttribute.ShowTurnNumbers] = false
-        }
-    }
+    val board = rememberGameBoard(position, boardViewManager)
 
     AnalysedBoardPane(
         board = board,
@@ -113,8 +95,10 @@ fun GameBoardPane(
         viewport = viewport.value,
         onViewportChange = { viewport.value = it },
         onBoardInteraction = { interaction ->
-            if (interaction !is BoardInteraction.HighlightBoardInteraction) return@AnalysedBoardPane
-            boardViewManager.apply(interaction)
+            when (interaction) {
+                is BoardInteraction.PlaceCell -> Unit
+                is BoardInteraction.HighlightBoardInteraction -> boardViewManager.apply(interaction)
+            }
         },
         toolbarContent = {
             if (!plain) MoveControls(boardViewManager, game.moveCount)
@@ -126,9 +110,10 @@ fun GameBoardPane(
             TurnIndicator(
                 game,
                 game.playerWithColor(position.nextTurn.player)
-                    .takeIf { (!isLive && boardViewManager.currentMove != Int.MAX_VALUE) || game.result == null },
+                    .takeIf { (!isLive && currentMove != Int.MAX_VALUE) || game.result == null },
                 position.nextTurn.placementsRemaining,
-                boardViewManager.currentMove,
+                currentMove,
+                viewerPlayerId,
             )
             MoveKeyboardShortcuts(
                 boardViewManager = boardViewManager,
@@ -287,14 +272,14 @@ private fun nextMove(move: Int, totalMoves: Int) = if (move >= totalMoves - 1) I
 
 @Composable
 private fun PlayerTimer(clock: PlayerClock?, current: Boolean) {
-    val timer = clock?.rememberRemainingTime() ?: return
+    val timer = clock?.rememberRemainingTime()?.coerceAtLeast(Duration.ZERO) ?: return
     val decimalDisplay by SettingsKey.TimerDecimalDisplay.collectAsState()
     Div({
-        classes("font-extrabold", "text-lg", "leading-none", "tabular-nums")
-        if (current) {
-            classes("text-emerald-200")
-        } else {
-            classes("text-slate-200")
+        classes("shrink-0", "font-extrabold", "text-lg", "leading-none", "tabular-nums")
+        when {
+            current && timer < 10.seconds -> classes("text-rose-200")
+            current -> classes("text-emerald-200")
+            else -> classes("text-slate-200")
         }
     }) {
         val showTenths = when (decimalDisplay) {
@@ -323,53 +308,59 @@ private fun Duration.formatTimer(showTenths: Boolean): String {
 }
 
 @Composable
-private fun TurnIndicator(
+internal fun TurnIndicator(
     game: Game,
     currentPlayer: Player?,
     placementsRemaining: Int,
     move: Int,
+    viewerPlayerId: PlayerId?,
 ) {
-    val theme by rememberTheme()
-
-    @Composable
-    fun PlayerIndicator(player: Player) {
-        val isCurrentTurn = player === currentPlayer
-        Div({ classes("flex", "flex-col", "justify-center", "gap-2") }) {
-            Div({
-                classes(
-                    "h-9", "min-w-0", "rounded-lg", "border-2", "px-2.5", "flex", "items-center", "justify-between", "gap-2",
-                    "bg-slate-800/75", "backdrop-blur-xs",
-                )
-                if (isCurrentTurn) {
-                    classes("border-emerald-400/70", "shadow-[inset_0_0_18px_rgb(16_185_129/0.08)]")
-                } else if (player === game.result?.winner && currentPlayer == null) {
-                    style {
-                        borderColor(theme.playerColor(player.color).withAlpha(196).css)
-                    }
-                } else {
-                    classes("border-slate-500/60")
-                }
-            }) {
-                PlayerName(player.gamePlayer) {
-                    classes(
-                        "min-w-0", "text-[11px]", "font-semibold", "uppercase", "tracking-[0.14em]",
-                        if (isCurrentTurn) "text-slate-100" else "text-slate-300",
-                    )
-                }
-                PlayerTimer(rememberPlayerClock(game, move, player), isCurrentTurn)
-            }
-            if (isCurrentTurn) PlacementsRemainingIndicator(player.color, placementsRemaining)
-        }
-    }
-
     Div({ classes("pointer-events-none", "absolute", "top-3", "left-3", "right-3", "mx-auto", "max-w-xl") }) {
         if (game.tournament != null) TournamentInfoCard(game)
         if (game.options.rated) RatedInfoCard(game)
 
-        Div({ classes("grid", "grid-cols-2", "gap-2", "items-start") }) {
-            game.players.forEach {
-                PlayerIndicator(it)
+        Div({ classes("grid", "grid-cols-2", "items-start", "gap-2", "sm:gap-3") }) {
+            game.players.forEach { player ->
+                PlayerTurnCard(game, player, currentPlayer, placementsRemaining, move, player.id == viewerPlayerId)
             }
+        }
+    }
+}
+
+@Composable
+private fun PlayerTurnCard(game: Game, player: Player, currentPlayer: Player?, placementsRemaining: Int, move: Int, isYou: Boolean) {
+    val theme by rememberTheme()
+    val current = player === currentPlayer
+    val clock = rememberPlayerClock(game, move, player)
+    Div({ classes("flex", "min-w-0", "flex-col", "gap-1.5") }) {
+        Div({
+            classes(
+                "flex", "min-w-0", "items-center", "gap-2", "rounded-xl", "border-2", "px-2.5", "py-1.5",
+                "bg-slate-800/90", "transition-colors",
+            )
+            when {
+                current -> classes("border-emerald-400/50")
+                currentPlayer == null && player === game.result?.winner -> {
+                    style { borderColor(theme.playerColor(player.color).withAlpha(128).css) }
+                }
+                else -> classes("border-white/10")
+            }
+        }) {
+            Div({
+                classes("shrink-0")
+                if (clock != null) classes("@max-[28rem]/board:hidden")
+            }) {
+                SessionPlayerIcon(player, "size-6", compact = true)
+            }
+            PlayerName(player.gamePlayer, colorAfter = true) {
+                classes("min-w-0", "flex-1", "text-xs", "font-semibold", "sm:text-sm")
+                if (current) classes("text-slate-100")
+            }
+            if (isYou) PlayerYouBadge()
+            PlayerTimer(clock, current)
+        }
+        Div({ classes("h-1.5") }) {
+            if (current) PlacementsRemainingIndicator(player.color, placementsRemaining)
         }
     }
 }
@@ -377,7 +368,6 @@ private fun TurnIndicator(
 @Composable
 private fun RatedInfoCard(game: Game) {
     HudInfoCard(
-        accent = "border-amber-400/35",
         header = {
             HudInfoTitle("bg-amber-300", "text-amber-200", "Rated match")
             Span({ classes("shrink-0", "text-[10px]", "font-semibold", "uppercase", "tracking-wider", "text-slate-500") }) {
@@ -400,7 +390,6 @@ private fun TournamentInfoCard(game: Game) {
     val tournament = game.tournament ?: return
 
     HudInfoCard(
-        accent = "border-sky-400/35",
         header = {
             Div({ classes("min-w-0") }) {
                 HudInfoTitle("bg-sky-300", "text-sky-200", "Tournament")
@@ -410,8 +399,7 @@ private fun TournamentInfoCard(game: Game) {
             }
             Span({
                 classes(
-                    "shrink-0", "rounded-md", "border", "border-slate-600/60", "bg-slate-950/45",
-                    "px-2", "py-1", "text-[10px]", "font-semibold", "text-slate-400",
+                    "shrink-0", "text-xs", "font-semibold", "tabular-nums", "text-slate-400",
                 )
             }) {
                 Text("Game ${tournament.matchInfo.currentGameNumber}/${tournament.matchInfo.bestOf}")
@@ -443,7 +431,7 @@ private fun TournamentInfoCard(game: Game) {
 }
 
 @Composable
-private fun HudInfoCard(accent: String, header: @Composable () -> Unit, content: @Composable () -> Unit) {
+private fun HudInfoCard(header: @Composable () -> Unit, content: @Composable () -> Unit) {
     var collapsed by remember { mutableStateOf(false) }
     val appLayout = rememberAppLayout()
 
@@ -453,16 +441,14 @@ private fun HudInfoCard(accent: String, header: @Composable () -> Unit, content:
 
     Div({
         classes(
-            "pointer-events-auto", "mb-3", "overflow-hidden", "rounded-lg", "border-2", accent, "bg-slate-800/75",
-            "backdrop-blur-xs",
+            "pointer-events-auto", "mb-2", "overflow-hidden", "rounded-xl", "border", "border-white/10", "bg-slate-800/90",
         )
     }) {
         Button({
             classes(
-                "flex", "min-h-9", "w-full", "cursor-pointer", "items-center", "gap-3", "border-0", "bg-transparent",
-                "px-3", "py-2", "text-left", "text-inherit", "transition-[background-color]", "hover:bg-slate-800/40",
+                "flex", "w-full", "cursor-pointer", "items-center", "gap-3", "border-0", "bg-transparent",
+                "px-2.5", "py-1.5", "text-left", "text-inherit", "transition-colors", "hover:bg-white/5",
             )
-            if (!collapsed) classes("border-b", "border-slate-700/55")
             attr("aria-expanded", (!collapsed).toString())
             attr("aria-label", if (collapsed) "Expand session information" else "Collapse session information")
             onClick { collapsed = !collapsed }
@@ -484,7 +470,7 @@ private fun HudInfoCard(accent: String, header: @Composable () -> Unit, content:
             }
         }) {
             Div({ classes("min-h-0", "overflow-hidden") }) {
-                Div({ classes("p-2") }) { content() }
+                Div({ classes("border-t", "border-white/10", "bg-slate-900/20", "px-2.5", "py-2") }) { content() }
             }
         }
     }
@@ -504,12 +490,12 @@ private fun HudInfoTitle(dotColor: String, textColor: String, title: String) {
 private fun HudPlayerRow(player: Player, content: @Composable () -> Unit) {
     Div({
         classes(
-            "flex", "min-w-0", "items-center", "justify-between", "gap-2", "rounded-md", "border",
-            "border-white/5", "bg-slate-950/35", "px-2", "py-1.5",
+            "flex", "min-w-0", "items-center", "justify-between", "gap-2", "rounded-lg", "border",
+            "border-white/5", "bg-slate-900/35", "px-2", "py-1.5",
         )
     }) {
         PlayerName(player.gamePlayer) {
-            classes("min-w-0", "text-[10px]", "font-semibold", "uppercase", "tracking-wider", "text-slate-300")
+            classes("min-w-0", "flex-1", "text-xs", "font-semibold", "text-slate-300", "sm:text-sm")
         }
         content()
     }
@@ -547,18 +533,20 @@ val Player.gamePlayer get() = GamePlayer(profile.displayName, color)
 @Composable
 fun PlayerName(
     player: GamePlayer,
+    colorAfter: Boolean = false,
     attrs: AttrBuilderContext<HTMLSpanElement>? = null,
 ) {
     val theme by rememberTheme()
     Span({
         classes("inline-flex", "gap-1.5", "flex-nowrap", "items-center", "text-slate-300")
+        if (colorAfter) classes("flex-row-reverse", "justify-end")
         attrs?.invoke(this)
     }) {
         Div({
             classes("rounded-full", "size-2", "shrink-0")
             style { backgroundColor(theme.playerCssColor(player.color)) }
         })
-        Span({ classes("min-w-0", "max-w-52", "flex-1", "truncate") }) {
+        Span({ classes("min-w-0", "max-w-52", "truncate") }) {
             Text(player.displayName)
         }
     }

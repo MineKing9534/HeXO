@@ -27,7 +27,7 @@ fun Slider(
         max = range.endInclusive,
         step = step,
     ) {
-        classes("hexo-slider")
+        classes("hexo-slider", "rounded-full")
         style { property("--hexo-slider-progress", "$progress%") }
         onInput { event ->
             event.value?.let { onValueChange(it.toFloat()) }

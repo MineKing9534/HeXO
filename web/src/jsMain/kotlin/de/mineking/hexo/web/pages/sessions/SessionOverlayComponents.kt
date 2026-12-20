@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.session.SessionPlayer
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
-import de.mineking.hexo.web.components.EloBadge
 import org.jetbrains.compose.web.attributes.AttrsScope
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Img
@@ -34,34 +33,45 @@ internal fun SessionMetric(
 }
 
 @Composable
-internal fun SessionPlayerMeta(
-    player: SessionPlayer,
-    disconnectedAsWaiting: Boolean = false,
-    eloAdjustment: Int? = null,
-    rematchAccepted: Boolean = false,
-) {
-    Div({ classes("flex", "flex-col", "items-center", "justify-center", "gap-2", "text-xs") }) {
-        player.elo?.let { EloBadge(it, eloAdjustment) }
-        PlayerConnectionStatus(player.connectionStatus, disconnectedAsWaiting, rematchAccepted)
-    }
-}
-
-@Composable
-internal fun SessionPlayerIcon(player: Player?) {
-    Div({
-        classes("grid", "size-11", "place-items-center", "overflow-hidden", "rounded-full", "border", "text-sm", "font-bold")
-        playerIconColor(player)
-    }) {
-        player?.profile?.avatarUrl?.let { Img(it) } ?: Text(player?.profile?.displayName?.take(1)?.uppercase() ?: "?")
+internal fun SessionPlayerIcon(player: Player?, size: String = "size-11", compact: Boolean = false) {
+    Div({ classes("relative", size, "shrink-0") }) {
+        Div({
+            classes("grid", "size-full", "place-items-center", "overflow-hidden", "rounded-full", "border", "text-sm", "font-bold")
+            playerIconColor(player)
+        }) {
+            val avatarUrl = player?.profile?.avatarUrl
+            if (avatarUrl != null) {
+                Img(avatarUrl, "") { classes("size-full", "object-cover") }
+            } else if (player != null) {
+                Img("https://cdn.discordapp.com/embed/avatars/1.png", "") { classes("size-full", "object-cover") }
+            } else {
+                Text("?")
+            }
+        }
+        (player as? SessionPlayer)?.let {
+            Span({
+                classes("absolute", "rounded-full", "border-slate-950")
+                if (compact) {
+                    classes("-right-0.5", "-bottom-0.5", "size-2", "border")
+                } else {
+                    classes("right-0", "bottom-0", "size-3", "border-2")
+                }
+                when (it.connectionStatus) {
+                    SessionPlayerConnectionStatus.Connected -> classes("bg-emerald-400")
+                    SessionPlayerConnectionStatus.Orphaned -> classes("bg-amber-400")
+                    SessionPlayerConnectionStatus.Disconnected -> classes("bg-rose-400")
+                }
+            })
+        }
     }
 }
 
 private fun AttrsScope<*>.playerIconColor(player: Player?) {
     when {
         player == null -> classes("border-dashed", "border-slate-600", "text-slate-600")
-        player !is SessionPlayer -> classes("border-emerald-400/35", "bg-emerald-500/15", "text-emerald-200")
+        player !is SessionPlayer -> classes("border-slate-600/70", "bg-slate-800/60", "text-slate-300")
         player.connectionStatus == SessionPlayerConnectionStatus.Connected ->
-            classes("border-emerald-400/35", "bg-emerald-500/15", "text-emerald-200")
+            classes("border-slate-600/70", "bg-slate-800/60", "text-slate-300")
         player.connectionStatus == SessionPlayerConnectionStatus.Orphaned ->
             classes("border-amber-400/30", "bg-amber-500/10", "text-amber-200")
         else -> classes("border-slate-600", "bg-slate-800/60", "text-slate-400")

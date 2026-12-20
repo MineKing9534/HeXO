@@ -12,6 +12,7 @@ import com.varabyte.kobweb.compose.css.role
 import com.varabyte.kobweb.compose.ui.Modifier
 import com.varabyte.kobweb.compose.ui.attrsModifier
 import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
+import com.varabyte.kobweb.navigation.BasePath
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronDown
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideLogOut
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideTriangleAlert
@@ -55,10 +56,11 @@ fun AuthenticationControl() {
 
 @Composable
 private fun LoggedInState(profile: Profile, coroutineScope: CoroutineScope) {
-    var accountMenuOpen by remember { mutableStateOf(false) }
+    var accountMenuOpen by remember(profile.id) { mutableStateOf(false) }
 
     Div({
         classes("relative", "min-w-0")
+        onKeyDown { if (it.key == "Escape") accountMenuOpen = false }
         ref { element ->
             val pointerDown = EventListener { event ->
                 val target = event.target
@@ -78,21 +80,28 @@ private fun LoggedInState(profile: Profile, coroutineScope: CoroutineScope) {
 private fun AccountMenuButton(profile: Profile, menuOpen: Boolean, onClick: () -> Unit) {
     Button({
         classes(
-            "group", "flex", "min-w-0", "shrink-0", "cursor-pointer", "items-center", "gap-2.5", "rounded-lg", "border",
-            "border-slate-700/60", "bg-slate-900/70", "p-1.5", "text-left", "shadow-sm", "shadow-black/20",
-            "transition", "hover:border-slate-600", "hover:bg-slate-800/80", "focus:outline-none",
+            "group", "flex", "min-w-0", "shrink-0", "cursor-pointer", "items-center", "gap-3", "rounded-xl", "border",
+            "border-slate-700/60", "bg-slate-900/80", "p-2", "pr-3", "text-left", "shadow-sm", "shadow-black/20",
+            "transition", "hover:border-emerald-400/30", "hover:bg-slate-800/80", "focus:outline-none",
             "focus-visible:ring-2", "focus-visible:ring-emerald-400/60",
         )
-        if (menuOpen) classes("border-slate-600", "bg-slate-800/80")
-        attr("aria-label", "Open account menu for ${profile.displayName}")
+        if (menuOpen) classes("border-emerald-400/35", "bg-slate-800/80")
+        attr("type", "button")
+        attr("aria-label", "Account menu for ${profile.displayName}")
         attr("aria-expanded", menuOpen.toString())
         attr("aria-haspopup", "menu")
         onClick { onClick() }
     }) {
-        ProfileAvatar(profile, compact = true)
+        Span({ classes("relative", "shrink-0") }) {
+            ProfileAvatar(profile, compact = true)
+            Span({
+                classes("absolute", "-bottom-0.5", "-right-0.5", "size-2.5", "rounded-full", "bg-emerald-400", "ring-2", "ring-slate-900")
+                attr("aria-hidden", "true")
+            })
+        }
         Span({ classes("min-w-0", "max-w-28", "flex-1", "leading-tight", "sm:max-w-36") }) {
-            Span({ classes("block", "text-[10px]", "font-medium", "text-slate-500") }) { Text("Signed in as") }
-            Span({ classes("mt-0.5", "block", "truncate", "text-xs", "font-bold", "text-slate-100") }) {
+            Span({ classes("block", "text-[11px]", "font-semibold", "text-slate-300/80") }) { Text("Signed in") }
+            Span({ classes("mt-1", "block", "truncate", "text-sm", "font-semibold", "text-slate-100") }) {
                 Text(profile.displayName)
             }
         }
@@ -107,9 +116,9 @@ private fun AccountMenuButton(profile: Profile, menuOpen: Boolean, onClick: () -
 private fun AccountMenu(profile: Profile, coroutineScope: CoroutineScope, closeMenu: () -> Unit) {
     Div({
         classes(
-            "absolute", "right-0", "top-[calc(100%+0.5rem)]", "z-40", "w-64", "overflow-hidden",
-            "rounded-xl", "border", "border-slate-700", "bg-slate-950/98", "shadow-2xl",
-            "shadow-black/50", "backdrop-blur-md",
+            "absolute", "right-0", "top-[calc(100%+0.5rem)]", "z-40", "w-64", "max-w-[calc(100vw-2rem)]", "overflow-hidden",
+            "rounded-2xl", "border", "border-slate-700/70", "bg-slate-900/95", "shadow-2xl",
+            "shadow-black/40", "backdrop-blur-xl", "ring-1", "ring-inset", "ring-white/5",
         )
         attr("role", "menu")
     }) {
@@ -120,13 +129,13 @@ private fun AccountMenu(profile: Profile, coroutineScope: CoroutineScope, closeM
 
 @Composable
 private fun AccountMenuHeader(profile: Profile) {
-    Div({ classes("flex", "min-w-0", "items-center", "gap-3", "border-b", "border-slate-800", "p-3") }) {
+    Div({ classes("flex", "min-w-0", "items-center", "gap-3", "border-b", "border-slate-700/60", "bg-slate-950/30", "p-3") }) {
         ProfileAvatar(profile, compact = false)
-        Span({ classes("min-w-0") }) {
-            Span({ classes("block", "truncate", "text-sm", "font-bold", "text-slate-100") }) {
+        Span({ classes("min-w-0", "flex-1") }) {
+            Span({ classes("block", "truncate", "text-sm", "font-semibold", "text-slate-100") }) {
                 Text(profile.displayName)
             }
-            Span({ classes("mt-1", "flex", "items-center", "gap-1.5", "text-xs", "text-slate-500") }) {
+            Span({ classes("mt-1", "flex", "items-center", "gap-1.5", "text-xs", "text-slate-400") }) {
                 DiscordIcon { classes("size-3.5", "shrink-0") }
                 Text("Discord account")
             }
@@ -138,16 +147,16 @@ private fun AccountMenuHeader(profile: Profile) {
 private fun ProfileAvatar(profile: Profile, compact: Boolean) {
     Span({
         classes(
-            "grid", if (compact) "size-8" else "size-10", "shrink-0", "place-items-center", "overflow-hidden",
+            "grid", if (compact) "size-9" else "size-10", "shrink-0", "place-items-center", "overflow-hidden",
             "rounded-full", "bg-slate-800", if (compact) "text-xs" else "text-sm", "font-bold", "text-slate-200",
             "ring-1", if (compact) "ring-slate-600/70" else "ring-slate-600",
         )
     }) {
         val image = profile.avatarUrl
         if (image != null) {
-            Img(image, if (compact) profile.displayName else "") { classes("size-full", "object-cover") }
+            Img(image, "") { classes("size-full", "object-cover") }
         } else {
-            Text(profile.displayName.firstOrNull()?.uppercase() ?: "?")
+            Img("https://cdn.discordapp.com/embed/avatars/1.png", "") { classes("size-full", "object-cover") }
         }
     }
 }
@@ -160,7 +169,7 @@ private fun LogOutButton(coroutineScope: CoroutineScope, closeMenu: () -> Unit) 
     Div({ classes("p-1.5") }) {
         Button({
             classes(
-                "flex", "w-full", "cursor-pointer", "items-center", "gap-2", "rounded-lg", "px-2.5", "py-2",
+                "group", "flex", "w-full", "cursor-pointer", "items-center", "gap-2.5", "rounded-xl", "px-2.5", "py-2",
                 "text-left", "text-sm", "font-semibold", "text-rose-300", "transition", "hover:bg-rose-500/10",
                 "hover:text-rose-200", "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-rose-400/50",
                 "disabled:cursor-wait", "disabled:opacity-60",
@@ -174,16 +183,24 @@ private fun LogOutButton(coroutineScope: CoroutineScope, closeMenu: () -> Unit) 
                 closeMenu()
                 coroutineScope.launch {
                     try {
-                        val _ = authenticationController?.logout()
+                        val success = authenticationController?.logout() == true
+                        if (success) window.location.replace(BasePath.prependTo("/"))
                     } finally {
                         loading = false
                     }
                 }
             }
         }) {
-            LucideLogOut(Modifier.ariaHidden().attrsModifier {
-                classes("size-4", "shrink-0")
-            })
+            Span({
+                classes(
+                    "grid", "size-7", "shrink-0", "place-items-center", "rounded-lg", "bg-rose-400/10",
+                    "ring-1", "ring-inset", "ring-rose-400/15",
+                )
+            }) {
+                LucideLogOut(Modifier.ariaHidden().attrsModifier {
+                    classes("size-4")
+                })
+            }
             Text(if (loading) "Logging out…" else "Log out")
         }
     }

@@ -156,7 +156,7 @@ private fun HTMLCanvasElement.drawBoard(
         pixelRatio = pixelRatio,
         theme = theme,
         renderingHook = renderingHook + BoardRenderingHook.middleLayer {
-            if (hoveredCell == null || cellHoverColor == null) return@middleLayer
+            if (hoveredCell == null || hoveredCell !in layout.coordinates || cellHoverColor == null) return@middleLayer
             val cell = layout.board.cells[hoveredCell]
 
             theme.cellShape.run {

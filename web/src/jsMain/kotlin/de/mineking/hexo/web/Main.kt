@@ -18,9 +18,11 @@ import de.mineking.hexo.game.implementation.client.HmdApiClient
 import de.mineking.hexo.game.implementation.client.HmdHttpClient
 import de.mineking.hexo.game.implementation.client.HmdRepositoryContainer
 import de.mineking.hexo.game.model.RepositoryContainer
+import de.mineking.hexo.game.model.plus
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.hds.implementation.HdsHttpClient
 import de.mineking.hexo.web.audio.SoundPlayer
+import de.mineking.hexo.web.components.ToasterProvider
 import de.mineking.hexo.web.pages.NotFoundPage
 import de.mineking.hexo.web.pages.initNotFoundPage
 import de.mineking.hexo.web.pages.watchparty.WatchPartyController
@@ -29,7 +31,7 @@ import de.mineking.hexo.web.web.BuildConfig
 import kotlinx.browser.localStorage
 import org.jetbrains.compose.web.dom.Main
 
-private val LocalHdsApiRepositories = staticCompositionLocalOf<RepositoryContainer?> { null }
+private val LocalEffectiveRepositories = staticCompositionLocalOf<RepositoryContainer?> { null }
 private val LocalHmdApiRepositories = staticCompositionLocalOf<HmdRepositoryContainer?> { null }
 private val LocalAuthenticationController = staticCompositionLocalOf<AuthenticationController?> { null }
 private val LocalDiscordOAuth2Client = staticCompositionLocalOf<DiscordOAuth2ApiClient> { error("DiscordOAuth2Client not initialized!") }
@@ -37,7 +39,7 @@ private val LocalSoundPlayer = staticCompositionLocalOf<SoundPlayer> { error("So
 private val LocalWatchPartyController = staticCompositionLocalOf<WatchPartyController> { error("WatchPartyController not initialized!") }
 
 @Composable
-fun rememberHdsRepositories() = LocalHdsApiRepositories.current
+fun rememberEffectiveRepositories() = LocalEffectiveRepositories.current
 
 @Composable
 fun rememberHmdRepositories() = LocalHmdApiRepositories.current
@@ -74,7 +76,7 @@ private fun rememberSharedHmdApiClient(): HmdApiClient? {
 
     val client = remember {
         HmdApiClient(
-            client = HmdHttpClient.createDefault(apiUrl),
+            client = HmdHttpClient.createDefault(apiUrl).withSocket(),
             publicUrl = DEFAULT_HMD_PUBLIC_URL,
             authenticationController = AuthenticationControllerFactory.Cookie,
         )
@@ -106,17 +108,22 @@ fun App(content: @Composable () -> Unit) {
         val discordOAuth2Client = rememberSharedDiscordOAuth2Client()
         val soundPlayer = remember(settingsController) { SoundPlayer(settingsController) }
         val watchPartyController = remember { WatchPartyController(BuildConfig.HMD_API_URL, settingsController) }
+        val effectiveRepositories = remember(hdsApiClient, hmdApiClient) {
+            (hdsApiClient ?: RepositoryContainer) + (hmdApiClient ?: RepositoryContainer)
+        }
 
         CompositionLocalProvider(
-            LocalHdsApiRepositories provides hdsApiClient,
+            LocalEffectiveRepositories provides effectiveRepositories,
             LocalHmdApiRepositories provides hmdApiClient,
             LocalAuthenticationController provides hmdApiClient?.authenticationController,
             LocalDiscordOAuth2Client provides discordOAuth2Client,
             LocalSoundPlayer provides soundPlayer,
             LocalWatchPartyController provides watchPartyController,
         ) {
-            Main({ classes("hexo-app-background", "h-dvh", "w-screen", "overflow-hidden", "font-sans", "text-slate-100") }) {
-                content()
+            ToasterProvider {
+                Main({ classes("hexo-app-background", "h-dvh", "w-screen", "overflow-hidden", "font-sans", "text-slate-100") }) {
+                    content()
+                }
             }
         }
     }

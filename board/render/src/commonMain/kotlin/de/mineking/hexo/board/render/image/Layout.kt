@@ -3,6 +3,7 @@ package de.mineking.hexo.board.render.image
 import de.mineking.hexo.board.Board
 import de.mineking.hexo.board.CellCoordinate
 import de.mineking.hexo.board.CoordinateTransform
+import de.mineking.hexo.board.DEFAULT_PLACEMENT_RADIUS
 import de.mineking.hexo.board.distanceTo
 import de.mineking.hexo.board.endInclusive
 import kotlin.math.abs
@@ -103,7 +104,7 @@ data class BoardRenderLayout(
     }
 }
 
-const val DEFAULT_VISIBLE_RADIUS = 8
+const val DEFAULT_VISIBLE_RADIUS = DEFAULT_PLACEMENT_RADIUS
 
 fun Board.createRenderLayout(
     layoutRadius: Double,
@@ -132,10 +133,9 @@ fun Board.createRenderLayout(
     )
 }
 
-private fun Board.renderOrigins() = cells
+internal fun Board.renderOrigins() = cells
     .filterValues { cell -> cell.owner != null || cell.label.isNotBlank() }
     .keys
-    .ifEmpty { setOf(CellCoordinate.Zero) }
 
 private fun Board.highlightCoordinates() = cells
     .filterValues { cell -> cell.highlight != null }
@@ -180,7 +180,9 @@ private fun Board.findVisibleCoordinates(
     transform: CoordinateTransform,
 ): Set<CellCoordinate> {
     require(distance >= 0) { "Visible radius must not be negative" }
-    val occupied = renderOrigins().map { transform.transform(it) }
+    val origins = renderOrigins()
+    if (origins.isEmpty()) return setOf(CellCoordinate.Zero) + highlightCoordinates()
+    val occupied = origins.map { transform.transform(it) }
 
     val qRange: IntRange
     val rRange: IntRange
