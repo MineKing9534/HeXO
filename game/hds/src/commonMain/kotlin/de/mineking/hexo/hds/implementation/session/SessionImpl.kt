@@ -146,7 +146,7 @@ internal class ObservedFinishedGameSnapshot(
     override val provider = DataProvider.HDS
     override val session = source.session
     override val startedAt = source.startedAt
-    override val options = source.options
+    override val gameOptions = source.gameOptions
     override val moveCount = source.moveCount
     override val url = client.finishedGameRepository.urlOf(id)
     override val players = source.players.map<_, FinishedGamePlayer> { player ->
@@ -303,7 +303,7 @@ private class SessionGameImpl(
     override val id = (dto.state as SessionStateDto.GameSessionState).gameId
     override val startedAt = source.startedAt
     override val result = (source.state as? SessionState.Detailed.Finished)?.result
-    override val options = source.gameOptions
+    override val gameOptions = source.gameOptions
     override val players = source.players
     override val position = gameState.cells!!.map { move ->
         GameMove(

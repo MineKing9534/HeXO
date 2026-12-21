@@ -10,9 +10,14 @@ import de.mineking.hexo.discord.bot.utils.RenderLocalization
 import de.mineking.hexo.discord.linkedroles.LinkedRolesUpdateService
 import de.mineking.hexo.discord.linkedroles.installLinkedRoleMetadata
 import de.mineking.hexo.discord.linkedroles.syncLinkedRolesData
+import de.mineking.hexo.game.implementation.client.AuthenticationControllerFactory
+import de.mineking.hexo.game.implementation.client.HmdApiClient
+import de.mineking.hexo.game.implementation.client.HmdHttpClient
+import de.mineking.hexo.game.model.plus
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.hds.implementation.HdsHttpClient
 import de.mineking.hexo.launcher.CachingRepositoryWrapper
+import de.mineking.hexo.launcher.HmdCachingRepositoryWrapper
 import de.mineking.hexo.launcher.createBoardParser
 import de.mineking.hexo.launcher.createBoardRenderer
 import de.mineking.hexo.launcher.createDatabase
@@ -39,6 +44,14 @@ suspend fun main() = coroutineScope {
         repositoryWrapper = CachingRepositoryWrapper,
     )
 
+    val hmd = HmdApiClient(
+        client = HmdHttpClient.createDefault(),
+        repositoryWrapper = HmdCachingRepositoryWrapper,
+        authenticationController = AuthenticationControllerFactory.None,
+    )
+
+    val repositories = hmd + hds
+
     val database = config.database.createDatabase()
     val oauth2 = createOAuth2Dependencies(config.oauth2, config.server?.webUrl, database)
 
@@ -48,20 +61,20 @@ suspend fun main() = coroutineScope {
         LinkedRolesUpdateService(
             discordUserAuthenticationRepository = oauth2.tokenRepository,
             discordOAuth2Client = oauth2.client,
-            profileRepository = hds.profileRepository,
+            profileRepository = hds.profileRepository, // HMD doesn't support rating yet
         )
     } else {
         null
     }
 
-    val parser = createBoardParser(hds)
+    val parser = createBoardParser(hmd, hds)
     val renderer = createBoardRenderer()
 
     val bot = HeXODiscordBot(
         coroutineScope = CoroutineScope(Dispatchers.Default + SupervisorJob() + CoroutineExceptionHandler { _, throwable ->
             logger.error(throwable) { "Unexpected error" }
         }),
-        repositories = hds,
+        repositories = repositories,
         discordUserAuthenticationRepository = oauth2?.tokenRepository,
         userThemeRepository = userThemes,
         notationParser = parser,

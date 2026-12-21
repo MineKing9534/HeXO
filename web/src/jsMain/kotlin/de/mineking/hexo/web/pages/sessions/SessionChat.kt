@@ -21,6 +21,7 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideSendHorizontal
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideX
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameResult
+import de.mineking.hexo.game.model.profile.DEFAULT_PROFILE_AVATAR_URL
 import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.game.model.session.SESSION_CHAT_MAX_MESSAGE_LENGTH
 import de.mineking.hexo.game.model.session.SessionChatDrawOfferStatus
@@ -258,7 +259,7 @@ private fun ChatMessageLayout(
         classes("flex", "min-w-0", "items-start", "gap-3", "text-sm")
         if (dimmed) classes("opacity-60")
     }) {
-        Img(profile.avatarUrl ?: "https://cdn.discordapp.com/embed/avatars/1.png", "") {
+        Img(profile.avatarUrl ?: DEFAULT_PROFILE_AVATAR_URL, "") {
             classes("size-9", "shrink-0", "rounded-full", "object-cover")
         }
         Div({ classes("min-w-0", "flex-1") }) {

@@ -19,14 +19,13 @@ import de.mineking.discord.menu.renderOrElse
 import de.mineking.discord.menu.runtime.MenuRuntime
 import de.mineking.discord.menu.state.ref
 import de.mineking.discord.menu.state.state
-import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.discord.bot.ErrorResponseMessage
 import de.mineking.hexo.discord.bot.HeXODiscordBot
-import de.mineking.hexo.discord.bot.PlayerEmojis
 import de.mineking.hexo.discord.bot.utils.BoardReference
 import de.mineking.hexo.discord.bot.utils.heading
 import de.mineking.hexo.discord.bot.utils.profile
 import de.mineking.hexo.discord.bot.utils.viewItem
+import de.mineking.hexo.discord.emojis.emoji
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.FinishedGame
 import de.mineking.hexo.game.model.game.GameFinishReason
@@ -84,8 +83,7 @@ fun MenuRuntime.gameMenu(notationMenu: MessageMenu<NotationMenuParameter>) = reg
 context(_: DiscordToolKitContext<*>)
 private suspend fun ComponentScope<Section>.gameTitle(game: FinishedGame, sandboxUrl: String?) {
     val localization = translation<GameMenuLocalization>()
-    val mode = game.options.mode
-    val tournament = (mode as? GameMode.Tournament)?.tournament
+    val mode = game.gameOptions.mode
     heading(
         emoji = when (mode) {
             is GameMode.Casual -> Emojis.SEEDLING
@@ -94,20 +92,22 @@ private suspend fun ComponentScope<Section>.gameTitle(game: FinishedGame, sandbo
             is GameMode.Tournament -> Emojis.DART
         },
         text = localization.title(),
-        description = @Suppress("StatementWrapping") tournament?.let { tournament -> {
-            subtext {
-                text("${localization.tournament()}: ")
-                link(tournament.tournament.info.name, url = tournament.tournament.info.url)
+        description = {
+            (mode as? GameMode.Tournament)?.tournament?.let { tournament ->
+                subtext {
+                    text("${localization.tournament()}: ")
+                    link(tournament.tournament.info.name, url = tournament.tournament.info.url)
 
-                if (tournament.matchInfo.bestOf > 1) {
-                    text(", G${tournament.matchInfo.currentGameNumber} (BO${tournament.matchInfo.bestOf})")
+                    if (tournament.matchInfo.bestOf > 1) {
+                        text(", G${tournament.matchInfo.currentGameNumber} (BO${tournament.matchInfo.bestOf})")
+                    }
                 }
             }
-        } },
+        },
     ) {
         overflowMenu {
             group {
-                viewItem(game.url)
+                viewItem(game.provider, game.url)
                 if (sandboxUrl != null) {
                     val localization = translation<InteractiveBoardMenuLocalization>()
                     linkItem(sandboxUrl, label = localization.exploreLabel(), emoji = Emojis.TEST_TUBE)
@@ -142,18 +142,12 @@ private fun ComponentScope<TextDisplay>.gameDetails(game: FinishedGame) {
         line {
             code("${Emojis.TIMER_CLOCK.formatted} ${game.result.duration.inWholeSeconds.seconds}")
             text("\u2003")
-            code("${Emojis.HOURGLASS.formatted} ${localization.timeControl().format(game.options.timeControl)}")
+            code("${Emojis.HOURGLASS.formatted} ${localization.timeControl().format(game.gameOptions.timeControl)}")
             text("\u2003")
             code(game.result.reason.localize(localization))
         }
     }
 }
-
-context(context: DiscordToolKitContext<*>)
-private val CellOwner.emoji get() = context.emojis[when (this) {
-    CellOwner.X -> PlayerEmojis.X
-    CellOwner.O -> PlayerEmojis.O
-},]
 
 private fun GameFinishReason.localize(localization: GameMenuLocalization): String {
     val emoji = when (this) {
@@ -162,8 +156,8 @@ private fun GameFinishReason.localize(localization: GameMenuLocalization): Strin
         is GameFinishReason.Surrender -> Emojis.FLAG_WHITE
         is GameFinishReason.Disconnect -> Emojis.ELECTRIC_PLUG
         is GameFinishReason.DrawAgreement -> Emojis.HANDSHAKE
-        is GameFinishReason.Terminated, GameFinishReason.Abandoned -> Emojis.WARNING
-        is GameFinishReason.Aborted -> Emojis.NO_ENTRY
+        is GameFinishReason.Terminated -> Emojis.WARNING
+        is GameFinishReason.Aborted, GameFinishReason.Abandoned -> Emojis.NO_ENTRY
     }
 
     return "${emoji.formatted} ${localization.finishReason().format(this)}"

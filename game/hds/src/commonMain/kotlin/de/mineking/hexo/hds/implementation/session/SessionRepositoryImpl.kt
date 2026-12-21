@@ -66,9 +66,7 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
 
     init {
         val socket = client.client.socketClient
-        if (socket == null) {
-            populateLobbyList()
-        } else {
+        if (socket != null) {
             socket.registerLobbyListeners()
             socket.registerSessionListeners()
 
@@ -77,12 +75,6 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
                 sessions.subscriptionCount.first { it > 0 }
                 socket.connectAwait()
             }
-        }
-    }
-
-    private fun populateLobbyList() {
-        client.coroutineScope.launch {
-            sessions.value = listRequester.fetch(Unit)
         }
     }
 

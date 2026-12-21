@@ -8,6 +8,7 @@ dependencies {
     implementation(project(projects.database.path, configuration = "r2dbc"))
 
     implementation(projects.game.hds)
+    implementation(projects.game.implementation.client)
 
     implementation(projects.board)
     implementation(projects.board.parse)

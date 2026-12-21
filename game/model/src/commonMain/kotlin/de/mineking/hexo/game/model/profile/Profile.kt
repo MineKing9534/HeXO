@@ -16,6 +16,8 @@ import kotlin.jvm.JvmInline
 import kotlin.time.Duration
 import kotlin.time.Instant
 
+const val DEFAULT_PROFILE_AVATAR_URL = "https://cdn.discordapp.com/embed/avatars/1.png"
+
 @JvmInline
 @Serializable
 value class ProfileId(override val value: String) : EntityId, ProfileIdentifier
@@ -113,7 +115,7 @@ interface ProfileWithStatistics : Profile {
 }
 
 interface ProfileStatistics {
-    val rating: ProfileRatingHistory
+    val rating: ProfileRatingHistory?
 
     val totalGames: ProfileGameStatistics
     val ratedGames: ProfileGameStatistics

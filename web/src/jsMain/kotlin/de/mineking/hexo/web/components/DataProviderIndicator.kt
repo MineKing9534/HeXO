@@ -12,8 +12,6 @@ import org.jetbrains.compose.web.dom.Img
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 
-private const val HDS_ICON_URL = "https://hexo.did.science/favicon.png"
-
 @Composable
 fun DataProviderIndicator(provider: DataProvider) {
     Div({ classes("flex", "w-12", "shrink-0", "flex-col", "items-center", "justify-center", "gap-1") }) {
@@ -26,17 +24,15 @@ fun DataProviderIndicator(provider: DataProvider) {
 
 @Composable
 fun DataProviderIcon(provider: DataProvider, size: String = "size-5") {
-    when (provider.id) {
-        DataProvider.HMD.id -> Img(BasePath.prependTo("/favicon.png"), "") {
-            classes(size, "rounded-sm", "object-contain")
-        }
-
-        DataProvider.HDS.id -> Img(HDS_ICON_URL, "") {
-            classes(size, "rounded-full", "object-contain")
-        }
-
-        else -> LucideGlobe(Modifier.ariaHidden().attrsModifier {
+    val iconUrl = provider.iconUrl
+    if (iconUrl == null) {
+        LucideGlobe(Modifier.ariaHidden().attrsModifier {
             classes(size, "text-slate-400")
         })
+    } else {
+        val resolvedUrl = if (iconUrl.startsWith('/')) BasePath.prependTo(iconUrl) else iconUrl
+        Img(resolvedUrl, "") {
+            classes(size, "rounded-md", "object-contain")
+        }
     }
 }

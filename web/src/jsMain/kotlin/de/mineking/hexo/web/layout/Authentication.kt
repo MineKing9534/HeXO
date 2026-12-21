@@ -18,6 +18,7 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideLogOut
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideTriangleAlert
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideUserRound
 import de.mineking.hexo.discord.oauth2.model.OAuth2Flow
+import de.mineking.hexo.game.model.profile.DEFAULT_PROFILE_AVATAR_URL
 import de.mineking.hexo.game.model.profile.Profile
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.web.components.LoadingIndicator
@@ -180,12 +181,7 @@ private fun ProfileAvatar(profile: Profile, compact: Boolean) {
             "ring-1", if (compact) "ring-slate-600/70" else "ring-slate-600",
         )
     }) {
-        val image = profile.avatarUrl
-        if (image != null) {
-            Img(image, "") { classes("size-full", "object-cover") }
-        } else {
-            Img("https://cdn.discordapp.com/embed/avatars/1.png", "") { classes("size-full", "object-cover") }
-        }
+        Img(profile.avatarUrl ?: DEFAULT_PROFILE_AVATAR_URL, "") { classes("size-full", "object-cover") }
     }
 }
 

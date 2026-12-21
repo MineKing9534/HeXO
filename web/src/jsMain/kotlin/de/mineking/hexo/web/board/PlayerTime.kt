@@ -64,7 +64,7 @@ private fun CountdownWarning(remaining: Duration) {
 }
 
 private fun reconstructPlayerTimes(game: FinishedGame, move: Int): Map<CellOwner, Duration> {
-    val control = game.options.timeControl
+    val control = game.gameOptions.timeControl
     val initialTime = when (control) {
         TimeControl.Unlimited -> return emptyMap()
         is TimeControl.Turn -> control.turnTime

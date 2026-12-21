@@ -201,7 +201,7 @@ private class SessionGameImpl(
     override val id = checkNotNull(dto.game).id
     override val startedAt = owner.startedAt
 
-    override val options = owner.gameOptions
+    override val gameOptions = owner.gameOptions
     override val position = checkNotNull(dto.game).moves
         .map { GameMove(it.coordinate, owner.getPlayerById(it.player)) }
         .toGamePosition()

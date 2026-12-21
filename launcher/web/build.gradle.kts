@@ -4,6 +4,8 @@ plugins {
     id("kotlin-jvm")
     id("application")
 
+    alias(libs.plugins.dtk)
+
     alias(libs.plugins.buildconfig)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.shadow)
@@ -28,11 +30,15 @@ tasks.processResources {
 
 dependencies {
     implementation(projects.launcher)
+    implementation(projects.discord.emojis)
 
     implementation(projects.board.binary)
     implementation(projects.game.hds)
     implementation(projects.game.implementation.client)
     implementation(projects.watchparty.client)
+
+    implementation(libs.jda.emoji)
+    implementation(libs.jda)
 
     implementation(libs.kotlin.serialization.core)
 
@@ -44,6 +50,10 @@ dependencies {
     implementation(libs.logging)
 
     runtimeOnly(libs.logback)
+}
+
+discordToolKit {
+    extensions()
 }
 
 application {

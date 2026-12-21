@@ -4,6 +4,7 @@ import de.mineking.hexo.game.model.DataProvider
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.Game
+import de.mineking.hexo.game.model.game.GameDetailsSnapshot
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.game.Player
@@ -95,13 +96,13 @@ interface SessionCreation : Comparable<SessionCreation> {
 
 fun SessionCreation.hasStarted() = startedAt != null
 
-interface SessionSnapshot : Entity<SessionId>, SessionCreation {
+interface SessionSnapshot : Entity<SessionId>, SessionCreation, GameDetailsSnapshot {
     override val id: SessionId
     override val url: String
     val provider: DataProvider? get() = null
-    val gameOptions: GameOptions
+    override val gameOptions: GameOptions
 
-    val players: List<SessionPlayer>
+    override val players: List<SessionPlayer>
     val state: SessionState
 
     override val createdAt: Instant
