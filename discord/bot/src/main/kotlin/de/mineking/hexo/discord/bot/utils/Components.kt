@@ -10,7 +10,9 @@ import de.mineking.discord.menu.components.ComponentScope
 import de.mineking.discord.menu.message.components.button
 import de.mineking.discord.menu.message.components.linkButton
 import de.mineking.discord.menu.message.components.linkItem
-import de.mineking.hexo.discord.bot.IconEmojis
+import de.mineking.hexo.discord.emojis.IconEmojis
+import de.mineking.hexo.discord.emojis.emoji
+import de.mineking.hexo.game.model.DataProvider
 import net.dv8tion.jda.api.components.buttons.Button
 import net.dv8tion.jda.api.components.overflowmenu.OverflowMenuGroupChildComponent
 import net.dv8tion.jda.api.events.interaction.GenericInteractionCreateEvent
@@ -32,15 +34,15 @@ fun ComponentScope<Button>.backButton(action: Action<GenericInteractionCreateEve
 }
 
 context(context: DiscordToolKitContext<*>)
-fun ComponentScope<Button>.viewButton(url: String) {
+fun ComponentScope<Button>.viewButton(provider: DataProvider?, url: String) {
     val localization = translation<ComponentsLocalization>()
-    linkButton(url, label = localization.viewLabel(), emoji = context.emojis[IconEmojis.View])
+    linkButton(url, label = localization.viewLabel(), emoji = provider?.emoji ?: context.emojis[IconEmojis.View])
 }
 
 context(context: DiscordToolKitContext<*>)
-fun ComponentScope<OverflowMenuGroupChildComponent>.viewItem(url: String) {
+fun ComponentScope<OverflowMenuGroupChildComponent>.viewItem(provider: DataProvider?, url: String) {
     val localization = translation<ComponentsLocalization>()
-    linkItem(url, label = localization.viewLabel(), emoji = context.emojis[IconEmojis.View])
+    linkItem(url, label = localization.viewLabel(), emoji = provider?.emoji ?: context.emojis[IconEmojis.View])
 }
 
 @LocalizationBundle("components")

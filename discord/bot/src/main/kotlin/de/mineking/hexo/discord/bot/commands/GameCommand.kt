@@ -14,6 +14,7 @@ import de.mineking.discord.localization.LocalizationBundle
 import de.mineking.discord.menu.message.MessageMenu
 import de.mineking.hexo.discord.bot.HeXODiscordBot
 import de.mineking.hexo.discord.bot.menus.GameMenuParameter
+import de.mineking.hexo.discord.bot.utils.truncateWithEllipsis
 import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.utils.cache.CacheConfiguration
@@ -26,7 +27,6 @@ import de.mineking.hexo.utils.types.limit
 import de.mineking.hexo.utils.types.map
 import de.mineking.hexo.utils.types.orNull
 import kotlinx.coroutines.flow.toList
-import java.text.BreakIterator
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -99,8 +99,12 @@ private fun FinishedGameSnapshot.toAutocompleteChoice(locale: Locale): CommandCh
         .withLocale(locale)
         .format(startedAt.toJavaInstant().atZone(ZoneOffset.UTC))
 
-    val metadata = " • $date • ${id.value.takeLast(6)}"
-    val label = players.truncateAutocompleteLabel(MAX_AUTOCOMPLETE_LABEL_LENGTH - metadata.length) + metadata
+    val providerLabel = provider?.label
+    val metadata = buildString {
+        append(" • $date • ${id.value.takeLast(6)}")
+        if (providerLabel != null) append(" • $providerLabel")
+    }
+    val label = players.truncateWithEllipsis(MAX_AUTOCOMPLETE_LABEL_LENGTH - metadata.length) + metadata
 
     return CommandChoice(id.value, label = label)
 }
@@ -114,14 +118,6 @@ private fun String.toUnicodeBold() = buildString(length) {
             else -> append(character)
         }
     }
-}
-
-private fun String.truncateAutocompleteLabel(maxLength: Int): String {
-    if (length <= maxLength) return this
-
-    val iterator = BreakIterator.getCharacterInstance(Locale.ROOT)
-    iterator.setText(this)
-    return substring(0, iterator.preceding(maxLength.coerceAtLeast(1))) + "…"
 }
 
 @LocalizationBundle("command", ".game")

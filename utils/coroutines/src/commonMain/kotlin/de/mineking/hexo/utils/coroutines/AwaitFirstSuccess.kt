@@ -19,12 +19,20 @@ private suspend fun <T> captureRequest(
     if (error is CancellationException) parentContext.ensureActive()
 }
 
+enum class FirstSuccessStrategy {
+    RACE,
+    INPUT_ORDER,
+}
+
+/** Runs requests concurrently; [strategy] controls which successful result takes precedence. */
 suspend fun <T, E : IError> awaitFirstSuccess(
     vararg operations: suspend () -> Result<T, E>,
-) = awaitFirstSuccess(operations.toList())
+    strategy: FirstSuccessStrategy = FirstSuccessStrategy.RACE,
+) = awaitFirstSuccess(operations.toList(), strategy)
 
 suspend fun <T, E : IError> awaitFirstSuccess(
     operations: Collection<suspend () -> Result<T, E>>,
+    strategy: FirstSuccessStrategy = FirstSuccessStrategy.RACE,
 ): Result<T, E> = coroutineScope {
     require(operations.isNotEmpty()) { "At least one operation is required" }
 
@@ -35,10 +43,13 @@ suspend fun <T, E : IError> awaitFirstSuccess(
     var lastFailure: kotlin.Result<Result<T, E>>? = null
 
     while (pending.isNotEmpty()) {
-        val (finished, completed) = select {
-            pending.forEach { job ->
-                job.onAwait { job to it }
+        val (finished, completed) = when (strategy) {
+            FirstSuccessStrategy.RACE -> select {
+                pending.forEach { job ->
+                    job.onAwait { job to it }
+                }
             }
+            FirstSuccessStrategy.INPUT_ORDER -> pending.first().let { it to it.await() }
         }
         pending.remove(finished)
 

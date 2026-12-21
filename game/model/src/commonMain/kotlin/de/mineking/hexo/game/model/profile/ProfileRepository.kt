@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.model.profile
 
 import de.mineking.hexo.discord.core.DiscordUserId
+import de.mineking.hexo.utils.coroutines.FirstSuccessStrategy
 import de.mineking.hexo.utils.coroutines.awaitBothOrOne
 import de.mineking.hexo.utils.coroutines.awaitFirstSuccess
 import de.mineking.hexo.utils.types.EntityRepository
@@ -44,11 +45,13 @@ operator fun ProfileRepository.plus(other: ProfileRepository) = object : Profile
     override suspend fun getProfileStatistics(id: ProfileIdentifier) = awaitFirstSuccess(
         { this@plus.getProfileStatistics(id) },
         { other.getProfileStatistics(id) },
+        strategy = FirstSuccessStrategy.INPUT_ORDER,
     )
 
     override suspend fun getProfile(id: ProfileIdentifier) = awaitFirstSuccess(
         { this@plus.getProfile(id) },
         { other.getProfile(id) },
+        strategy = FirstSuccessStrategy.INPUT_ORDER,
     )
 
     override suspend fun getProfilesByName(name: String): List<Profile> {

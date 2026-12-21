@@ -61,11 +61,11 @@ fun MenuRuntime.profileMenu() = registerMessageMenu<ProfileId>("profile") {
 
         container {
             profileSummary(profile)
-            eloGraph(profile.statistics.rating)
+            profile.statistics.rating?.let { eloGraph(it) }
 
-            separator(Separator.Spacing.LARGE, invisible = true)
+            separator(Separator.Spacing.LARGE, invisible = profile.statistics.rating != null)
             actionRow {
-                viewButton(profile.url)
+                viewButton(profile.provider, profile.url)
                 reloadButton(reloadAction)
             }
         }
@@ -77,15 +77,17 @@ private suspend fun ComponentScope<Section>.profileSummary(profile: ProfileWithS
     section(accessory = { thumbnail(profile.avatarUrl ?: FALLBACK_IMAGE_URL) }) {
         text {
             h1 {
-                val rank = when (profile.statistics.rating.current.worldRank) {
-                    1 -> Emojis.FIRST_PLACE.formatted
-                    2 -> Emojis.SECOND_PLACE.formatted
-                    3 -> Emojis.THIRD_PLACE.formatted
-                    null -> "[:question:]"
-                    else -> "[#${profile.statistics.rating.current.worldRank}]"
-                }
+                if (profile.statistics.rating != null) {
+                    val rank = when (profile.statistics.rating?.current?.worldRank) {
+                        1 -> Emojis.FIRST_PLACE.formatted
+                        2 -> Emojis.SECOND_PLACE.formatted
+                        3 -> Emojis.THIRD_PLACE.formatted
+                        null -> "[:question:]"
+                        else -> "[#${profile.statistics.rating?.current?.worldRank}]"
+                    }
 
-                text("$rank ")
+                    text("$rank ")
+                }
 
                 profile(profile)
             }
@@ -119,9 +121,11 @@ private fun ComponentScope<TextDisplay>.profileStatistics(profile: ProfileWithSt
         h3(":seedling: ${localization.overallGames()}")
         gameStats(profile.statistics.totalGames)
 
-        newline()
-        h3(":trophy: ${localization.rankedGames()}")
-        gameStats(profile.statistics.ratedGames)
+        if (profile.statistics.rating != null) {
+            newline()
+            h3(":trophy: ${localization.rankedGames()}")
+            gameStats(profile.statistics.ratedGames)
+        }
     }
 }
 

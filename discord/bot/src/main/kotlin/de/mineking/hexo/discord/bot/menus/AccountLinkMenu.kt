@@ -24,11 +24,11 @@ import de.mineking.discord.menu.renderOrElse
 import de.mineking.discord.menu.runtime.MenuRuntime
 import de.mineking.discord.menu.submodal
 import de.mineking.hexo.discord.bot.HeXODiscordBot
-import de.mineking.hexo.discord.bot.IconEmojis
 import de.mineking.hexo.discord.bot.userId
 import de.mineking.hexo.discord.bot.utils.heading
 import de.mineking.hexo.discord.bot.utils.reloadButton
 import de.mineking.hexo.discord.core.DiscordUserId
+import de.mineking.hexo.discord.emojis.IconEmojis
 import de.mineking.hexo.game.model.profile.ProfileWithStatistics
 import de.mineking.hexo.game.model.profile.getProfileByDiscord
 import de.mineking.hexo.utils.types.orNull

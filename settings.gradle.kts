@@ -32,6 +32,7 @@ include(":database:processor")
 
 include(":discord:bot")
 include(":discord:core")
+include(":discord:emojis")
 include(":discord:database")
 include(":discord:linked-roles")
 include(":discord:oauth2:service")

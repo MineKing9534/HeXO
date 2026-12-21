@@ -37,12 +37,12 @@ import de.mineking.hexo.board.mutable
 import de.mineking.hexo.board.toGamePosition
 import de.mineking.hexo.discord.bot.ErrorResponseMessage
 import de.mineking.hexo.discord.bot.HeXODiscordBot
-import de.mineking.hexo.discord.bot.IconEmojis
 import de.mineking.hexo.discord.bot.throwValidationError
 import de.mineking.hexo.discord.bot.userId
 import de.mineking.hexo.discord.bot.utils.BoardReference
 import de.mineking.hexo.discord.bot.utils.NotationType
 import de.mineking.hexo.discord.bot.utils.boardImage
+import de.mineking.hexo.discord.emojis.IconEmojis
 import dev.freya02.jda.emojis.unicode.Emojis
 import net.dv8tion.jda.api.components.actionrow.ActionRow
 import net.dv8tion.jda.api.components.buttons.Button

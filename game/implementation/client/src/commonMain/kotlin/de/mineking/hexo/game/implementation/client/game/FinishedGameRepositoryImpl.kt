@@ -21,7 +21,7 @@ import de.mineking.hexo.utils.types.map
 import io.ktor.client.call.body
 import io.ktor.client.request.parameter
 
-private val GAME_ID_PATTERN = Regex("g[0-9a-z]{8}")
+private val GAME_ID_PATTERN = Regex("g[0-9a-z]{16}")
 
 internal class FinishedGameRepositoryImpl(private val client: HmdApiClient) : FinishedGameRepository {
     override val url = "${client.publicUrl}/games"

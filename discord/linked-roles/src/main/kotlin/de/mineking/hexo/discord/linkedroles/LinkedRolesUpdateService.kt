@@ -70,8 +70,8 @@ class LinkedRolesUpdateService(
             discordOAuth2Client.updateLinkedRoleData(
                 user = tokens,
                 values = arrayOf(
-                    RankKey.bindValue(profile.statistics.rating.current.worldRank),
-                    EloKey.bindValue(profile.statistics.rating.current.elo),
+                    RankKey.bindValue(profile.statistics.rating?.current?.worldRank),
+                    EloKey.bindValue(profile.statistics.rating?.current?.elo),
                     OverallGamesKey.bindValue(profile.statistics.totalGames.total),
                 ),
             )

@@ -2,6 +2,7 @@ package de.mineking.hexo.web.pages.sessions
 
 import androidx.compose.runtime.Composable
 import de.mineking.hexo.game.model.game.Player
+import de.mineking.hexo.game.model.profile.DEFAULT_PROFILE_AVATAR_URL
 import de.mineking.hexo.game.model.session.SessionPlayer
 import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
 import org.jetbrains.compose.web.attributes.AttrsScope
@@ -40,7 +41,7 @@ internal fun SessionPlayerIcon(player: Player?, size: String = "size-11", compac
             playerIconColor(player)
         }) {
             if (player != null) {
-                Img(player.profile.avatarUrl ?: "https://cdn.discordapp.com/embed/avatars/1.png", "") { classes("size-full", "object-cover") }
+                Img(player.profile.avatarUrl ?: DEFAULT_PROFILE_AVATAR_URL, "") { classes("size-full", "object-cover") }
             } else {
                 Text("?")
             }

@@ -30,14 +30,19 @@ class GameReference(
         .orThrow { EntityNotFoundException() }
 }
 
-interface GameSnapshot {
+interface GameDetailsSnapshot {
+    val gameOptions: GameOptions
+    val players: List<Player>
+}
+
+interface GameSnapshot : GameDetailsSnapshot {
     val id: GameId
     val session: SessionReference?
     val startedAt: Instant
     val result: GameResult?
-    val options: GameOptions
+    override val gameOptions: GameOptions
     val moveCount: Int
-    val players: List<Player>
+    override val players: List<Player>
 }
 
 fun GameSnapshot.playerWithColor(color: CellOwner) = players.first { it.color == color }

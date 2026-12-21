@@ -25,13 +25,13 @@ import de.mineking.discord.menu.renderOrElse
 import de.mineking.discord.menu.runtime.MenuRuntime
 import de.mineking.discord.menu.state.state
 import de.mineking.hexo.discord.bot.HeXODiscordBot
-import de.mineking.hexo.discord.bot.IconEmojis
 import de.mineking.hexo.discord.bot.utils.MissingImages
 import de.mineking.hexo.discord.bot.utils.compositeHexoNotation
 import de.mineking.hexo.discord.bot.utils.fetchUserThemeData
 import de.mineking.hexo.discord.bot.utils.resolve
 import de.mineking.hexo.discord.bot.utils.themeId
 import de.mineking.hexo.discord.bot.utils.themeSelect
+import de.mineking.hexo.discord.emojis.IconEmojis
 import de.mineking.hexo.utils.types.Result
 import de.mineking.hexo.utils.types.isSuccess
 import net.dv8tion.jda.api.components.buttons.ButtonStyle
