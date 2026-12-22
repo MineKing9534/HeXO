@@ -61,6 +61,19 @@ import kotlin.time.Duration.Companion.seconds
 
 internal typealias SessionSocketClient = AbstractSocketIOClient<SessionSocketEvent, SessionSocketRequest>
 
+internal fun preferSessionSnapshot(current: SessionSnapshot?, session: SessionSnapshot): SessionSnapshot {
+    val revision = (session as? BaseSessionSnapshotImpl)?.revision ?: Long.MIN_VALUE
+    val previousRevision = (current as? BaseSessionSnapshotImpl)?.revision ?: Long.MIN_VALUE
+    val downgrade = current is Session && session !is Session &&
+        (current as? BaseSessionSnapshotImpl)?.access == (session as? BaseSessionSnapshotImpl)?.access
+
+    return if (revision < previousRevision || (revision == previousRevision && downgrade)) {
+        current ?: session
+    } else {
+        session
+    }
+}
+
 internal class SessionRepositoryImpl(
     private val client: HmdApiClient,
     private val socket: SessionSocketClient? = client.createSocketClient<SessionSocketEvent, SessionSocketRequest>("/sessions"),
@@ -149,7 +162,7 @@ internal class SessionRepositoryImpl(
         val changedOrder = mutableListOf<SessionSnapshot>()
 
         for (session in incoming) {
-            val preferred = preferSession(previous[session.id], session)
+            val preferred = preferSessionSnapshot(previous[session.id], session)
             if (preferred.compareTo(session) == 0) {
                 ordered.add(preferred)
             } else {
@@ -170,22 +183,9 @@ internal class SessionRepositoryImpl(
     @IgnorableReturnValue
     private fun remember(session: SessionSnapshot): SessionSnapshot {
         return sessions.updateAndGet { known ->
-            val preferred = preferSession(known.firstOrNull { it.id == session.id }, session)
+            val preferred = preferSessionSnapshot(known.firstOrNull { it.id == session.id }, session)
             known.filterNot { it.id == session.id }.toMutableList().apply { insertOrdered(preferred) }
         }.first { it.id == session.id }
-    }
-
-    private fun preferSession(current: SessionSnapshot?, session: SessionSnapshot): SessionSnapshot {
-        val revision = (session as? BaseSessionImpl)?.revision ?: Long.MIN_VALUE
-        val previousRevision = (current as? BaseSessionImpl)?.revision ?: Long.MIN_VALUE
-        val downgrade = current is Session && session !is Session &&
-            (current as? BaseSessionImpl)?.access == (session as? BaseSessionImpl)?.access
-
-        return if (revision < previousRevision || (revision == previousRevision && downgrade)) {
-            current ?: session
-        } else {
-            session
-        }
     }
 
     override fun createSession(options: GameOptions) = sessionOperation<SessionQueryError>(

@@ -10,6 +10,7 @@ import com.varabyte.kobweb.compose.ui.attrsModifier
 import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideFlag
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideOctagonX
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideTrophy
 import de.mineking.hexo.board.render.compose.BoardInteraction
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.game.playerWithColor
@@ -56,6 +57,7 @@ internal fun JoinedGameBoardPane(
         toolbarContent = {
             ParticipantControls(
                 state = state,
+                onClaimWin = controller::claimWin,
                 onRequestExit = { action ->
                     if (!state.pending && action == state.exitAction) confirmation = action
                 },
@@ -88,8 +90,22 @@ internal fun JoinedGameBoardPane(
 @Composable
 private fun ParticipantControls(
     state: JoinedGameUiState,
+    onClaimWin: () -> Unit,
     onRequestExit: (GameExitAction) -> Unit,
 ) {
+    if (state.canClaimWin) {
+        BoardActionButton(
+            tooltip = "Claim win",
+            color = Color.Emerald,
+            style = ButtonStyle.Solid,
+            enabled = !state.pending,
+            attrs = { classes("inline-flex", "flex-nowrap", "items-center", "gap-2") },
+            onClick = onClaimWin,
+        ) {
+            LucideTrophy(Modifier.ariaHidden().attrsModifier { classes("size-4", "shrink-0") })
+            Text("Claim win")
+        }
+    }
     state.exitAction?.let { action ->
         val surrender = action == GameExitAction.Surrender
         val label = if (surrender) "Surrender" else "Abort game"

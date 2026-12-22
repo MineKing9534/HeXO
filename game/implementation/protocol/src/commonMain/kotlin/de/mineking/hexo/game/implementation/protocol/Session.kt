@@ -81,7 +81,7 @@ fun SessionDto.toSummary() = SessionSummaryDto(
     startedAt = startedAt,
     revision = revision,
     state = when (state) {
-        SessionStateDto.Lobby -> SessionStateTypeDto.Lobby
+        is SessionStateDto.Lobby -> SessionStateTypeDto.Lobby
         is SessionStateDto.InGame -> SessionStateTypeDto.InGame
         is SessionStateDto.Finished -> SessionStateTypeDto.Finished
     },
@@ -127,6 +127,7 @@ sealed interface SessionStateDto {
     data class InGame(
         val currentTurn: SessionTurnDto,
         val canAbort: Boolean,
+        val canClaimWin: Boolean,
         val canOfferDraw: Boolean,
         val drawOffer: DrawOfferDto?,
     ) : Game
@@ -188,6 +189,10 @@ data class SessionSocketGameActionRequest(val id: SessionId, val action: GameReq
         @Serializable
         @SerialName("abort")
         data object Abort : GameRequestAction
+
+        @Serializable
+        @SerialName("claim-win")
+        data object ClaimWin : GameRequestAction
 
         @Serializable
         @SerialName("accept-rematch")

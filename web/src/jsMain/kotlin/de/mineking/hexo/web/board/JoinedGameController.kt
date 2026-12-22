@@ -16,6 +16,7 @@ import de.mineking.hexo.board.plus
 import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.game.model.session.AbortError
 import de.mineking.hexo.game.model.session.CellOccupiedError
+import de.mineking.hexo.game.model.session.ClaimWinError
 import de.mineking.hexo.game.model.session.DrawAgreementError
 import de.mineking.hexo.game.model.session.JoinedGameSession
 import de.mineking.hexo.game.model.session.JoinedSessionState
@@ -44,6 +45,7 @@ internal data class JoinedGameUiState(
     val exitAction: GameExitAction?,
     val drawAction: DrawAction?,
     val canRequestDraw: Boolean,
+    val canClaimWin: Boolean,
     val pending: Boolean,
     val error: String?,
 )
@@ -101,6 +103,7 @@ internal class JoinedGameController(
                     else -> null
                 },
                 canRequestDraw = gameState?.canRequestDraw() == true,
+                canClaimWin = gameState?.canClaimWin() == true,
                 pending = pending,
                 error = error,
             )
@@ -132,6 +135,12 @@ internal class JoinedGameController(
         val gameState = inGame ?: return
         if (pending || state.drawAction != DrawAction.Offer || !state.canRequestDraw) return
         submit { gameState.requestDraw() }
+    }
+
+    fun claimWin() {
+        val gameState = inGame ?: return
+        if (pending || !state.canClaimWin) return
+        submit { gameState.claimWin() }
     }
 
     private fun submit(preview: Placement? = null, action: suspend () -> Result<Unit, *>) {
@@ -174,6 +183,7 @@ internal class JoinedGameController(
         NotYouTurnError -> "It is not your turn."
         PlacementOutOfRangeError -> "That cell is outside the placement area."
         AbortError -> "This game can no longer be aborted."
+        ClaimWinError -> "You cannot claim a win right now."
         DrawAgreementError.AlreadyOffered -> "A draw offer is already pending."
         DrawAgreementError.NoDrawOffer -> "There is no draw offer to respond to."
         DrawAgreementError.Cooldown -> "You must wait before offering another draw."

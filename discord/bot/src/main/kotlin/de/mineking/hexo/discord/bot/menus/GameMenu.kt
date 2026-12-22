@@ -141,7 +141,7 @@ private fun GameFinishReason.localize(localization: GameMenuLocalization): Strin
         is GameFinishReason.Surrender -> Emojis.FLAG_WHITE
         is GameFinishReason.Disconnect -> Emojis.ELECTRIC_PLUG
         is GameFinishReason.DrawAgreement -> Emojis.HANDSHAKE
-        is GameFinishReason.Terminated -> Emojis.WARNING
+        is GameFinishReason.Terminated, GameFinishReason.Abandoned -> Emojis.WARNING
         is GameFinishReason.Aborted -> Emojis.NO_ENTRY
     }
 
@@ -161,6 +161,7 @@ internal interface GameMenuLocalization {
         fun disconnect(): String
         fun drawAgreement(): String
         fun terminated(): String
+        fun abandoned(): String
         fun aborted(abortingPlayerName: String): String
 
         @LocalizationOperation
@@ -171,6 +172,7 @@ internal interface GameMenuLocalization {
             is GameFinishReason.Disconnect -> disconnect()
             is GameFinishReason.DrawAgreement -> drawAgreement()
             is GameFinishReason.Terminated -> terminated()
+            is GameFinishReason.Abandoned -> abandoned()
             is GameFinishReason.Aborted -> aborted(reason.abortingPlayer.profile.displayName)
         }
     }

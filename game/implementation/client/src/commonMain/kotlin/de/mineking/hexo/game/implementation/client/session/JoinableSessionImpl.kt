@@ -9,6 +9,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionSocketRequest
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.session.AbortError
+import de.mineking.hexo.game.model.session.ClaimWinError
 import de.mineking.hexo.game.model.session.DrawAgreementError
 import de.mineking.hexo.game.model.session.JoinableSession
 import de.mineking.hexo.game.model.session.JoinedGameSession
@@ -116,6 +117,12 @@ private class JoinedInGameStateImpl(
     override suspend fun abort(): Result<Unit, AbortError> {
         return session.request<GameActionResponse<Unit, AbortError>>(
             SessionSocketGameActionRequest.GameRequestAction.Abort,
+        ).resultOrThrow()
+    }
+
+    override suspend fun claimWin(): Result<Unit, ClaimWinError> {
+        return session.request<GameActionResponse<Unit, ClaimWinError>>(
+            SessionSocketGameActionRequest.GameRequestAction.ClaimWin,
         ).resultOrThrow()
     }
 

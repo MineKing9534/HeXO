@@ -152,6 +152,7 @@ internal open class GameSessionImpl(
     private val gameState = when (state) {
         is SessionStateDto.InGame -> object : SessionState.Detailed.InGame {
             override fun canAbort() = state.canAbort
+            override fun canClaimWin() = state.canClaimWin
             override val drawOffer = state.drawOffer?.let { DrawOffer(getPlayerById(it.offeringPlayerId), it.timestamp) }
             override fun canRequestDraw() = state.canOfferDraw
             override val currentTurn = SessionTurn(
@@ -219,6 +220,7 @@ internal fun GameResultDto.toModel(getPlayerById: (PlayerId) -> GameSessionPlaye
         is GameFinishReasonDto.Disconnect -> GameFinishReason.Disconnect(getPlayerById(reason.disconnectedPlayerId))
         is GameFinishReasonDto.DrawAgreement -> GameFinishReason.DrawAgreement
         is GameFinishReasonDto.Terminated -> GameFinishReason.Terminated
+        is GameFinishReasonDto.Abandoned -> GameFinishReason.Abandoned
         is GameFinishReasonDto.Aborted -> GameFinishReason.Aborted(getPlayerById(reason.abortingPlayerId))
     },
 )

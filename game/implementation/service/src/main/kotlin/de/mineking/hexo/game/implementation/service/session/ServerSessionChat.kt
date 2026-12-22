@@ -61,6 +61,17 @@ internal class ServerSessionChat(private val clock: Clock) {
     }
 
     context(_: LockContext)
+    fun removePlayer(playerId: PlayerId) {
+        participants.replaceAll { _, participant ->
+            if (participant.type == SessionChatParticipantTypeDto.Player(playerId)) {
+                participant.copy(type = SessionChatParticipantTypeDto.Spectator)
+            } else {
+                participant
+            }
+        }
+    }
+
+    context(_: LockContext)
     fun send(
         member: SessionMemberId,
         content: String,

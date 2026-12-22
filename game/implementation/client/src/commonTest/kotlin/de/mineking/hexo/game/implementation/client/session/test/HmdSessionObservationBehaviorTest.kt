@@ -24,6 +24,7 @@ import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.session.GameSession
+import de.mineking.hexo.game.model.session.JoinableSession
 import de.mineking.hexo.game.model.session.JoinedSession
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.session.SessionState
@@ -74,6 +75,57 @@ class HmdSessionObservationBehaviorTest {
                 observation.update(1, sessionDto(revision = 3, access = SessionAccessDto.Spectator))
                 val afterCurrent = observation.flow.value
                 assertIs<JoinedSession>((afterCurrent as EntityState.Data).value)
+            } finally {
+                active.cancel()
+            }
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun `removed lobby player can observe and rejoin with a new player id`() = runTest {
+        val client = createClient()
+        try {
+            val original = sessionDto(revision = 2)
+            val opponent = original.players.single().copy(id = PlayerId("opponent"), color = CellOwner.O)
+            val joined = original.copy(players = original.players + opponent)
+            val socket = FakeSessionSocket(joined)
+            val observation = observation(client, socket)
+            observation.start()
+            val active = backgroundScope.launch { observation.flow.collect {} }
+            try {
+                val initial = observation.flow.first { it is EntityState.Data }
+                assertEquals(PLAYER, assertIs<JoinedSession>((initial as EntityState.Data).value).self.id)
+
+                val removed = joined.copy(
+                    revision = 3,
+                    access = SessionAccessDto.Joinable,
+                    players = listOf(opponent),
+                )
+                observation.acknowledge(1, removed)
+                val available = assertIs<JoinableSession>((observation.flow.value as EntityState.Data<*>).value)
+                assertEquals(listOf(opponent.id), available.players.map { it.id })
+                observation.acknowledge(1, joined)
+                assertIs<JoinableSession>((observation.flow.value as EntityState.Data<*>).value)
+
+                val newPlayer = original.players.single().copy(id = PlayerId("rejoined"))
+                val rejoined = removed.copy(
+                    revision = 4,
+                    access = SessionAccessDto.Joined(newPlayer.id),
+                    players = listOf(opponent, newPlayer),
+                )
+                observation.acknowledge(1, rejoined)
+                val current = assertIs<JoinedSession>((observation.flow.value as EntityState.Data<*>).value)
+                assertEquals(newPlayer.id, current.self.id)
+                assertIs<SessionState.Lobby>(current.state)
+
+                observation.acknowledge(1, joined)
+                val afterStale = assertIs<JoinedSession>((observation.flow.value as EntityState.Data<*>).value)
+                assertEquals(newPlayer.id, afterStale.self.id)
+                observation.update(1, rejoined.copy(revision = 5, access = SessionAccessDto.Spectator))
+                val afterCurrent = assertIs<JoinedSession>((observation.flow.value as EntityState.Data<*>).value)
+                assertEquals(newPlayer.id, afterCurrent.self.id)
             } finally {
                 active.cancel()
             }
@@ -210,6 +262,7 @@ class HmdSessionObservationBehaviorTest {
     private fun inGame() = SessionStateDto.InGame(
         currentTurn = TURN,
         canAbort = true,
+        canClaimWin = false,
         canOfferDraw = false,
         drawOffer = null,
     )

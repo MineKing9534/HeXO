@@ -13,6 +13,7 @@ finishReason:
   disconnect: Disconnect
   drawAgreement: Draw
   terminated: Terminated
+  abandoned: Abandoned
   aborted: Aborted by {abortingPlayerName}
 
 gameNotFound:

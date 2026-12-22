@@ -130,6 +130,7 @@ private fun GameResult.outcomeFor(viewerPlayerId: PlayerId?): FinishedGameOutcom
         winner == null -> FinishedGameOutcome(when (reason) {
             is GameFinishReason.Aborted -> "Game aborted"
             GameFinishReason.Terminated -> "Game terminated"
+            GameFinishReason.Abandoned -> "Game abandoned"
             else -> "Game drawn"
         })
         viewerPlayerId == null -> FinishedGameOutcome("${winner.profile.displayName} wins")
@@ -208,6 +209,7 @@ private fun FinishedReasonIcon(reason: GameFinishReason) {
         is GameFinishReason.Timeout -> LucideClock(modifier)
         is GameFinishReason.Surrender -> LucideFlag(modifier)
         is GameFinishReason.Disconnect -> LucideWifiOff(modifier)
+        GameFinishReason.Abandoned -> LucideWifiOff(modifier)
         is GameFinishReason.DrawAgreement -> LucideHandshake(modifier)
         is GameFinishReason.Terminated -> LucideBan(modifier)
         is GameFinishReason.Aborted -> LucideOctagonX(modifier)
@@ -449,6 +451,7 @@ private val GameFinishReason.label get() = when (this) {
     is GameFinishReason.Timeout -> "Timeout"
     is GameFinishReason.Surrender -> "Surrender"
     is GameFinishReason.Disconnect -> "Disconnect"
+    GameFinishReason.Abandoned -> "Abandoned"
     is GameFinishReason.DrawAgreement -> "Draw agreed"
     is GameFinishReason.Terminated -> "Terminated"
     is GameFinishReason.Aborted -> "Aborted by ${abortingPlayer.profile.displayName}"
@@ -457,7 +460,7 @@ private val GameFinishReason.label get() = when (this) {
 private val GameFinishReason.accentColor get() = when (this) {
     is GameFinishReason.Regular, GameFinishReason.Timeout -> "text-emerald-300"
     is GameFinishReason.Surrender -> "text-emerald-300"
-    is GameFinishReason.Disconnect -> "text-rose-400"
+    is GameFinishReason.Disconnect, GameFinishReason.Abandoned -> "text-rose-400"
     is GameFinishReason.DrawAgreement -> "text-amber-300"
     is GameFinishReason.Terminated -> "text-slate-400"
     is GameFinishReason.Aborted -> "text-orange-300"

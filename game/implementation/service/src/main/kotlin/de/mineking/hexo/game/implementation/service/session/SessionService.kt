@@ -1,7 +1,9 @@
 package de.mineking.hexo.game.implementation.service.session
 
 import de.mineking.hexo.database.NanoId
+import de.mineking.hexo.game.implementation.protocol.SessionDto
 import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
+import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.implementation.service.profile.ProfileRepository
 import de.mineking.hexo.game.model.game.GameOptions
@@ -34,8 +36,8 @@ internal class SessionService(
     val updates: SharedFlow<SessionUpdate>
         field = MutableSharedFlow<SessionUpdate>()
 
-    internal suspend fun emitSessionUpdate(publication: SessionPublication) {
-        updates.emit(SessionUpdate.Update(publication))
+    internal suspend fun emitSessionUpdate(update: SessionUpdate) {
+        updates.emit(update)
     }
 
     private suspend fun createSession(
@@ -66,9 +68,8 @@ internal class SessionService(
         val current = lock.withLock { sessions.values.toList() }
         val summaries = current
             .filter { selector.filter?.rated == null || it.options.rated == selector.filter?.rated }
-            .map { it.publication() }
-            .filter { it.visibility == GameVisibility.Public }
-            .map { it.summaryForUser(user) }
+            .filter { it.options.visibility == GameVisibility.Public }
+            .map { it.toDto().toSummary() }
             .sorted()
 
         return QueryResultDto(
@@ -83,9 +84,8 @@ internal class SessionService(
             sessions.remove(session.id)
             true
         }
-        if (removed) {
-            val publication = session.publication()
-            if (publication.visibility == GameVisibility.Public) updates.emit(SessionUpdate.LobbyRemoved(session.id))
+        if (removed && session.options.visibility == GameVisibility.Public) {
+            updates.emit(SessionUpdate.LobbyRemoved(session.id))
         }
     }
 
@@ -110,6 +110,22 @@ internal class SessionService(
 }
 
 internal sealed interface SessionUpdate {
-    data class LobbyRemoved(val id: SessionId) : SessionUpdate
-    data class Update(val publication: SessionPublication) : SessionUpdate
+    val sessionId: SessionId
+
+    data class LobbyRemoved(override val sessionId: SessionId) : SessionUpdate
+    data class Update(
+        override val sessionId: SessionId,
+        val spectator: SessionDto,
+        val players: Map<SessionMemberId, SessionDto>,
+    ) : SessionUpdate {
+        fun updateFor(user: User) = players[user.sessionMemberId] ?: spectator
+    }
+
+    data class LobbyUpdated(
+        override val sessionId: SessionId,
+        val spectator: SessionSummaryDto,
+        val players: Map<SessionMemberId, SessionSummaryDto>,
+    ) : SessionUpdate {
+        fun updateFor(user: User) = players[user.sessionMemberId] ?: spectator
+    }
 }

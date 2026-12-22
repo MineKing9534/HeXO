@@ -23,6 +23,9 @@ data object PlacementOutOfRangeError : PlaceTileError
 data object AbortError : IError
 
 @Serializable
+data object ClaimWinError : IError
+
+@Serializable
 sealed interface DrawAgreementError : IError {
     @Serializable data object AlreadyOffered : DrawAgreementError
     @Serializable data object NoDrawOffer : DrawAgreementError
@@ -46,6 +49,7 @@ sealed interface JoinedSessionState : SessionState.Detailed {
             suspend fun placeTile(coordinate: CellCoordinate): Result<Unit, PlaceTileError>
             suspend fun surrender(): Result<Unit, Nothing>
             suspend fun abort(): Result<Unit, AbortError>
+            suspend fun claimWin(): Result<Unit, ClaimWinError>
 
             suspend fun requestDraw(): Result<Unit, DrawAgreementError>
             suspend fun declineDraw(): Result<Unit, DrawAgreementError>

@@ -79,6 +79,7 @@ sealed interface GameFinishReason {
     data class Disconnect(val disconnectedPlayer: Player) : GameFinishReason
     data object DrawAgreement : GameFinishReason
     data object Terminated : GameFinishReason
+    data object Abandoned : GameFinishReason
 
     data class Aborted(val abortingPlayer: Player) : GameFinishReason
 }

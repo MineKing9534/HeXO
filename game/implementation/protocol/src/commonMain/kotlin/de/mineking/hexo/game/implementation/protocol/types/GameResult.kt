@@ -32,6 +32,10 @@ sealed interface GameFinishReasonDto {
     data object Terminated : GameFinishReasonDto
 
     @Serializable
+    @SerialName("abandoned")
+    data object Abandoned : GameFinishReasonDto
+
+    @Serializable
     @SerialName("aborted")
     data class Aborted(val abortingPlayerId: PlayerId) : GameFinishReasonDto
 }

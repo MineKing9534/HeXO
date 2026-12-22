@@ -6,16 +6,20 @@ import de.mineking.hexo.game.implementation.protocol.GameMoveDto
 import de.mineking.hexo.game.implementation.protocol.GameStateDto
 import de.mineking.hexo.game.implementation.protocol.PlayerClockDto
 import de.mineking.hexo.game.implementation.protocol.ProfileReferenceDto
+import de.mineking.hexo.game.implementation.protocol.SessionAccessDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatDrawOfferStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerConnectionStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
+import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
+import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameResult
+import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileReference
@@ -44,7 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 internal class InvalidSessionStateException : RuntimeException()
@@ -66,11 +70,11 @@ internal class ServerSession(
     private var state: ServerSessionState = ServerSessionState.Lobby
     private var closed = false
     private var revision = 0L
-    private var latestPublication: SessionPublication? = null
+    private var lastLobbySummary: SessionSummaryDto? = null
 
     context(expected: ServerSessionState)
-    internal suspend fun <T> withUnchangedState(block: suspend context(LockContext) () -> T): T? = lock.withLock {
-        if (closed || expected !== state) return@withLock null
+    internal suspend fun <T> withUnchangedState(block: suspend context(LockContext) () -> T): T? = updateLifecycle {
+        if (closed || expected !== state) return@updateLifecycle null
         block()
     }
 
@@ -106,6 +110,7 @@ internal class ServerSession(
 
         state = ServerSessionState.Finished(this, currentState.position, currentState.clock, result)
         onChanged()
+        if (noConnectedPlayers()) closeLocked()
 
         // TODO record finished game
     }
@@ -163,18 +168,22 @@ internal class ServerSession(
         val player = players[user.sessionMemberId] ?: return@updateLifecycle
         if (!player.disconnect(connection)) return@updateLifecycle
 
-        if (state is ServerSessionState.Lobby && players.size == 1) {
-            player.expireDisconnect()
-            closeLocked()
+        if (state is ServerSessionState.Lobby) {
+            players.remove(user.sessionMemberId)
+            disconnectJobs.remove(player)?.cancel()
+            chat.removePlayer(player.id)
+
+            if (noConnectedPlayers()) closeLocked() else onChanged()
             return@updateLifecycle
         }
+
         if (state is ServerSessionState.Finished && noConnectedPlayers()) {
             closeLocked()
             return@updateLifecycle
         }
 
         disconnectJobs[player] = scope.launch {
-            delay(30.seconds)
+            delay(1.minutes)
             expireDisconnect(player, coroutineContext.job)
         }
         onChanged()
@@ -188,23 +197,25 @@ internal class ServerSession(
         disconnectJobs.remove(disconnectedPlayer)
         disconnectedPlayer.expireDisconnect()
 
-        when (state) {
-            is ServerSessionState.InGame -> {
-                finishWith(
-                    GameFinishReason.Disconnect(disconnectedPlayer),
-                    winner = getPlayer { it != disconnectedPlayer },
-                )
-            }
+        (state as? ServerSessionState.InGame)?.expireIfNeeded()
 
-            is ServerSessionState.Finished if !noConnectedPlayers() -> onChanged()
-            else -> closeLocked()
+        when (state) {
+            is ServerSessionState.InGame if players.values.all { it.connectionStatus == SessionPlayerConnectionStatus.Disconnected } -> {
+                finishWith(GameFinishReason.Abandoned, winner = null)
+            }
+            is ServerSessionState.Lobby if noConnectedPlayers() -> closeLocked()
+            is ServerSessionState.Finished if noConnectedPlayers() -> closeLocked()
+            else -> onChanged()
         }
     }
 
-    private suspend fun updateLifecycle(block: suspend context(LockContext) () -> Unit) = withContext(NonCancellable) {
-        lock.withLock { block() }
-        // Service creation takes the service lock before the session lock; never invert that order.
-        if (closed) service.removeSession(this@ServerSession)
+    private suspend fun <T> updateLifecycle(block: suspend context(LockContext) () -> T): T = withContext(NonCancellable) {
+        try {
+            lock.withLock { block() }
+        } finally {
+            // Service creation takes the service lock before the session lock; never invert that order.
+            if (closed) service.removeSession(this@ServerSession)
+        }
     }
 
     context(_: LockContext)
@@ -220,7 +231,7 @@ internal class ServerSession(
         onChanged()
     }
 
-    suspend inline fun <reified S : ServerSessionState> withState(block: suspend context(LockContext) S.() -> Unit) = lock.withLock {
+    suspend inline fun <reified S : ServerSessionState> withState(crossinline block: suspend context(LockContext) S.() -> Unit) = updateLifecycle {
         if (closed) throw InvalidSessionStateException()
 
         // Settle an elapsed clock under the same lock as the action, before selecting
@@ -239,20 +250,21 @@ internal class ServerSession(
     context(_: LockContext)
     internal fun getPlayer(predicate: (ServerSessionPlayer) -> Boolean) = players.values.single(predicate)
 
-    suspend fun publication(): SessionPublication = lock.withLock {
-        latestPublication ?: snapshot().also { latestPublication = it }
+    context(user: User)
+    suspend fun toDto(): SessionDto = lock.withLock {
+        buildDto(players[user.sessionMemberId])
     }
 
     context(_: LockContext)
-    private suspend fun snapshot(): SessionPublication {
+    private suspend fun buildDto(viewer: ServerSessionPlayer?): SessionDto {
         val game = state as? ServerSessionState.GameServerSessionState
-        val data = SessionDto(
+        return SessionDto(
             id = id,
             options = options,
             createdAt = createdAt,
             startedAt = startedAt,
             revision = revision,
-            state = state.toDto(),
+            state = state.toDto(viewer),
             players = players.values.map { player ->
                 val playerClock = game
                     ?.takeIf { it.position.nextTurn.player == player.color }?.clock?.expiresAt
@@ -266,11 +278,11 @@ internal class ServerSession(
             },
             closed = closed,
             chat = chat.snapshot,
-        )
-        return SessionPublication(
-            data = data,
-            audience = SessionAudience(players.mapValues { it.value.id }, canJoin = !closed && players.size < 2, visibility = options.visibility),
-            previous = latestPublication,
+            access = when {
+                viewer != null -> SessionAccessDto.Joined(viewer.id)
+                !closed && players.size < 2 -> SessionAccessDto.Joinable
+                else -> SessionAccessDto.Spectator
+            },
         )
     }
 
@@ -278,9 +290,17 @@ internal class ServerSession(
     internal suspend fun onChanged() {
         withContext(NonCancellable) {
             revision += 1
-            val publication = snapshot()
-            latestPublication = publication
-            service.emitSessionUpdate(publication)
+            val spectator = buildDto(viewer = null)
+            val playerViews = players.mapValues { (_, player) -> buildDto(player) }
+            service.emitSessionUpdate(SessionUpdate.Update(id, spectator, playerViews))
+
+            val summary = spectator.toSummary()
+            if (options.visibility == GameVisibility.Public && summary.copy(revision = 0) != lastLobbySummary?.copy(revision = 0)) {
+                lastLobbySummary = summary
+                service.emitSessionUpdate(
+                    SessionUpdate.LobbyUpdated(id, summary, playerViews.mapValues { (_, view) -> view.toSummary() }),
+                )
+            }
         }
     }
 
