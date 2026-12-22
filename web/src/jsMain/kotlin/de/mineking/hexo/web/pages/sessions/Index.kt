@@ -16,6 +16,7 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideEye
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.Player
+import de.mineking.hexo.game.model.session.JoinedSessionSnapshot
 import de.mineking.hexo.game.model.session.SessionRepository
 import de.mineking.hexo.game.model.session.SessionSnapshot
 import de.mineking.hexo.game.model.session.hasStarted
@@ -31,6 +32,7 @@ import de.mineking.hexo.web.components.lists.ListPanel
 import de.mineking.hexo.web.components.lists.RatedFilter
 import de.mineking.hexo.web.components.lists.RatedFilterControl
 import de.mineking.hexo.web.components.navigation.Anchor
+import de.mineking.hexo.web.components.solidButtonClasses
 import de.mineking.hexo.web.format
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
@@ -172,6 +174,7 @@ private fun EmptyLobbyState(filter: RatedFilter) {
 
 @Composable
 private fun LobbyRow(lobby: SessionSnapshot) {
+    val isPlayer = lobby is JoinedSessionSnapshot
     Div({
         classes(
             "grid", "gap-4", "p-4", "md:grid-cols-[minmax(0,1fr)_auto]", "md:items-center",
@@ -194,18 +197,24 @@ private fun LobbyRow(lobby: SessionSnapshot) {
             }
         }
 
-        Div({ classes("flex", "w-full", "min-w-0", "items-center", "justify-between", "gap-3", "md:w-auto", "md:justify-end") }) {
+        Div({ classes("flex", "w-full", "min-w-0", "items-center", "justify-between", "gap-3", "md:w-full", "md:justify-end") }) {
             lobby.provider?.let { DataProviderIndicator(it) }
             Anchor(AppRoute.Session(lobby.id), {
                 classes(
                     "group", "inline-flex", "w-full", "min-w-0", "flex-1", "shrink-0", "items-center", "justify-center", "gap-2",
-                    "rounded-lg", "border", "border-slate-700", "bg-slate-800/70", "px-4", "py-2", "text-sm",
-                    "font-semibold", "text-slate-300", "transition", "hover:border-slate-600", "hover:bg-slate-700/70",
-                    "hover:text-slate-100", "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/60",
-                    "md:w-auto", "md:flex-initial",
+                    "rounded-lg", "px-4", "py-2", "text-sm", "font-semibold", "transition", "focus:outline-none",
+                    "focus-visible:ring-2", "md:w-40", "md:flex-none",
                 )
+                if (isPlayer) {
+                    solidButtonClasses(Color.Yellow, enabled = true)
+                } else {
+                    classes(
+                        "border", "border-slate-700", "bg-slate-800/70", "text-slate-300", "hover:border-slate-600",
+                        "hover:bg-slate-700/70", "hover:text-slate-100", "focus-visible:ring-emerald-400/60",
+                    )
+                }
             }) {
-                Text("Watch session")
+                Text(if (isPlayer) "Rejoin" else "Watch session")
                 LucideArrowRight(Modifier.ariaHidden().attrsModifier {
                     classes("size-4", "shrink-0", "transition-transform", "group-hover:translate-x-0.5")
                 })
