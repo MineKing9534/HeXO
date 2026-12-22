@@ -10,6 +10,7 @@ import de.mineking.hexo.game.implementation.protocol.FinishedGameSnapshotDto
 import de.mineking.hexo.game.implementation.protocol.GameMoveDto
 import de.mineking.hexo.game.implementation.protocol.ProfileReferenceDto
 import de.mineking.hexo.game.implementation.protocol.types.GameResultDto
+import de.mineking.hexo.game.implementation.service.profile.ProfileStatisticsTable
 import de.mineking.hexo.game.implementation.service.profile.ProfileTable
 import de.mineking.hexo.game.model.game.FinishedGameMove
 import de.mineking.hexo.game.model.game.FinishedGameSelector
@@ -38,6 +39,7 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.innerJoin
+import org.jetbrains.exposed.v1.core.plus
 import kotlin.time.Instant
 
 internal const val MAX_GAME_HISTORY_PAGE_SIZE = 100
@@ -87,6 +89,16 @@ class GameRepository(private val database: DatabaseManager) {
             this[GamePlayerTable.avatarUrl] = player.profile.avatarUrl
             this[GamePlayerTable.discordId] = player.profile.discordId
             this[GamePlayerTable.color] = player.color
+        }
+
+        players.forEach {
+            val profileId = it.profile.reference?.id ?: return@forEach
+            ProfileStatisticsTable.update(where = ProfileStatisticsTable.id eq profileId) {
+                this[ProfileStatisticsTable.totalGames] = ProfileStatisticsTable.totalGames + 1
+                if (it == result.winner) {
+                    this[ProfileStatisticsTable.totalGamesWon] = ProfileStatisticsTable.totalGamesWon + 1
+                }
+            }.execute()
         }
 
         GameCompletionTable.insert {
