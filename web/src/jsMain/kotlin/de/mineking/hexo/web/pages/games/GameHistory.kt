@@ -495,8 +495,18 @@ private fun GamePreviewHeader(game: FinishedGameSnapshot, onClose: () -> Unit) {
                 Text("Previewing")
             }
         }
-        H2({ classes("truncate", "text-sm", "font-semibold", "text-slate-100") }) {
-            Text(game.players.joinToString(" vs ") { it.profile.displayName })
+        H2({ classes("flex", "min-w-0", "items-center", "gap-1", "truncate", "text-sm", "font-semibold", "text-slate-100") }) {
+            game.players.forEachIndexed { index, player ->
+                if (index > 0) Text(" vs ")
+                val profileId = player.profile.reference?.id
+                if (profileId != null) {
+                    Anchor(AppRoute.Profile(profileId), { classes("truncate", "hover:underline") }) {
+                        Text(player.profile.displayName)
+                    }
+                } else {
+                    Text(player.profile.displayName)
+                }
+            }
         }
     }
 

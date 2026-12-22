@@ -42,6 +42,7 @@ import de.mineking.hexo.web.components.controls.Popover
 import de.mineking.hexo.web.components.controls.PopoverAlignment
 import de.mineking.hexo.web.components.controls.PopoverPlacement
 import de.mineking.hexo.web.components.controls.TextInput
+import de.mineking.hexo.web.components.navigation.Anchor
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.rememberPrevious
 import de.mineking.hexo.web.rememberSoundPlayer
@@ -261,7 +262,16 @@ private fun ChatMessageLayout(
         }
         Div({ classes("min-w-0", "flex-1") }) {
             Div({ classes("flex", "flex-wrap", "items-baseline", "gap-x-2") }) {
-                if (player != null) {
+                val profileId = profile.reference?.id
+                if (profileId != null) {
+                    Anchor(AppRoute.Profile(profileId), { classes("hover:underline") }) {
+                        if (player != null) {
+                            PlayerName(player, colorAfter = true) { classes("font-semibold", "text-slate-100") }
+                        } else {
+                            Span({ classes("font-semibold", "text-slate-100", "wrap-anywhere") }) { Text(profile.displayName) }
+                        }
+                    }
+                } else if (player != null) {
                     PlayerName(player, colorAfter = true) { classes("font-semibold", "text-slate-100") }
                 } else {
                     Span({ classes("font-semibold", "text-slate-100", "wrap-anywhere") }) { Text(profile.displayName) }

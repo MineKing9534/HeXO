@@ -7,6 +7,8 @@ import de.mineking.hexo.game.model.tournament.requiredWins
 import de.mineking.hexo.web.components.Badge
 import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.cards.SubCard
+import de.mineking.hexo.web.components.navigation.Anchor
+import de.mineking.hexo.web.layout.AppRoute
 import org.jetbrains.compose.web.css.percent
 import org.jetbrains.compose.web.css.width
 import org.jetbrains.compose.web.dom.Div
@@ -60,8 +62,15 @@ private fun TournamentPlayerStanding(player: Player, wins: Int, requiredWins: In
     Div({ classes("rounded-lg", "bg-slate-950/35", "px-3", "py-2.5") }) {
         Div({ classes("flex", "items-start", "justify-between", "gap-3") }) {
             Div({ classes("min-w-0") }) {
-                Span({ classes("block", "truncate", "text-sm", "font-semibold", "text-slate-300") }) {
-                    Text(player.profile.displayName)
+                val profileId = player.profile.reference?.id
+                if (profileId != null) {
+                    Anchor(AppRoute.Profile(profileId), {
+                        classes("block", "truncate", "text-sm", "font-semibold", "text-slate-300", "hover:underline")
+                    }) { Text(player.profile.displayName) }
+                } else {
+                    Span({ classes("block", "truncate", "text-sm", "font-semibold", "text-slate-300") }) {
+                        Text(player.profile.displayName)
+                    }
                 }
             }
             TournamentScore(wins, requiredWins)
