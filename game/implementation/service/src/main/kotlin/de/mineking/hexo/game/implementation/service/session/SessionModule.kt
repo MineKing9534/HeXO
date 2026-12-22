@@ -235,6 +235,12 @@ private suspend fun ServerSession.handleAction(
     action: SessionSocketGameActionRequest.GameRequestAction,
 ) {
     when (action) {
+        is SessionSocketGameActionRequest.GameRequestAction.Ready -> {
+            withState<ServerSessionState.Lobby> {
+                val result = ready()
+                frame.acknowledge<GameActionResponse<Unit, Nothing>> { GameActionResponse.ActionResult(result) }
+            }
+        }
         is SessionSocketGameActionRequest.GameRequestAction.PlaceTile -> {
             withState<ServerSessionState.InGame> {
                 val result = placeTile(action.coordinate)

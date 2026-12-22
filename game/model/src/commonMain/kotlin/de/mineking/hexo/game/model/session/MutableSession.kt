@@ -44,6 +44,10 @@ interface JoinableSessionSnapshot : SessionSnapshot {
 interface JoinableSession : JoinableSessionSnapshot, MutableSession
 
 sealed interface JoinedSessionState : SessionState.Detailed {
+    interface Lobby : JoinedSessionState, SessionState.Detailed.Lobby {
+        suspend fun ready(): Result<Unit, Nothing>
+    }
+
     sealed interface Game : JoinedSessionState, SessionState.Game {
         interface InGame : Game, SessionState.Detailed.InGame {
             suspend fun placeTile(coordinate: CellCoordinate): Result<Unit, PlaceTileError>

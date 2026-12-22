@@ -53,6 +53,12 @@ private fun SessionDto.isObservationClosed() =
     players.none { it.connectionStatus == SessionPlayerConnectionStatus.Connected } &&
         (tournament == null || state is SessionStateDto.Finished)
 
+private fun SessionDto.withDisconnectedPlayers(fallback: List<SessionPlayerDto> = emptyList()) = copy(
+    players = players.ifEmpty { fallback }.map {
+        it.copy(connection = SessionPlayerDto.SessionPlayerConnectionDto.Disconnected)
+    },
+)
+
 internal class SessionObservation(
     private val client: HdsApiClient,
     private val id: SessionId,
@@ -60,7 +66,6 @@ internal class SessionObservation(
 ) {
     private val socket = checkNotNull(client.client.socketClient)
     private var lastSnapshot: SessionSnapshot? = null
-    private var lastData: ObservedSessionImpl? = null
     private var pendingResponse: CompletableDeferred<Unit>? = null
     private var snapshotConnection: Long? = null
     private var pendingDrawOffer: PendingDrawOffer? = null
@@ -113,13 +118,29 @@ internal class SessionObservation(
     // Called while the shared observation serializes updates; transient transport states retain snapshots.
     private fun reduce(snapshot: SessionSnapshot): ObservationUpdate<ObservedSessionImpl, SessionQueryError> {
         val closed = snapshot.dto.isObservationClosed()
-        val session = if (closed) {
-            terminalSessionOrNull { createSession(snapshot) } ?: lastData
-        } else {
+        val session = if (!closed) {
             createSession(snapshot)
+        } else {
+            val previous = lastSnapshot
+            val sameGame = (snapshot.dto.state as? SessionStateDto.GameSessionState)?.gameId ==
+                (previous?.dto?.state as? SessionStateDto.GameSessionState)?.gameId
+            val terminalSnapshot = snapshot.copy(
+                dto = snapshot.dto.withDisconnectedPlayers(previous?.dto?.players.orEmpty()),
+                gameState = snapshot.gameState.copy(
+                    playerTiles = snapshot.gameState.playerTiles ?: previous?.takeIf { sameGame }?.gameState?.playerTiles,
+                ),
+            )
+            // Validate before applying synthetic chat events; rejected snapshots must not alter retained history.
+            val valid = terminalSessionOrNull {
+                ObservedSessionImpl.of(client, terminalSnapshot.dto, terminalSnapshot.gameState)
+            } != null
+            if (valid) {
+                createSession(terminalSnapshot)
+            } else {
+                previous?.let { createSession(SessionSnapshot(it.dto.withDisconnectedPlayers(), it.gameState)) }
+            }
         }
         lastSnapshot = snapshot
-        lastData = session
         return ObservationUpdate(
             session?.let { EntityState.Data(it) } ?: EntityState.Error(SessionNotFoundError),
             terminal = closed,

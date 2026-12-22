@@ -118,7 +118,7 @@ class HmdSessionObservationBehaviorTest {
                 observation.acknowledge(1, rejoined)
                 val current = assertIs<JoinedSession>((observation.flow.value as EntityState.Data<*>).value)
                 assertEquals(newPlayer.id, current.self.id)
-                assertIs<SessionState.Lobby>(current.state)
+                assertTrue(assertIs<SessionState.Detailed.Lobby>(current.state).readyPlayers.isEmpty())
 
                 observation.acknowledge(1, joined)
                 val afterStale = assertIs<JoinedSession>((observation.flow.value as EntityState.Data<*>).value)
@@ -230,7 +230,7 @@ class HmdSessionObservationBehaviorTest {
         revision: Long,
         ratedOption: Boolean = true,
         access: SessionAccessDto = SessionAccessDto.Joined(PLAYER),
-        state: SessionStateDto = SessionStateDto.Lobby,
+        state: SessionStateDto = SessionStateDto.Lobby(),
         closed: Boolean = false,
         game: GameStateDto? = GameStateDto(emptyList()),
     ) = SessionDto(

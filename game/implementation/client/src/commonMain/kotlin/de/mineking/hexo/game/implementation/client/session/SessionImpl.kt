@@ -96,13 +96,17 @@ internal open class SessionImpl(
     dto: SessionDto,
     socket: AbstractSocketIOClient<*, SessionSocketRequest>,
 ) : BaseSessionImpl(client, dto) {
-    override val state = when (dto.state) {
-        is SessionStateDto.Lobby -> SessionState.Lobby
-        else -> error("Game sessions must use GameSessionImpl")
-    }
-
     override val players: List<SessionPlayer> = dto.players.map {
         SessionPlayerImpl(client, it)
+    }
+
+    override val state = when (val state = dto.state) {
+        is SessionStateDto.Lobby -> object : SessionState.Detailed.Lobby {
+            override val readyPlayers = state.readyPlayerIds.map { id ->
+                players.firstOrNull { it.id == id } ?: throw MissingSessionPlayerException()
+            }
+        }
+        else -> error("Game sessions must use GameSessionImpl")
     }
 
     override val chat = SessionChatImpl(

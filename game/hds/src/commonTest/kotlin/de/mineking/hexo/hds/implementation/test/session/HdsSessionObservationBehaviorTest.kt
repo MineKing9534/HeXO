@@ -6,7 +6,11 @@ import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.session.Session
+import de.mineking.hexo.game.model.session.SessionChatDrawOfferStatus
+import de.mineking.hexo.game.model.session.SessionChatMessage
+import de.mineking.hexo.game.model.session.SessionChatSystemEvent
 import de.mineking.hexo.game.model.session.SessionId
+import de.mineking.hexo.game.model.session.SessionPlayerConnectionStatus
 import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.game.model.tournament.TournamentId
 import de.mineking.hexo.game.model.tournament.TournamentMatchId
@@ -15,6 +19,7 @@ import de.mineking.hexo.hds.implementation.HdsHttpClient
 import de.mineking.hexo.hds.implementation.Instant
 import de.mineking.hexo.hds.implementation.game.GameFinishReasonDto
 import de.mineking.hexo.hds.implementation.game.GameOptionsDto
+import de.mineking.hexo.hds.implementation.game.PlayerTile
 import de.mineking.hexo.hds.implementation.game.TournamentMatchSnapshotDto
 import de.mineking.hexo.hds.implementation.session.SessionChatDto
 import de.mineking.hexo.hds.implementation.session.SessionDto
@@ -43,6 +48,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.Json
 import kotlin.reflect.KType
@@ -178,6 +184,191 @@ class HdsSessionObservationBehaviorTest {
         }
     }
 
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `terminal update without players retains the roster as disconnected`() = runTest {
+        val (client, socket) = createClient()
+        try {
+            val state = client.sessionRepository.observeSession(SESSION)
+            backgroundScope.launch { state.collect {} }
+            runCurrent()
+            socket.emit(Initialized)
+            socket.awaitWatchRequest()
+
+            val now = Instant.fromEpochMilliseconds(1)
+            socket.emit(
+                SessionWatchStarted(
+                    session = session().copy(
+                        state = SessionStateDto.InGame(
+                            gameId = GameId("game"),
+                            createdAt = Instant.fromEpochMilliseconds(0),
+                            startedAt = now,
+                            drawRequesterPlayerId = null,
+                            drawRequestAvailableAfterTurn = 0,
+                        ),
+                    ),
+                    gameState = gameState(
+                        cells = listOf(SessionMoveDto(PLAYER, 0, 0)),
+                        currentTurnPlayerId = PLAYER,
+                    ),
+                ),
+            )
+            state.first { it is EntityState.Data }
+
+            socket.emit(
+                SessionUpdated(
+                    SESSION,
+                    SessionUpdated.PartialSessionDto(
+                        players = emptyList(),
+                        state = SessionStateDto.Finished(
+                            gameId = GameId("game"),
+                            createdAt = Instant.fromEpochMilliseconds(0),
+                            startedAt = now,
+                            finishedAt = now,
+                            finishReason = GameFinishReasonDto.Terminated,
+                            winningPlayerId = null,
+                            rematchAcceptedPlayerIds = emptyList(),
+                        ),
+                    ),
+                ),
+            )
+            socket.awaitUnwatchRequest()
+
+            val finalSession = assertIs<EntityState.Data<Session>>(state.value).value
+            assertIs<SessionState.Detailed.Finished>(finalSession.state)
+            assertEquals(listOf(PLAYER), finalSession.players.map { it.id })
+            assertTrue(finalSession.players.all { it.connectionStatus == SessionPlayerConnectionStatus.Disconnected })
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `terminal reconnect retains prior players and same-game tiles`() = runTest {
+        val (client, socket) = createClient()
+        try {
+            val state = client.sessionRepository.observeSession(SESSION)
+            backgroundScope.launch { state.collect {} }
+            runCurrent()
+            socket.emit(Initialized)
+            socket.awaitWatchRequest()
+
+            val now = Instant.fromEpochMilliseconds(1)
+            socket.emit(
+                SessionWatchStarted(
+                    session = session().copy(
+                        state = SessionStateDto.InGame(
+                            gameId = GameId("game"),
+                            createdAt = Instant.fromEpochMilliseconds(0),
+                            startedAt = now,
+                            drawRequesterPlayerId = null,
+                            drawRequestAvailableAfterTurn = 0,
+                        ),
+                    ),
+                    gameState = gameState(
+                        cells = listOf(SessionMoveDto(PLAYER, 0, 0)),
+                        currentTurnPlayerId = PLAYER,
+                        playerTiles = mapOf(PLAYER to PlayerTile(1)),
+                    ),
+                ),
+            )
+            state.first { it is EntityState.Data }
+            val previous = (state.value as EntityState.Data).value
+
+            socket.reconnect(2L)
+            socket.awaitWatchRequest(2)
+            socket.emit(
+                SessionWatchStarted(
+                    session = session().copy(
+                        players = emptyList(),
+                        state = SessionStateDto.Finished(
+                            gameId = GameId("game"),
+                            createdAt = Instant.fromEpochMilliseconds(0),
+                            startedAt = now,
+                            finishedAt = now,
+                            finishReason = GameFinishReasonDto.Terminated,
+                            winningPlayerId = null,
+                            rematchAcceptedPlayerIds = emptyList(),
+                        ),
+                    ),
+                    gameState = gameState(cells = listOf(SessionMoveDto(PLAYER, 0, 0))),
+                ),
+            )
+            socket.awaitUnwatchRequest()
+
+            val finalSession = assertIs<EntityState.Data<Session>>(state.value).value
+            assertIs<SessionState.Detailed.Finished>(finalSession.state)
+            assertEquals(previous.players.map { it.id }, finalSession.players.map { it.id })
+            assertEquals(previous.players.map { it.color }, finalSession.players.map { it.color })
+            assertTrue(finalSession.players.all { it.connectionStatus == SessionPlayerConnectionStatus.Disconnected })
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `invalid terminal reconnect preserves the pending draw message`() = runTest {
+        val (client, socket) = createClient()
+        try {
+            val state = client.sessionRepository.observeSession(SESSION)
+            backgroundScope.launch { state.collect {} }
+            runCurrent()
+            socket.emit(Initialized)
+            socket.awaitWatchRequest()
+
+            val now = Instant.fromEpochMilliseconds(1)
+            socket.emit(
+                SessionWatchStarted(
+                    session = session().copy(
+                        state = SessionStateDto.InGame(
+                            gameId = GameId("game"),
+                            createdAt = Instant.fromEpochMilliseconds(0),
+                            startedAt = now,
+                            drawRequesterPlayerId = PLAYER,
+                            drawRequestAvailableAfterTurn = 0,
+                        ),
+                    ),
+                    gameState = gameState(
+                        cells = listOf(SessionMoveDto(PLAYER, 0, 0)),
+                        currentTurnPlayerId = PLAYER,
+                    ),
+                ),
+            )
+            state.first { it is EntityState.Data }
+
+            socket.reconnect(2L)
+            socket.awaitWatchRequest(2)
+            socket.emit(
+                SessionWatchStarted(
+                    session = session().copy(
+                        players = emptyList(),
+                        state = SessionStateDto.Finished(
+                            gameId = GameId("game"),
+                            createdAt = Instant.fromEpochMilliseconds(0),
+                            startedAt = now,
+                            finishedAt = now,
+                            finishReason = GameFinishReasonDto.Terminated,
+                            winningPlayerId = null,
+                            rematchAcceptedPlayerIds = emptyList(),
+                        ),
+                    ),
+                    gameState = gameState(cells = listOf(SessionMoveDto(PlayerId("missing"), 0, 0))),
+                ),
+            )
+            socket.awaitUnwatchRequest()
+
+            val finalSession = assertIs<EntityState.Data<Session>>(state.value).value
+            assertIs<SessionState.Detailed.InGame>(finalSession.state)
+            val message = assertIs<SessionChatMessage.System>(finalSession.chat?.messages?.single())
+            val offer = assertIs<SessionChatSystemEvent.DrawOffer>(message.event)
+            assertEquals(SessionChatDrawOfferStatus.Pending, offer.status)
+        } finally {
+            client.close()
+        }
+    }
+
     private fun createClient(): Pair<HdsApiClient, FakeConnection> {
         val connection = FakeConnection()
         val client = HdsApiClient(
@@ -212,6 +403,7 @@ class HdsSessionObservationBehaviorTest {
         cells: List<SessionMoveDto> = emptyList(),
         currentTurnPlayerId: PlayerId? = null,
         turnCount: Int = 0,
+        playerTiles: Map<PlayerId, PlayerTile>? = null,
     ) = SessionGameStateDto(
         cells = cells,
         currentTurnPlayerId = currentTurnPlayerId,
@@ -219,6 +411,7 @@ class HdsSessionObservationBehaviorTest {
         turnCount = turnCount,
         currentTurnExpiresIn = null,
         playerTimeRemaining = emptyMap(),
+        playerTiles = playerTiles,
     )
 
     private fun tournament() = TournamentMatchSnapshotDto(
@@ -244,6 +437,7 @@ class HdsSessionObservationBehaviorTest {
         override val connected = MutableStateFlow(true)
         override val connectionId = MutableStateFlow(1L)
         val requests = mutableListOf<HdsSocketRequest>()
+        private val watchRequestCount = MutableStateFlow(0)
         private val watchRequested = CompletableDeferred<Unit>()
         private val unwatchRequested = CompletableDeferred<Unit>()
         private val listeners = mutableListOf<suspend (SocketIOEvent<HdsSocketEvent>) -> Unit>()
@@ -251,7 +445,10 @@ class HdsSessionObservationBehaviorTest {
         override fun request(request: HdsSocketRequest, vararg raw: Any) {
             requests += request
             when (request) {
-                is HdsSocketRequest.WatchSession -> watchRequested.complete(Unit)
+                is HdsSocketRequest.WatchSession -> {
+                    watchRequestCount.value++
+                    watchRequested.complete(Unit)
+                }
                 is HdsSocketRequest.UnwatchSession -> unwatchRequested.complete(Unit)
             }
         }
@@ -289,9 +486,18 @@ class HdsSessionObservationBehaviorTest {
             listeners.toList().forEach { it(wrapped) }
         }
 
-        suspend fun awaitWatchRequest() {
+        suspend fun reconnect(generation: Long) {
+            connected.value = false
+            yield()
+            connectionId.value = generation
+            connected.value = true
+            emit(Initialized)
+        }
+
+        suspend fun awaitWatchRequest(count: Int = 1) {
             watchRequested.await()
-            assertTrue(requests.any { it is HdsSocketRequest.WatchSession })
+            watchRequestCount.first { it >= count }
+            assertEquals(count, requests.count { it is HdsSocketRequest.WatchSession })
         }
 
         suspend fun awaitUnwatchRequest() {

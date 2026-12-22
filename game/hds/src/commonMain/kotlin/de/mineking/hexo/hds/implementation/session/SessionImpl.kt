@@ -128,7 +128,9 @@ internal class ObservedLobbySessionImpl(
     override val gameOptions = dto.gameOptions
     override val tournament = dto.tournament?.toModel(client)
 
-    override val state = SessionState.Lobby
+    override val state = object : SessionState.Detailed.Lobby {
+        override val readyPlayers: List<SessionPlayer> = emptyList()
+    }
     override val players = createPlayerList(client, dto.tournament, dto.players)
     override val chat: SessionChat = SessionChatImpl(dto.chat, players, systemMessages)
 }

@@ -12,6 +12,7 @@ import de.mineking.hexo.game.implementation.service.auth.ClientId
 import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.implementation.service.profile.ProfileRepository
 import de.mineking.hexo.game.implementation.service.session.ServerSession
+import de.mineking.hexo.game.implementation.service.session.ServerSessionState
 import de.mineking.hexo.game.implementation.service.session.SessionService
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.GameOptions
@@ -44,6 +45,8 @@ class ServerSessionBehaviorTest {
 
         val secondJoin = secondUser.run { service.joinSession(session.id, socket("second")) }
         assertIs<Result.Success<ServerSession>>(secondJoin)
+        firstUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        secondUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
 
         val spectatorWatch = spectator.run { session.observe(socket("spectator")) }
         assertIs<Result.Success<Unit>>(spectatorWatch)
@@ -60,6 +63,29 @@ class ServerSessionBehaviorTest {
     }
 
     @Test
+    fun `joining after a lobby seat is vacated reuses the vacant color`() = runTest {
+        val service = createService(backgroundScope)
+        val departingUser = anonymousUser("departing")
+        val remainingUser = anonymousUser("remaining")
+        val joiningUser = anonymousUser("joining")
+        val session = createSession(service, departingUser)
+        assertIs<Result.Success<ServerSession>>(
+            remainingUser.run { service.joinSession(session.id, socket("remaining")) },
+        )
+
+        departingUser.run { session.disconnect(initialSocket(departingUser)) }
+        val result = joiningUser.run { service.joinSession(session.id, socket("joining")) }
+
+        assertIs<Result.Success<ServerSession>>(result)
+        remainingUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        joiningUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        val snapshot = joiningUser.run { session.toDto() }
+        assertIs<SessionStateDto.InGame>(snapshot.state)
+        assertEquals(2, snapshot.players.size)
+        assertEquals(2, snapshot.players.map { it.color }.distinct().size)
+    }
+
+    @Test
     @OptIn(ExperimentalCoroutinesApi::class)
     fun `reconnecting before disconnect expiry keeps the game active`() = runTest {
         val service = createService(backgroundScope)
@@ -68,6 +94,8 @@ class ServerSessionBehaviorTest {
         val session = createSession(service, firstUser)
         val secondJoin = secondUser.run { service.joinSession(session.id, socket("second")) }
         assertIs<Result.Success<ServerSession>>(secondJoin)
+        firstUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        secondUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
 
         firstUser.run { session.disconnect(initialSocket(firstUser)) }
         val orphanedPlayer = firstUser.run { session.toDto() }.players
@@ -95,6 +123,8 @@ class ServerSessionBehaviorTest {
         val session = createSession(service, disconnectedUser)
         val connectedJoin = connectedUser.run { service.joinSession(session.id, socket("connected")) }
         assertIs<Result.Success<ServerSession>>(connectedJoin)
+        disconnectedUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        connectedUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
 
         disconnectedUser.run { session.disconnect(initialSocket(disconnectedUser)) }
         advanceTimeBy(1.minutes)
@@ -145,6 +175,38 @@ class ServerSessionBehaviorTest {
         assertEquals(SessionChatParticipantTypeDto.Spectator, closed.chat.participants.single().type)
         assertEquals(1, closed.chat.messages.size)
         assertIs<Result.Error<*>>(service.getSession(session.id))
+    }
+
+    @Test
+    fun `lobby readiness resets when an opponent loses their last connection`() = runTest {
+        val service = createService(backgroundScope)
+        val first = anonymousUser("first")
+        val second = anonymousUser("second")
+        val replacement = anonymousUser("replacement")
+        val session = createSession(service, first)
+        assertIs<Result.Success<ServerSession>>(second.run { service.joinSession(session.id, initialSocket(second)) })
+        val otherTab = socket("second-other-tab")
+        assertIs<Result.Success<Unit>>(second.run { session.observe(otherTab) })
+        val firstId = first.run { session.toDto() }.players.first().id
+        first.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+
+        second.run { session.disconnect(initialSocket(second)) }
+        val stillConnected = first.run { session.toDto() }
+        assertEquals(listOf(firstId), assertIs<SessionStateDto.Lobby>(stillConnected.state).readyPlayerIds)
+
+        second.run { session.disconnect(otherTab) }
+        val disconnected = first.run { session.toDto() }
+        assertTrue(assertIs<SessionStateDto.Lobby>(disconnected.state).readyPlayerIds.isEmpty())
+        assertEquals(listOf(firstId), disconnected.players.map { it.id })
+
+        assertIs<Result.Success<ServerSession>>(replacement.run {
+            service.joinSession(session.id, initialSocket(replacement))
+        })
+        replacement.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        val waiting = first.run { session.toDto() }
+        assertEquals(1, assertIs<SessionStateDto.Lobby>(waiting.state).readyPlayerIds.size)
+        first.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        assertIs<SessionStateDto.InGame>(first.run { session.toDto() }.state)
     }
 
     private suspend fun createSession(service: SessionService, user: User.Anonymous): ServerSession {

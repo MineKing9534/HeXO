@@ -4,9 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import com.varabyte.kobweb.compose.css.role
 import com.varabyte.kobweb.compose.ui.Modifier
 import com.varabyte.kobweb.compose.ui.attrsModifier
 import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
@@ -30,27 +28,13 @@ import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.JoinedSessionState
 import de.mineking.hexo.game.model.session.RatingAdjustment
 import de.mineking.hexo.game.model.session.SessionState
-import de.mineking.hexo.utils.types.Result
-import de.mineking.hexo.web.board.PlayerName
-import de.mineking.hexo.web.board.gamePlayer
 import de.mineking.hexo.web.components.Card
-import de.mineking.hexo.web.components.Color
-import de.mineking.hexo.web.components.EloBadge
-import de.mineking.hexo.web.components.PlayerYouBadge
 import de.mineking.hexo.web.components.SubCard
-import de.mineking.hexo.web.components.SubCardVariant
-import de.mineking.hexo.web.components.solidButtonClasses
 import de.mineking.hexo.web.formatCompact
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
-import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
-import kotlin.time.Duration.Companion.seconds
 
 private val springTransition = listOf(
     "duration-300",
@@ -271,7 +255,7 @@ private fun SessionFinishedOverlayBody(
                     SessionFinishedResultSummary(game, result, outcome)
                 }
 
-                if (rematchState != null) RematchButton(game, rematchState)
+                if (rematchState != null) RematchButton(game, rematchState, viewerPlayerId)
 
                 TournamentSummary(game.tournament, game.players) { player ->
                     player.tournamentMatchWins?.let { if (player == result.winner) it + 1 else it } ?: 0
@@ -282,56 +266,17 @@ private fun SessionFinishedOverlayBody(
 }
 
 @Composable
-private fun RematchButton(game: Game, state: JoinedSessionState.Game.Finished) {
-    val scope = rememberCoroutineScope()
-    var pending by remember(game.id) { mutableStateOf(false) }
-    var accepted by remember(game.id) { mutableStateOf(false) }
-    var error by remember(game.id) { mutableStateOf(false) }
-
-    Div({ classes("flex", "flex-col", "items-center", "gap-2") }) {
-        Button({
-            classes(
-                "w-full", "rounded-xl", "border", "px-4", "py-3", "text-sm", "font-bold", "transition-colors",
-            )
-            solidButtonClasses(Color.Sky, !pending && !accepted)
-            if (pending || accepted) disabled()
-            onClick {
-                if (pending || accepted) return@onClick
-                pending = true
-                error = false
-                scope.launch {
-                    try {
-                        when (withTimeout(15.seconds) { state.acceptRematch() }) {
-                            is Result.Success -> accepted = true
-                            is Result.Error -> error = true
-                        }
-                    } catch (_: TimeoutCancellationException) {
-                        error = true
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        error = true
-                    } finally {
-                        pending = false
-                    }
-                }
-            }
-        }) {
-            Text(when {
-                accepted -> "Rematch accepted · Waiting for opponent"
-                pending -> "Accepting rematch…"
-                else -> "Rematch"
-            })
-        }
-        if (error) {
-            Span({
-                classes("text-xs", "text-rose-300")
-                role("alert")
-            }) {
-                Text("Could not accept the rematch. Please try again.")
-            }
-        }
-    }
+private fun RematchButton(game: Game, state: JoinedSessionState.Game.Finished, viewerPlayerId: PlayerId?) {
+    SessionConfirmationButton(
+        key = game.id,
+        confirmed = state.rematchAcceptedPlayers.any { it.id == viewerPlayerId },
+        label = "Rematch",
+        pendingLabel = "Accepting rematch…",
+        confirmedLabel = "Rematch accepted · Waiting for opponent",
+        errorLabel = "Could not accept the rematch. Please try again.",
+        icon = { LucideCheck(Modifier.ariaHidden().attrsModifier { classes("size-4", "shrink-0") }) },
+        confirm = { state.acceptRematch() },
+    )
 }
 
 @Composable
@@ -348,7 +293,13 @@ private fun SessionFinishedMatchup(
                     Span({ classes("text-xs", "font-bold", "text-slate-600", "uppercase") }) { Text("vs") }
                 }
             }
-            SessionFinishedPlayerCard(player, game, result, player in rematchAcceptedPlayers, player.id == viewerPlayerId)
+            SessionPlayerCard(
+                player = player,
+                isYou = player.id == viewerPlayerId,
+                readyLabel = if (rematchAcceptedPlayers.any { it.id == player.id }) "Ready for rematch" else null,
+                winner = player == result.winner,
+                eloAdjustment = if (game.options.rated) player.eloAdjustment(result.winner) else null,
+            )
         }
     }
 }
@@ -374,60 +325,6 @@ private fun SessionFinishedResultSummary(game: Game, result: GameResult, outcome
         }
         SessionMetric("Duration") { Text(result.duration.formatCompact()) }
         SessionMetric("Moves played") { Text(game.moveCount.toString()) }
-    }
-}
-
-@Composable
-private fun SessionFinishedPlayerCard(
-    player: Player,
-    game: Game,
-    result: GameResult,
-    rematchAccepted: Boolean,
-    isYou: Boolean,
-) {
-    val winner = result.winner
-
-    SubCard({
-        classes(
-            "relative", "flex", "h-32", "w-full", "min-w-0", "items-center", "justify-center", "overflow-hidden",
-            "rounded-xl", "px-6", "py-4", "text-center", "transition",
-        )
-    }, if (winner == player) SubCardVariant.Highlighted else SubCardVariant.Deep) {
-        if (rematchAccepted) {
-            Span({
-                classes(
-                    "absolute", "right-3", "top-3", "inline-flex", "items-center", "gap-1.5",
-                    "text-xs", "font-medium", "text-sky-300",
-                )
-                attr("aria-label", "Ready for rematch")
-            }) {
-                LucideCheck(Modifier.ariaHidden().attrsModifier { classes("size-3.5") })
-                Text("Ready")
-            }
-        }
-        SessionFinishedPlayerHeader(result, player, game.options.rated, isYou)
-    }
-}
-
-@Composable
-private fun SessionFinishedPlayerHeader(result: GameResult, player: Player, rated: Boolean, isYou: Boolean) {
-    val eloAdjustment = if (rated) player.eloAdjustment(result.winner) else null
-
-    Div({ classes("flex", "flex-col", "items-center", "justify-center", "gap-2") }) {
-        SessionPlayerIcon(player, "size-14")
-
-        Div({ classes("flex", "min-w-0", "max-w-full", "flex-col", "items-center", "justify-center", "gap-1") }) {
-            Div({ classes("flex", "min-w-0", "max-w-full", "items-center", "justify-center", "gap-1.5") }) {
-                PlayerName(player.gamePlayer) {
-                    when {
-                        player == result.winner -> classes("text-emerald-200")
-                        else -> classes("text-slate-100")
-                    }
-                }
-                if (isYou) PlayerYouBadge()
-            }
-            player.elo?.let { EloBadge(it, eloAdjustment) }
-        }
     }
 }
 
