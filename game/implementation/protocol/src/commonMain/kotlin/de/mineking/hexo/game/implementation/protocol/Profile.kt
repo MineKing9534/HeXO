@@ -35,8 +35,15 @@ data class ProfileDto(
 @Serializable
 data class ProfileStatisticsDto(
     override val totalGames: ProfileGameStatisticsDto,
-    override val ratedGames: ProfileGameStatisticsWithStreakDto,
 ) : ProfileStatistics {
+    @Transient
+    override val ratedGames = object : ProfileGameStatisticsWithStreak {
+        override val currentWinStreak = 0
+        override val longestWinStreak = 0
+        override val total = 0
+        override val won = 0
+    }
+
     @Transient
     override val rating: ProfileRatingHistory = DummyRatingHistory()
 }
@@ -54,11 +61,3 @@ data class ProfileGameStatisticsDto(
     override val total: Int,
     override val won: Int,
 ) : ProfileGameStatistics
-
-@Serializable
-data class ProfileGameStatisticsWithStreakDto(
-    override val total: Int,
-    override val won: Int,
-    override val currentWinStreak: Int,
-    override val longestWinStreak: Int,
-) : ProfileGameStatisticsWithStreak

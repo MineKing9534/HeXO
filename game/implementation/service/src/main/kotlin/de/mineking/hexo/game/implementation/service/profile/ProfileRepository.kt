@@ -5,7 +5,6 @@ import de.mineking.hexo.database.select
 import de.mineking.hexo.database.throwOnDatabaseError
 import de.mineking.hexo.game.implementation.protocol.ProfileDto
 import de.mineking.hexo.game.implementation.protocol.ProfileGameStatisticsDto
-import de.mineking.hexo.game.implementation.protocol.ProfileGameStatisticsWithStreakDto
 import de.mineking.hexo.game.implementation.protocol.ProfileStatisticsDto
 import de.mineking.hexo.game.implementation.service.auth.PrincipalTable
 import de.mineking.hexo.game.model.profile.ProfileId
@@ -33,12 +32,6 @@ class ProfileRepository(private val database: DatabaseManager) {
         totalGames = ProfileGameStatisticsDto(
             total = this[ProfileStatisticsTable.totalGames],
             won = this[ProfileStatisticsTable.totalGamesWon],
-        ),
-        ratedGames = ProfileGameStatisticsWithStreakDto(
-            total = this[ProfileStatisticsTable.ratedGames],
-            won = this[ProfileStatisticsTable.ratedGamesWon],
-            currentWinStreak = this[ProfileStatisticsTable.ratedCurrentWinStreak],
-            longestWinStreak = this[ProfileStatisticsTable.ratedLongestWinStreak],
         ),
     )
 

@@ -140,17 +140,6 @@ fun ProfileGameStatistics(
     override val won = won
 }
 
-@Suppress("FunctionNaming")
-fun ProfileGameStatisticsWithStreak(
-    total: Int,
-    won: Int,
-    currentWinStreak: Int,
-    longestWinStreak: Int,
-): ProfileGameStatisticsWithStreak = object : ProfileGameStatisticsWithStreak, ProfileGameStatistics by ProfileGameStatistics(total, won) {
-    override val currentWinStreak = currentWinStreak
-    override val longestWinStreak = longestWinStreak
-}
-
 interface ProfileRatingHistory {
     val current: ProfileRating
     val highest: ProfileRatingHistoryPoint
