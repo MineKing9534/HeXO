@@ -5,8 +5,8 @@ import com.varabyte.kobweb.core.Page
 import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
-import de.mineking.hexo.web.components.BackLink
-import de.mineking.hexo.web.components.NotFoundCard
+import de.mineking.hexo.web.components.cards.NotFoundCard
+import de.mineking.hexo.web.components.navigation.BackLink
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 

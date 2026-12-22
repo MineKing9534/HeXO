@@ -28,11 +28,11 @@ import de.mineking.hexo.game.model.session.isConnected
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.web.components.Badge
 import de.mineking.hexo.web.components.BadgeSize
-import de.mineking.hexo.web.components.Card
 import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.GameTypeBadge
-import de.mineking.hexo.web.components.SubCard
-import de.mineking.hexo.web.components.SubCardVariant
+import de.mineking.hexo.web.components.cards.Card
+import de.mineking.hexo.web.components.cards.SubCard
+import de.mineking.hexo.web.components.cards.SubCardVariant
 import de.mineking.hexo.web.components.solidButtonClasses
 import de.mineking.hexo.web.format
 import kotlinx.coroutines.currentCoroutineContext

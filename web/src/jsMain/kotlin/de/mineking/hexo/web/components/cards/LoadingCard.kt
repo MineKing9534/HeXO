@@ -1,6 +1,8 @@
-package de.mineking.hexo.web.components
+package de.mineking.hexo.web.components.cards
 
 import androidx.compose.runtime.Composable
+import de.mineking.hexo.web.components.LoadingIndicator
+import de.mineking.hexo.web.components.LoadingIndicatorSize
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span

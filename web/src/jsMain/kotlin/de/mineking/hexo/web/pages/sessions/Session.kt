@@ -29,11 +29,11 @@ import de.mineking.hexo.web.board.GameBoardViewManager
 import de.mineking.hexo.web.board.JoinedGameBoardPane
 import de.mineking.hexo.web.board.JoinedGameController
 import de.mineking.hexo.web.board.rememberGameBoardViewManager
-import de.mineking.hexo.web.components.BackLink
-import de.mineking.hexo.web.components.EmptyStateCard
-import de.mineking.hexo.web.components.LoadingCard
-import de.mineking.hexo.web.components.NotFoundCard
-import de.mineking.hexo.web.components.TechnicalErrorCard
+import de.mineking.hexo.web.components.cards.EmptyStateCard
+import de.mineking.hexo.web.components.cards.LoadingCard
+import de.mineking.hexo.web.components.cards.NotFoundCard
+import de.mineking.hexo.web.components.cards.TechnicalErrorCard
+import de.mineking.hexo.web.components.navigation.BackLink
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.pages.games.GameHistory

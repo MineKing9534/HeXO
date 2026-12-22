@@ -28,8 +28,8 @@ import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.JoinedSessionState
 import de.mineking.hexo.game.model.session.RatingAdjustment
 import de.mineking.hexo.game.model.session.SessionState
-import de.mineking.hexo.web.components.Card
-import de.mineking.hexo.web.components.SubCard
+import de.mineking.hexo.web.components.cards.Card
+import de.mineking.hexo.web.components.cards.SubCard
 import de.mineking.hexo.web.formatCompact
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div

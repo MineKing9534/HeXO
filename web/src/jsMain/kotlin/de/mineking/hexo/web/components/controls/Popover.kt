@@ -1,6 +1,6 @@
 @file:Suppress("MatchingDeclarationName")
 
-package de.mineking.hexo.web.components
+package de.mineking.hexo.web.components.controls
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -32,6 +32,8 @@ fun Popover(
     boundarySelector: String? = null,
     attrs: AttrBuilderContext<HTMLDivElement>? = null,
     popoverAttrs: AttrBuilderContext<HTMLDivElement>? = null,
+    initialFocusSelector: String? = null,
+    autoDismiss: Boolean = true,
     trigger: @Composable (open: Boolean, toggle: () -> Unit) -> Unit,
     content: @Composable (close: () -> Unit) -> Unit,
 ) {
@@ -65,11 +67,23 @@ fun Popover(
                         document.body!!.appendChild(element)
                         val position = { positionPopover(element, anchor, placement, alignment, boundarySelector) }
                         val disposePositioning = observePopoverPosition(element, anchor, boundarySelector, position)
-                        val disposeDismissal = registerPopoverDismissal(element, anchor) { open = false }
+                        val disposeDismissal = if (autoDismiss) {
+                            registerPopoverDismissal(element, anchor) { open = false }
+                        } else {
+                            {}
+                        }
                         reposition = position
                         position()
-                        element.focus()
+                        val focusFrame = initialFocusSelector?.let { selector ->
+                            window.requestAnimationFrame {
+                                if (element.isConnected) {
+                                    (element.querySelector(selector) as? HTMLElement ?: element).focus()
+                                }
+                            }
+                        }
+                        if (initialFocusSelector == null) element.focus()
                         onDispose {
+                            focusFrame?.let { window.cancelAnimationFrame(it) }
                             disposeDismissal()
                             disposePositioning()
                             reposition = null

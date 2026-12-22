@@ -4,7 +4,6 @@ import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.profile.ProfileNotFoundError
 import de.mineking.hexo.game.model.profile.ProfileQueryError
 import de.mineking.hexo.utils.coroutines.awaitFirstSuccess
-import de.mineking.hexo.utils.coroutines.mergeQueryResults
 import de.mineking.hexo.utils.types.EntityRepository
 import de.mineking.hexo.utils.types.IError
 import de.mineking.hexo.utils.types.QueryResult
@@ -53,13 +52,8 @@ operator fun FinishedGameRepository.plus(other: FinishedGameRepository) = object
         { other.getGame(id) },
     )
 
-    override suspend fun getGlobalHistory(selector: FinishedGameSelector): QueryResult<FinishedGameSnapshot> {
-        return mergeQueryResults(
-            selector = selector,
-            first = { this@plus.getGlobalHistory(it) },
-            second = { other.getGlobalHistory(it) },
-        )
-    }
+    override suspend fun getGlobalHistory(selector: FinishedGameSelector) =
+        this@plus.getGlobalHistory(selector)
 
     override suspend fun getProfileHistory(profile: ProfileId, selector: FinishedGameSelector) = awaitFirstSuccess(
         { this@plus.getProfileHistory(profile, selector) },

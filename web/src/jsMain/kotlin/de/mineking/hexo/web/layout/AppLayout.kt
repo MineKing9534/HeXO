@@ -23,11 +23,11 @@ import com.varabyte.kobweb.navigation.BasePath
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronRight
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideSettings
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideWifi
-import de.mineking.hexo.web.components.Anchor
-import de.mineking.hexo.web.components.Dialog
-import de.mineking.hexo.web.components.DropdownMenu
 import de.mineking.hexo.web.components.LoadingIndicator
 import de.mineking.hexo.web.components.LoadingIndicatorSize
+import de.mineking.hexo.web.components.controls.Dialog
+import de.mineking.hexo.web.components.navigation.Anchor
+import de.mineking.hexo.web.components.navigation.DropdownMenu
 import de.mineking.hexo.web.icons.GitHubIcon
 import de.mineking.hexo.web.map
 import de.mineking.hexo.web.pages.watchparty.WatchPartyHostOptions

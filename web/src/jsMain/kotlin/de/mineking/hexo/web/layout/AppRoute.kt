@@ -1,12 +1,14 @@
 package de.mineking.hexo.web.layout
 
 import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.watchparty.model.WatchPartyId
 
 enum class NavBarEntry(val label: String, val route: AppRoute) {
     Sessions("Sessions", AppRoute.SessionList),
     History("Match History", AppRoute.FinishedGameList),
+    Profiles("Profiles", AppRoute.Profiles),
     Sandbox("Sandbox", AppRoute.Sandbox),
     WatchParty("Watch Party", AppRoute.WatchPartyHome),
 }
@@ -33,6 +35,16 @@ sealed interface AppRoute {
     data class FinishedGame(val id: GameId) : AppRoute {
         override val href = "/games/${id.value}"
         override val navBarEntry get() = NavBarEntry.History
+    }
+
+    data object Profiles : AppRoute {
+        override val href = "/profiles"
+        override val navBarEntry get() = NavBarEntry.Profiles
+    }
+
+    data class Profile(val id: ProfileId) : AppRoute {
+        override val href = "/profiles/${id.value}"
+        override val navBarEntry get() = NavBarEntry.Profiles
     }
 
     data object Sandbox : AppRoute {

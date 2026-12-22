@@ -1,6 +1,7 @@
 package de.mineking.hexo.hds.implementation.profile
 
 import de.mineking.hexo.discord.core.DiscordUserId
+import de.mineking.hexo.game.model.DataProvider
 import de.mineking.hexo.game.model.game.FinishedGameSelector
 import de.mineking.hexo.game.model.profile.Profile
 import de.mineking.hexo.game.model.profile.ProfileStatistics
@@ -14,6 +15,7 @@ internal class ProfileImpl(
     private val dto: ProfileDto,
 ) : Profile {
     override val id = dto.id
+    override val provider = DataProvider.HDS
     override val url = client.profileRepository.urlOf(id)
     override val discordId = dto.discordId.toLongOrNull()?.let { DiscordUserId(it) }
     override val displayName = dto.username

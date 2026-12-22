@@ -6,6 +6,7 @@ import de.mineking.hexo.game.implementation.protocol.FinishedGameDto
 import de.mineking.hexo.game.implementation.protocol.FinishedGamePlayerDto
 import de.mineking.hexo.game.implementation.protocol.FinishedGameSnapshotDto
 import de.mineking.hexo.game.implementation.protocol.toSnapshot
+import de.mineking.hexo.game.model.DataProvider
 import de.mineking.hexo.game.model.game.FinishedGame
 import de.mineking.hexo.game.model.game.FinishedGameMove
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
@@ -22,6 +23,7 @@ internal open class FinishedGameSnapshotImpl(
     protected fun getPlayerById(id: PlayerId) = players.first { it.id == id }
 
     override val id = dto.id
+    override val provider = DataProvider.HMD
     override val session = SessionReference(client.sessionRepository, dto.sessionId)
     override val url = client.finishedGameRepository.urlOf(id)
     override val startedAt = dto.startedAt

@@ -27,11 +27,11 @@ import de.mineking.hexo.board.render.image.BoardRenderingHook
 import de.mineking.hexo.board.take
 import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.GameMove
-import de.mineking.hexo.web.components.ActionButton
-import de.mineking.hexo.web.components.ButtonSize
-import de.mineking.hexo.web.components.ButtonStyle
 import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.LoadingIndicator
+import de.mineking.hexo.web.components.controls.ActionButton
+import de.mineking.hexo.web.components.controls.ButtonSize
+import de.mineking.hexo.web.components.controls.ButtonStyle
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.rememberAppLayout
 import de.mineking.hexo.web.rememberTheme

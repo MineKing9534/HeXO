@@ -9,12 +9,12 @@ import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
 import com.varabyte.kobweb.core.isExporting
 import de.mineking.hexo.discord.oauth2.model.OAuth2Flow
-import de.mineking.hexo.web.components.CardHeader
 import de.mineking.hexo.web.components.LoadingIndicator
 import de.mineking.hexo.web.components.LoadingIndicatorSize
-import de.mineking.hexo.web.components.StatusCard
-import de.mineking.hexo.web.components.SubCard
-import de.mineking.hexo.web.components.SubCardVariant
+import de.mineking.hexo.web.components.cards.CardHeader
+import de.mineking.hexo.web.components.cards.StatusCard
+import de.mineking.hexo.web.components.cards.SubCard
+import de.mineking.hexo.web.components.cards.SubCardVariant
 import de.mineking.hexo.web.icons.DiscordIcon
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.rememberDiscordOAuth2Client

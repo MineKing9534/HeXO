@@ -2,6 +2,7 @@ package de.mineking.hexo.game.implementation.client.profile
 
 import de.mineking.hexo.game.implementation.client.HmdApiClient
 import de.mineking.hexo.game.implementation.protocol.ProfileDto
+import de.mineking.hexo.game.model.DataProvider
 import de.mineking.hexo.game.model.game.FinishedGameSelector
 import de.mineking.hexo.game.model.profile.Profile
 import de.mineking.hexo.game.model.profile.ProfileStatistics
@@ -14,6 +15,7 @@ internal class ProfileImpl(
     private val dto: ProfileDto,
 ) : Profile {
     override val id = dto.id
+    override val provider = DataProvider.HMD
     override val discordId = dto.discordId
     override val url = client.profileRepository.urlOf(id)
     override val displayName = dto.displayName

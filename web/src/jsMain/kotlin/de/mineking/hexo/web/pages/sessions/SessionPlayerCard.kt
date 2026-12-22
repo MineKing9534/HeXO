@@ -10,8 +10,10 @@ import de.mineking.hexo.web.board.PlayerName
 import de.mineking.hexo.web.board.gamePlayer
 import de.mineking.hexo.web.components.EloBadge
 import de.mineking.hexo.web.components.PlayerYouBadge
-import de.mineking.hexo.web.components.SubCard
-import de.mineking.hexo.web.components.SubCardVariant
+import de.mineking.hexo.web.components.cards.SubCard
+import de.mineking.hexo.web.components.cards.SubCardVariant
+import de.mineking.hexo.web.components.navigation.Anchor
+import de.mineking.hexo.web.layout.AppRoute
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
@@ -55,12 +57,30 @@ private fun SessionPlayerCardDetails(player: Player, isYou: Boolean, winner: Boo
     Div({ classes("flex", "min-w-0", "max-w-full", "flex-col", "items-center", "justify-center", "gap-1") }) {
         Div({ classes("flex", "min-w-0", "max-w-full", "items-center", "justify-center", "gap-1.5") }) {
             if (showColor) {
-                PlayerName(player.gamePlayer) {
-                    classes("min-w-0", "max-w-full", if (winner) "text-emerald-200" else "text-slate-100")
+                val profileId = player.profile.reference?.id
+                if (profileId != null) {
+                    Anchor(AppRoute.Profile(profileId), {
+                        classes("min-w-0", "max-w-full", "hover:underline")
+                    }) {
+                        PlayerName(player.gamePlayer) {
+                            classes(if (winner) "text-emerald-200" else "text-slate-100")
+                        }
+                    }
+                } else {
+                    PlayerName(player.gamePlayer) {
+                        classes("min-w-0", "max-w-full", if (winner) "text-emerald-200" else "text-slate-100")
+                    }
                 }
             } else {
-                Span({ classes("min-w-0", "max-w-52", "truncate", "text-slate-100") }) {
-                    Text(player.profile.displayName)
+                val profileId = player.profile.reference?.id
+                if (profileId != null) {
+                    Anchor(AppRoute.Profile(profileId), {
+                        classes("min-w-0", "max-w-52", "truncate", "text-slate-100", "hover:underline")
+                    }) { Text(player.profile.displayName) }
+                } else {
+                    Span({ classes("min-w-0", "max-w-52", "truncate", "text-slate-100") }) {
+                        Text(player.profile.displayName)
+                    }
                 }
             }
             if (isYou) PlayerYouBadge()

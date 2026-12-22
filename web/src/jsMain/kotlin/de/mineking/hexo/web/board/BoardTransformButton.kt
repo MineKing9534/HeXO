@@ -20,9 +20,9 @@ import de.mineking.hexo.board.CoordinateTransform
 import de.mineking.hexo.board.Direction
 import de.mineking.hexo.board.plus
 import de.mineking.hexo.board.render.compose.BoardViewport
-import de.mineking.hexo.web.components.Popover
-import de.mineking.hexo.web.components.PopoverAlignment
-import de.mineking.hexo.web.components.PopoverPlacement
+import de.mineking.hexo.web.components.controls.Popover
+import de.mineking.hexo.web.components.controls.PopoverAlignment
+import de.mineking.hexo.web.components.controls.PopoverPlacement
 import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div

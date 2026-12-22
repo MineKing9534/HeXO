@@ -22,12 +22,12 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideCheck
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideTriangleAlert
 import de.mineking.hexo.discord.oauth2.model.OAuth2CallbackResponse
 import de.mineking.hexo.discord.oauth2.model.OAuth2Flow
-import de.mineking.hexo.web.components.CardHeader
 import de.mineking.hexo.web.components.LoadingIndicator
 import de.mineking.hexo.web.components.LoadingIndicatorSize
-import de.mineking.hexo.web.components.StatusCard
-import de.mineking.hexo.web.components.SubCard
-import de.mineking.hexo.web.components.SubCardVariant
+import de.mineking.hexo.web.components.cards.CardHeader
+import de.mineking.hexo.web.components.cards.StatusCard
+import de.mineking.hexo.web.components.cards.SubCard
+import de.mineking.hexo.web.components.cards.SubCardVariant
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.rememberAuthenticationController
 import de.mineking.hexo.web.rememberDiscordOAuth2Client

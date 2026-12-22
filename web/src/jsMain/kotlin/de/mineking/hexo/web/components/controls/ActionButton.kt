@@ -1,10 +1,14 @@
 @file:Suppress("MatchingDeclarationName")
 
-package de.mineking.hexo.web.components
+package de.mineking.hexo.web.components.controls
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import de.mineking.hexo.web.components.Color
+import de.mineking.hexo.web.components.Tooltip
+import de.mineking.hexo.web.components.colorButtonClasses
+import de.mineking.hexo.web.components.solidButtonClasses
 import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.dom.AttrBuilderContext
 import org.jetbrains.compose.web.dom.Button

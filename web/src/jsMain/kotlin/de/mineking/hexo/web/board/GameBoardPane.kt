@@ -33,8 +33,8 @@ import de.mineking.hexo.game.model.game.playerWithColor
 import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.tournament.requiredWins
 import de.mineking.hexo.web.components.PlayerYouBadge
-import de.mineking.hexo.web.components.Slider
 import de.mineking.hexo.web.components.Tooltip
+import de.mineking.hexo.web.components.controls.Slider
 import de.mineking.hexo.web.css
 import de.mineking.hexo.web.layout.rememberAppLayout
 import de.mineking.hexo.web.pages.sessions.SessionPlayerIcon

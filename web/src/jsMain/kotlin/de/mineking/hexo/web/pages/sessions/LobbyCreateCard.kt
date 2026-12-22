@@ -21,11 +21,12 @@ import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.session.MutableSessionRepository
 import de.mineking.hexo.utils.types.EntityState
-import de.mineking.hexo.web.components.Card
-import de.mineking.hexo.web.components.CardHeader
 import de.mineking.hexo.web.components.Color
-import de.mineking.hexo.web.components.TextInput
+import de.mineking.hexo.web.components.cards.Card
 import de.mineking.hexo.web.components.colorButtonClasses
+import de.mineking.hexo.web.components.controls.TextInput
+import de.mineking.hexo.web.components.navigation.PageHero
+import de.mineking.hexo.web.components.navigation.PageHeroAccent
 import de.mineking.hexo.web.components.solidButtonClasses
 import de.mineking.hexo.web.layout.AppRoute
 import kotlinx.coroutines.flow.first
@@ -50,26 +51,30 @@ internal fun LobbyCreateCard(sessionRepository: MutableSessionRepository?) {
     var timeSettings by remember { mutableStateOf(LobbyTimeSettings()) }
     val options = LobbyGameOptions(visibility, timeSettings.timeControl)
 
-    Card({
-        classes("w-full", "max-w-5xl", "mx-auto", "overflow-hidden", "border-slate-700", "bg-slate-900/95")
-    }) {
-        Div({ classes("flex", "flex-col", "gap-4", "p-4") }) {
-            CardHeader(
-                title = "Create a lobby",
-                supportingText = "Set up a game for others to join.",
-                iconAttrs = { classes("border-emerald-400/25", "bg-emerald-400/10", "text-emerald-300") },
-            ) {
-                LucideSparkles(Modifier.ariaHidden().attrsModifier { classes("size-4") })
-            }
+    Div({ classes("flex", "min-w-0", "flex-col", "gap-5") }) {
+        PageHero(
+            eyebrow = "Start playing",
+            title = "Create a lobby",
+            description = "Choose your game settings and open a session for others to join.",
+            accent = PageHeroAccent.Emerald,
+            compact = true,
+        ) {
+            LucideSparkles(Modifier.ariaHidden().attrsModifier { classes("size-6") })
+        }
 
-            LobbyVisibilityOptions(visibility) { visibility = it }
-            LobbyTimeControlOptions(timeSettings.mode) { timeSettings = timeSettings.copy(mode = it) }
-            Div({
-                classes("h-36", "rounded-xl", "border", "border-slate-700/70", "bg-slate-950/40", "p-2", "sm:h-20")
-            }) {
-                LobbyTimeControlSettings(timeSettings) { timeSettings = it }
+        Card({
+            classes("w-full", "overflow-hidden", "border-slate-700", "bg-slate-900/95")
+        }) {
+            Div({ classes("flex", "flex-col", "gap-4", "p-4") }) {
+                LobbyVisibilityOptions(visibility) { visibility = it }
+                LobbyTimeControlOptions(timeSettings.mode) { timeSettings = timeSettings.copy(mode = it) }
+                Div({
+                    classes("h-36", "rounded-xl", "border", "border-slate-700/70", "bg-slate-950/40", "p-2", "sm:h-20")
+                }) {
+                    LobbyTimeControlSettings(timeSettings) { timeSettings = it }
+                }
+                CreateLobbyAction(sessionRepository, options)
             }
-            CreateLobbyAction(sessionRepository, options)
         }
     }
 }

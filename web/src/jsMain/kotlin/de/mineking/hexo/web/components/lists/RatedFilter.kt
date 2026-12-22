@@ -1,4 +1,4 @@
-package de.mineking.hexo.web.components
+package de.mineking.hexo.web.components.lists
 
 import androidx.compose.runtime.Composable
 import org.jetbrains.compose.web.attributes.disabled

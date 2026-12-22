@@ -27,6 +27,7 @@ kobweb {
         }
         export {
             addExtraRoute("/games/export", exportPath = "games/dynamic.html")
+            addExtraRoute("/profiles/export", exportPath = "profiles/dynamic.html")
             addExtraRoute("/sessions/export", exportPath = "sessions/dynamic.html")
             addExtraRoute("/watchparty/export", exportPath = "watchparty/dynamic.html")
         }

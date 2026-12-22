@@ -36,10 +36,10 @@ import de.mineking.hexo.web.audio.SoundEffect
 import de.mineking.hexo.web.board.AnalyzerTurn
 import de.mineking.hexo.web.board.SandboxBoardViewManager
 import de.mineking.hexo.web.board.rememberSandboxBoardViewManager
-import de.mineking.hexo.web.components.ActionButton
-import de.mineking.hexo.web.components.ButtonSize
 import de.mineking.hexo.web.components.Color
-import de.mineking.hexo.web.components.Dialog
+import de.mineking.hexo.web.components.controls.ActionButton
+import de.mineking.hexo.web.components.controls.ButtonSize
+import de.mineking.hexo.web.components.controls.Dialog
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.layout.PageStyle

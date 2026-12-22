@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.model.profile
 
 import de.mineking.hexo.discord.core.DiscordUserId
+import de.mineking.hexo.game.model.DataProvider
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.FinishedGameSelector
 import de.mineking.hexo.game.model.game.FinishedGameSnapshot
@@ -91,6 +92,7 @@ fun ProfileSnapshot(
 interface Profile : Entity<ProfileId>, ProfileSnapshot.Identified {
     override val id: ProfileId
     override val url: String
+    val provider: DataProvider? get() = null
     val registeredAt: Instant
 
     override val reference get() = object : ProfileReference {
