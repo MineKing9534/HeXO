@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.model.session
 
 import de.mineking.hexo.game.model.PlayerClock
+import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameResult
@@ -35,6 +36,10 @@ sealed interface SessionState {
     sealed interface Game : Detailed
 
     sealed interface Detailed : SessionState {
+        interface Closed : SessionState.Closed, Detailed {
+            val games: List<FinishedGameSnapshot>
+        }
+
         interface Lobby : SessionState.Lobby, Detailed {
             val readyPlayers: List<SessionPlayer>
         }
@@ -68,6 +73,10 @@ sealed interface SessionState {
 
     sealed interface Finished : SessionState {
         companion object : Finished
+    }
+
+    sealed interface Closed : SessionState {
+        companion object : Closed
     }
 }
 
@@ -186,7 +195,7 @@ sealed interface SessionChatSystemEvent {
         val status: SessionChatDrawOfferStatus,
     ) : SessionChatSystemEvent
 
-    data class GameEnded(val result: GameResult) : SessionChatSystemEvent
+    data class GameEnded(val game: FinishedGameSnapshot) : SessionChatSystemEvent
 }
 
 enum class SessionChatDrawOfferStatus {

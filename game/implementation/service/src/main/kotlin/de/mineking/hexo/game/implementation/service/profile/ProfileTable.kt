@@ -8,7 +8,7 @@ import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import org.jetbrains.exposed.v1.datetime.CurrentTimestamp
 import org.jetbrains.exposed.v1.datetime.timestamp
 
-internal object ProfileTable : NanoIdTable<ProfileId>("profiles") {
+internal object ProfileTable : NanoIdTable<ProfileId>("profiles", prefix = "p") {
     override fun NanoId.wrapId() = ProfileId(value)
     override fun ProfileId.unwrapId() = NanoId(value)
 

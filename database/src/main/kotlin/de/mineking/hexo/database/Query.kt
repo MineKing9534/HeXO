@@ -11,7 +11,8 @@ abstract class Query<T> : ExpressionWithColumnType<T>() {
     abstract fun offset(offset: Int?): Query<T>
     abstract fun limit(limit: Int?): Query<T>
 
-    abstract fun order(order: Pair<Expression<*>, SortOrder>?): Query<T>
+    fun order(order: Pair<Expression<*>, SortOrder>?): Query<T> = order(*listOfNotNull(order).toTypedArray())
+    abstract fun order(vararg order: Pair<Expression<*>, SortOrder>): Query<T>
     abstract fun where(filter: Expression<Boolean>?): Query<T>
 
     abstract fun <R> map(type: IColumnType<R & Any>? = null, mapper: (T) -> R): Query<R>

@@ -29,6 +29,7 @@ kotlin-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-co
 kotlin-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlin-coroutines" }
 kotlin-html = { module = "org.jetbrains.kotlinx:kotlinx-html", version = "0.12.0" }
 
+mockk = { module = "io.mockk:mockk", version = "1.14.6" }
 okio = { module = "com.squareup.okio:okio", version = "3.18.2" }
 kandy = { module = "org.jetbrains.kotlinx:kandy-lets-plot", version = "0.8.5" }
 
@@ -77,6 +78,7 @@ dtk-localization = { module = "dev.mineking.discord.toolkit:localization", versi
 
 svg = { module = "dev.jamesyox:svg4k", version = "0.1.0-alpha.3" }
 
+slf4j-api = { module = "org.slf4j:slf4j-api", version = "2.0.19" }
 logging = { module = "io.github.oshai:kotlin-logging", version = "8.0.4" }
 logback = { module = "ch.qos.logback:logback-classic", version = "1.6.1" }
 

@@ -1,11 +1,18 @@
 package de.mineking.hexo.utils.types
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 
+private val logger = KotlinLogging.logger {}
+
+private fun logLoadFailure(cause: Throwable) {
+    logger.error(cause) { "Failed to load entity" }
+}
+
 suspend fun <T, E : IError> MutableStateFlow<EntityState<T, E>>.loadResult(
-    onFailure: (Throwable) -> Unit = {},
+    onFailure: (Throwable) -> Unit = ::logLoadFailure,
     request: suspend () -> Result<T, E>,
 ) {
     value = EntityState.Loading
@@ -14,7 +21,7 @@ suspend fun <T, E : IError> MutableStateFlow<EntityState<T, E>>.loadResult(
 
 @Suppress("TooGenericExceptionCaught")
 suspend fun <T, E : IError> loadResult(
-    onFailure: (Throwable) -> Unit = {},
+    onFailure: (Throwable) -> Unit = ::logLoadFailure,
     request: suspend () -> Result<T, E>,
 ): EntityState<T, E> = try {
     val result = request()
@@ -30,6 +37,6 @@ suspend fun <T, E : IError> loadResult(
 }
 
 suspend fun <T> loadValue(
-    onFailure: (Throwable) -> Unit = {},
+    onFailure: (Throwable) -> Unit = ::logLoadFailure,
     request: suspend () -> T,
 ): EntityState<T, Nothing> = loadResult(onFailure) { Result.Success(request()) }

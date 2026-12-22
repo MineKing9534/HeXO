@@ -9,7 +9,7 @@ import de.mineking.hexo.discord.database.discordUserIdColumn
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.v1.json.json
 
-internal object ThemeDataTable : NanoIdTable<CustomThemeId>("theme_data") {
+internal object ThemeDataTable : NanoIdTable<CustomThemeId>("theme_data", prefix = "t") {
     val owner = discordUserIdColumn("owner_id")
     val name = text("name")
 

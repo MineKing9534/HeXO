@@ -15,7 +15,7 @@ private suspend fun <T> captureRequest(
     parentContext: CoroutineContext,
     operation: suspend () -> T,
 ) = runCatching { operation() }.onFailure { error ->
-    if (error !is Exception) throw error
+    if (error.isFatalRequestFailure()) throw error
     if (error is CancellationException) parentContext.ensureActive()
 }
 

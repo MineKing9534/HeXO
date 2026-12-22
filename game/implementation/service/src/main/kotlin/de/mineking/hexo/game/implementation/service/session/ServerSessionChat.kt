@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.implementation.service.session
 
 import de.mineking.hexo.database.NanoId
+import de.mineking.hexo.game.implementation.protocol.FinishedGameSnapshotDto
 import de.mineking.hexo.game.implementation.protocol.ProfileReferenceDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatDrawOfferStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatDto
@@ -8,7 +9,6 @@ import de.mineking.hexo.game.implementation.protocol.SessionChatMessageDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatSystemEventDto
-import de.mineking.hexo.game.implementation.protocol.types.GameResultDto
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.game.model.session.CannotSendMessageError
@@ -30,7 +30,7 @@ internal class ServerSessionChat(private val clock: Clock) {
 
     context(_: LockContext)
     fun addDrawOffer(playerId: PlayerId, timestamp: Instant): SessionChatMessageId {
-        val id = SessionChatMessageId(NanoId.generate().value)
+        val id = SessionChatMessageId(NanoId.generate("m").value)
         append(SessionChatMessageDto.System(id, timestamp, SessionChatSystemEventDto.DrawOffer(playerId, SessionChatDrawOfferStatusDto.Pending)))
         return id
     }
@@ -44,9 +44,9 @@ internal class ServerSessionChat(private val clock: Clock) {
     }
 
     context(_: LockContext)
-    fun addGameEnded(result: GameResultDto, timestamp: Instant) {
-        val id = SessionChatMessageId(NanoId.generate().value)
-        append(SessionChatMessageDto.System(id, timestamp, SessionChatSystemEventDto.GameEnded(result)))
+    fun addGameEnded(game: FinishedGameSnapshotDto, timestamp: Instant) {
+        val id = SessionChatMessageId(NanoId.generate("m").value)
+        append(SessionChatMessageDto.System(id, timestamp, SessionChatSystemEventDto.GameEnded(game)))
     }
 
     context(_: LockContext)
@@ -89,12 +89,12 @@ internal class ServerSessionChat(private val clock: Clock) {
         if (text.isEmpty() || text.length > SESSION_CHAT_MAX_MESSAGE_LENGTH) return Result.Error(CannotSendMessageError)
 
         val author = SessionChatParticipantDto(
-            id = participants[member]?.id ?: SessionChatParticipantId(NanoId.generate().value),
+            id = participants[member]?.id ?: SessionChatParticipantId(NanoId.generate("c").value),
             type = type,
             profile = ProfileReferenceDto(profile.reference?.id, profile.discordId, profile.displayName, profile.avatarUrl),
         )
         participants[member] = author
-        append(SessionChatMessageDto.Text(SessionChatMessageId(NanoId.generate().value), text, clock.now(), author.id))
+        append(SessionChatMessageDto.Text(SessionChatMessageId(NanoId.generate("m").value), text, clock.now(), author.id))
         return Result.Success(Unit)
     }
 }

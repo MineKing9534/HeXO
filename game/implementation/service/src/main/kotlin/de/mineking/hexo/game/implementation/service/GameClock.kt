@@ -11,7 +11,7 @@ internal class GameClock(
     private val control: TimeControl,
     initialPlayer: CellOwner,
     private val timeSource: TimeSource = TimeSource.Monotonic,
-    private val clock: Clock = Clock.System,
+    private val clock: Clock,
 ) {
     private val remainingByPlayer = when (control) {
         TimeControl.Unlimited -> mutableMapOf()

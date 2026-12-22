@@ -2,6 +2,8 @@ package de.mineking.hexo.game.implementation.service.session
 
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.database.NanoId
+import de.mineking.hexo.game.implementation.protocol.FinishedGamePlayerDto
+import de.mineking.hexo.game.implementation.protocol.FinishedGameSnapshotDto
 import de.mineking.hexo.game.implementation.protocol.GameMoveDto
 import de.mineking.hexo.game.implementation.protocol.GameStateDto
 import de.mineking.hexo.game.implementation.protocol.PlayerClockDto
@@ -12,9 +14,11 @@ import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantTypeD
 import de.mineking.hexo.game.implementation.protocol.SessionDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerConnectionStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
+import de.mineking.hexo.game.implementation.protocol.SessionStateTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
 import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.implementation.service.auth.User
+import de.mineking.hexo.game.implementation.service.game.GameTable
 import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameOptions
@@ -68,7 +72,8 @@ internal class ServerSession(
     private val players = mutableMapOf<SessionMemberId, ServerSessionPlayer>()
     private val disconnectJobs = mutableMapOf<ServerSessionPlayer, Job>()
     private var state: ServerSessionState = ServerSessionState.Lobby(this, scope)
-    private var closed = false
+    private val games = mutableListOf<FinishedGameSnapshotDto>()
+    private val closed get() = state is ServerSessionState.Closed
     private var revision = 0L
     private var lastLobbySummary: SessionSummaryDto? = null
 
@@ -90,7 +95,7 @@ internal class ServerSession(
         if (closed) throw InvalidSessionStateException()
 
         state.stop()
-        val game = ServerSessionState.InGame(this, clock, scope)
+        val game = ServerSessionState.InGame(this, GameTable.generateId(), clock, scope)
         state = game
         startedAt = clock.now()
         game.start()
@@ -107,13 +112,53 @@ internal class ServerSession(
 
         currentState.stop()
         currentState.resolveDrawOffer(reason)
-        chat.addGameEnded(result.toDto(), clock.now())
+        val finishedGame = finishedGameSnapshot(currentState, result)
+        chat.addGameEnded(finishedGame, clock.now())
 
-        state = ServerSessionState.Finished(this, currentState.position, currentState.clock, result, scope)
-        onChanged()
-        if (noConnectedPlayers()) closeLocked()
+        state = ServerSessionState.Finished(this, currentState.id, currentState.position, currentState.gameClock, result, scope)
 
-        // TODO record finished game
+        withContext(NonCancellable) {
+            try {
+                recordFinishedGame(currentState, result, finishedGame)
+            } finally {
+                // Publish only after persistence, but keep the game terminal even if storage fails.
+                onChanged()
+                if (noConnectedPlayers()) closeLocked()
+            }
+        }
+    }
+
+    context(_: LockContext)
+    private fun finishedGameSnapshot(game: ServerSessionState.InGame, result: GameResult) = FinishedGameSnapshotDto(
+        id = game.id,
+        sessionId = id,
+        startedAt = checkNotNull(startedAt),
+        options = options,
+        result = result.toDto(),
+        players = players.values.map { player ->
+            FinishedGamePlayerDto(player.id, player.toDto(null).profile, player.color)
+        },
+        moveCount = game.position.moves.size,
+    )
+
+    context(_: LockContext)
+    private suspend fun recordFinishedGame(
+        game: ServerSessionState.InGame,
+        result: GameResult,
+        snapshot: FinishedGameSnapshotDto,
+    ) {
+        if (result.reason is GameFinishReason.Aborted) return
+
+        service.gameRepository.recordGame(
+            game.id,
+            id,
+            checkNotNull(startedAt),
+            options,
+            result,
+            players.values.toList(),
+            game.position.moves,
+        )
+        games.add(0, snapshot)
     }
 
     context(user: User)
@@ -222,11 +267,13 @@ internal class ServerSession(
 
         disconnectJobs.values.forEach { it.cancel() }
         disconnectJobs.clear()
-        if (state is ServerSessionState.InGame) finishWith(GameFinishReason.Terminated, winner = null)
+        if (state is ServerSessionState.InGame) {
+            finishWith(GameFinishReason.Terminated, winner = null)
+            if (closed) return
+        }
 
-        // Clients retain their last data on closure; publish the result/status before the terminal signal.
         this.state.stop()
-        closed = true
+        state = ServerSessionState.Closed(games.toList())
         onChanged()
     }
 
@@ -254,6 +301,33 @@ internal class ServerSession(
         buildDto(players[user.sessionMemberId])
     }
 
+    context(user: User)
+    suspend fun toSummary(): SessionSummaryDto? = lock.withLock {
+        val state = when (state) {
+            is ServerSessionState.Lobby -> SessionStateTypeDto.Lobby
+            is ServerSessionState.InGame -> SessionStateTypeDto.InGame
+            is ServerSessionState.Finished -> SessionStateTypeDto.Finished
+            is ServerSessionState.Closed -> return@withLock null
+        }
+        SessionSummaryDto(
+            id = id,
+            options = options,
+            createdAt = createdAt,
+            startedAt = startedAt,
+            revision = revision,
+            state = state,
+            players = players.values.map { it.toDto(null).toSummary() },
+            access = accessFor(players[user.sessionMemberId]),
+        )
+    }
+
+    context(_: LockContext)
+    private fun accessFor(viewer: ServerSessionPlayer?) = when {
+        viewer != null -> SessionAccessDto.Joined(viewer.id)
+        !closed && players.size < 2 -> SessionAccessDto.Joinable
+        else -> SessionAccessDto.Spectator
+    }
+
     context(_: LockContext)
     private suspend fun buildDto(viewer: ServerSessionPlayer?): SessionDto {
         val game = state as? ServerSessionState.GameServerSessionState
@@ -266,22 +340,20 @@ internal class ServerSession(
             state = state.toDto(viewer),
             players = players.values.map { player ->
                 val playerClock = game
-                    ?.takeIf { it.position.nextTurn.player == player.color }?.clock?.expiresAt
+                    ?.takeIf { it.position.nextTurn.player == player.color }?.gameClock?.expiresAt
                     ?.let { PlayerClockDto.Running(it) }
-                    ?: game?.clock?.playerTimeRemaining(player.color)?.let { PlayerClockDto.Stopped(it) }
+                    ?: game?.gameClock?.playerTimeRemaining(player.color)?.let { PlayerClockDto.Stopped(it) }
 
                 player.toDto(playerClock)
             },
             game = game?.let { game ->
-                GameStateDto(game.position.moves.map { GameMoveDto(it.player.id, it.coordinate) })
+                GameStateDto(
+                    id = game.id,
+                    moves = game.position.moves.map { GameMoveDto(it.player.id, it.coordinate, it.timestamp) },
+                )
             },
-            closed = closed,
             chat = chat.snapshot,
-            access = when {
-                viewer != null -> SessionAccessDto.Joined(viewer.id)
-                !closed && players.size < 2 -> SessionAccessDto.Joinable
-                else -> SessionAccessDto.Spectator
-            },
+            access = accessFor(viewer),
         )
     }
 
@@ -329,7 +401,7 @@ internal class ServerSession(
 
     context(_: LockContext)
     private suspend fun createPlayer(user: User) = ServerSessionPlayer(
-        id = PlayerId(NanoId.generate().value),
+        id = PlayerId(NanoId.generate("P").value),
         color = CellOwner.entries.first { color -> players.values.none { it.color == color } },
         profile = createProfile(user),
     )

@@ -5,11 +5,16 @@ import de.mineking.hexo.database.DatabaseError
 import de.mineking.hexo.database.DatabaseManager
 import de.mineking.hexo.database.Transaction
 import de.mineking.hexo.game.implementation.protocol.SessionAccessDto
+import de.mineking.hexo.game.implementation.protocol.SessionChatMessageDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatParticipantTypeDto
+import de.mineking.hexo.game.implementation.protocol.SessionChatSystemEventDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerConnectionStatusDto
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
+import de.mineking.hexo.game.implementation.protocol.toSummary
+import de.mineking.hexo.game.implementation.protocol.types.GameFinishReasonDto
 import de.mineking.hexo.game.implementation.service.auth.ClientId
 import de.mineking.hexo.game.implementation.service.auth.User
+import de.mineking.hexo.game.implementation.service.game.GameRepository
 import de.mineking.hexo.game.implementation.service.profile.ProfileRepository
 import de.mineking.hexo.game.implementation.service.session.ServerSession
 import de.mineking.hexo.game.implementation.service.session.ServerSessionState
@@ -18,8 +23,12 @@ import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.session.NoEmptySeatError
+import de.mineking.hexo.game.model.session.rated
 import de.mineking.hexo.utils.socketio.server.SocketId
 import de.mineking.hexo.utils.types.Result
+import de.mineking.hexo.utils.types.Selector
+import de.mineking.hexo.utils.types.limit
+import de.mineking.hexo.utils.types.offset
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -30,6 +39,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -45,12 +55,12 @@ class ServerSessionBehaviorTest {
 
         val secondJoin = secondUser.run { service.joinSession(session.id, socket("second")) }
         assertIs<Result.Success<ServerSession>>(secondJoin)
-        firstUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
-        secondUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
-
         val spectatorWatch = spectator.run { session.observe(socket("spectator")) }
         assertIs<Result.Success<Unit>>(spectatorWatch)
+        assertIs<SessionStateDto.Lobby>(spectator.run { session.toDto() }.state)
 
+        confirmReady(session, firstUser)
+        confirmReady(session, secondUser)
         val snapshot = spectator.run { session.toDto() }
         assertIs<SessionStateDto.InGame>(snapshot.state)
         assertEquals(2, snapshot.players.size)
@@ -94,8 +104,8 @@ class ServerSessionBehaviorTest {
         val session = createSession(service, firstUser)
         val secondJoin = secondUser.run { service.joinSession(session.id, socket("second")) }
         assertIs<Result.Success<ServerSession>>(secondJoin)
-        firstUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
-        secondUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        confirmReady(session, firstUser)
+        confirmReady(session, secondUser)
 
         firstUser.run { session.disconnect(initialSocket(firstUser)) }
         val orphanedPlayer = firstUser.run { session.toDto() }.players
@@ -123,16 +133,27 @@ class ServerSessionBehaviorTest {
         val session = createSession(service, disconnectedUser)
         val connectedJoin = connectedUser.run { service.joinSession(session.id, socket("connected")) }
         assertIs<Result.Success<ServerSession>>(connectedJoin)
-        disconnectedUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
-        connectedUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        confirmReady(session, disconnectedUser)
+        confirmReady(session, connectedUser)
 
         disconnectedUser.run { session.disconnect(initialSocket(disconnectedUser)) }
         advanceTimeBy(1.minutes)
         runCurrent()
 
+        val disconnectedSnapshot = connectedUser.run { session.toDto() }
+        val inGame = assertIs<SessionStateDto.InGame>(disconnectedSnapshot.state)
+        assertTrue(inGame.canClaimWin)
+        connectedUser.run {
+            session.withState<ServerSessionState.InGame> {
+                assertIs<Result.Success<Unit>>(claimWin())
+            }
+        }
+
         val result = connectedUser.run { session.toDto() }
-        val inGame = assertIs<SessionStateDto.InGame>(result.state)
-        val disconnectedPlayer = result.players.single { it.color == CellOwner.entries.first() }
+        val finished = assertIs<SessionStateDto.Finished>(result.state)
+        val players = result.players
+        val disconnectedPlayer = players.single { it.color == CellOwner.entries.first() }
+        val connectedPlayer = players.single { it.color == CellOwner.entries[1] }
 
         assertTrue(inGame.canClaimWin)
         assertEquals(SessionPlayerConnectionStatusDto.Disconnected, disconnectedPlayer.connectionStatus)
@@ -148,8 +169,8 @@ class ServerSessionBehaviorTest {
         user.run { session.disconnect(initialSocket(user)) }
 
         val finalSnapshot = user.run { session.toDto() }
-        assertTrue(finalSnapshot.closed)
         assertTrue(finalSnapshot.players.isEmpty())
+        assertTrue(assertIs<SessionStateDto.Closed>(finalSnapshot.state).games.isEmpty())
         assertIs<Result.Error<*>>(service.getSession(session.id))
     }
 
@@ -165,16 +186,67 @@ class ServerSessionBehaviorTest {
         user.run { session.disconnect(initialSocket(user)) }
         val connected = user.run { session.toDto() }
         assertEquals(SessionPlayerConnectionStatusDto.Connected, connected.players.single().connectionStatus)
-        assertEquals(false, connected.closed)
+        assertIs<SessionStateDto.Lobby>(connected.state)
         assertIs<Result.Success<ServerSession>>(service.getSession(session.id))
 
         user.run { session.disconnect(otherConnection) }
         val closed = user.run { session.toDto() }
         assertTrue(closed.players.isEmpty())
-        assertTrue(closed.closed)
+        assertIs<SessionStateDto.Closed>(closed.state)
         assertEquals(SessionChatParticipantTypeDto.Spectator, closed.chat.participants.single().type)
         assertEquals(1, closed.chat.messages.size)
         assertIs<Result.Error<*>>(service.getSession(session.id))
+    }
+
+    @Test
+    fun `closed history includes every archived rematch and chat contains game snapshots`() = runTest {
+        val service = createService(backgroundScope)
+        val first = anonymousUser("first")
+        val second = anonymousUser("second")
+        val session = createSession(service, first)
+        assertIs<Result.Success<ServerSession>>(second.run { service.joinSession(session.id, initialSocket(second)) })
+        confirmReady(session, first)
+        confirmReady(session, second)
+
+        first.run { session.withState<ServerSessionState.InGame> { val _ = surrender() } }
+        val firstGame = checkNotNull(first.run { session.toDto() }.game).id
+        first.run { session.withState<ServerSessionState.Finished> { val _ = acceptRematch() } }
+        second.run { session.withState<ServerSessionState.Finished> { val _ = acceptRematch() } }
+        second.run { session.withState<ServerSessionState.InGame> { val _ = surrender() } }
+        val secondGame = checkNotNull(first.run { session.toDto() }.game).id
+
+        first.run { session.disconnect(initialSocket(first)) }
+        second.run { session.disconnect(initialSocket(second)) }
+        val snapshot = first.run { session.toDto() }
+        val history = assertIs<SessionStateDto.Closed>(snapshot.state).games
+        assertEquals(listOf(secondGame, firstGame), history.map { it.id })
+        assertTrue(history.all { it.sessionId == session.id && it.players.size == 2 && it.moveCount == 0 })
+        val events = snapshot.chat.messages.filterIsInstance<SessionChatMessageDto.System>()
+            .mapNotNull { it.event as? SessionChatSystemEventDto.GameEnded }
+        assertEquals(history.reversed(), events.map { it.game })
+        assertIs<Result.Error<*>>(service.getSession(session.id))
+    }
+
+    @Test
+    fun `aborted games have chat snapshots but are not archived in closed history`() = runTest {
+        val service = createService(backgroundScope)
+        val first = anonymousUser("first")
+        val second = anonymousUser("second")
+        val session = createSession(service, first)
+        assertIs<Result.Success<ServerSession>>(second.run { service.joinSession(session.id, initialSocket(second)) })
+        confirmReady(session, first)
+        confirmReady(session, second)
+        first.run { session.withState<ServerSessionState.InGame> { val _ = abort() } }
+        first.run { session.disconnect(initialSocket(first)) }
+        second.run { session.disconnect(initialSocket(second)) }
+
+        val snapshot = first.run { session.toDto() }
+        assertTrue(assertIs<SessionStateDto.Closed>(snapshot.state).games.isEmpty())
+        val event = assertIs<SessionChatSystemEventDto.GameEnded>(
+            snapshot.chat.messages.filterIsInstance<SessionChatMessageDto.System>().single().event,
+        )
+        assertIs<GameFinishReasonDto.Aborted>(event.game.result.reason)
+        assertEquals(session.id, event.game.sessionId)
     }
 
     @Test
@@ -209,13 +281,78 @@ class ServerSessionBehaviorTest {
         assertIs<SessionStateDto.InGame>(first.run { session.toDto() }.state)
     }
 
-    private suspend fun createSession(service: SessionService, user: User.Anonymous): ServerSession {
-        val result = user.run { service.createAndJoinSession(options, initialSocket(user)) }
+    @Test
+    fun `direct summaries match full snapshots throughout the session lifecycle`() = runTest {
+        val service = createService(backgroundScope)
+        val first = anonymousUser("first")
+        val second = anonymousUser("second")
+        val spectator = anonymousUser("spectator")
+        val session = createSession(service, first)
+
+        suspend fun assertSummaries() {
+            for (viewer in listOf(first, second, spectator)) {
+                viewer.run { assertEquals(session.toDto().toSummary(), session.toSummary()) }
+            }
+        }
+
+        assertSummaries()
+        assertIs<Result.Success<ServerSession>>(second.run { service.joinSession(session.id, initialSocket(second)) })
+        assertSummaries()
+        confirmReady(session, first)
+        confirmReady(session, second)
+        assertSummaries()
+        first.run { session.withState<ServerSessionState.InGame> { val _ = surrender() } }
+        assertSummaries()
+        first.run { session.disconnect(initialSocket(first)) }
+        assertSummaries()
+        second.run { session.disconnect(initialSocket(second)) }
+        assertNull(spectator.run { session.toSummary() })
+    }
+
+    @Test
+    fun `lobby summaries retain filtering ordering pagination and total count`() = runTest {
+        val service = createService(backgroundScope)
+        val viewer = anonymousUser("viewer")
+        val waiting = createSession(service, anonymousUser("waiting"))
+        val rated = createSession(service, anonymousUser("rated"), object : GameOptions by options {
+            override val rated = true
+        })
+        val _ = createSession(service, anonymousUser("private"), object : GameOptions by options {
+            override val visibility = GameVisibility.Private
+        })
+        val first = anonymousUser("playing-first")
+        val second = anonymousUser("playing-second")
+        val playing = createSession(service, first)
+        assertIs<Result.Success<ServerSession>>(second.run { service.joinSession(playing.id, initialSocket(second)) })
+        confirmReady(playing, first)
+        confirmReady(playing, second)
+
+        val expected = viewer.run { listOf(waiting, rated, playing).map { it.toDto().toSummary() }.sorted() }
+        val page = viewer.run { service.getSessions(Selector.offset(1).limit(1).rated(null)) }
+        assertEquals(expected.size, page.totalCount)
+        assertEquals(expected.subList(1, 2), page.entries)
+        val filtered = viewer.run { service.getSessions(Selector.rated(false)) }
+        assertEquals(2, filtered.totalCount)
+        assertEquals(expected.filterNot { it.options.rated }, filtered.entries)
+        assertTrue(viewer.run { service.getSessions(Selector.offset(100).rated(null)) }.entries.isEmpty())
+    }
+
+    private suspend fun createSession(
+        service: SessionService,
+        user: User.Anonymous,
+        gameOptions: GameOptions = options,
+    ): ServerSession {
+        val result = user.run { service.createAndJoinSession(gameOptions, initialSocket(user)) }
         return assertIs<Result.Success<ServerSession>>(result).value
+    }
+
+    private suspend fun confirmReady(session: ServerSession, user: User.Anonymous) {
+        user.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
     }
 
     private fun createService(scope: kotlinx.coroutines.CoroutineScope) = SessionService(
         ProfileRepository(UnusedDatabaseManager),
+        GameRepository(UnusedDatabaseManager),
         scope,
     )
 
@@ -239,10 +376,11 @@ class ServerSessionBehaviorTest {
             handler: suspend (T) -> Unit,
         ): Nothing = error("Database notifications are not used in session tests")
 
+        @Suppress("UNCHECKED_CAST")
         override suspend fun <T> transaction(
             readOnly: Boolean,
             block: suspend Transaction.() -> T,
-        ): Result<T, DatabaseError> = error("Database transactions are not used for anonymous sessions")
+        ): Result<T, DatabaseError> = Result.Success(Unit as T)
 
         override fun close() = Unit
     }

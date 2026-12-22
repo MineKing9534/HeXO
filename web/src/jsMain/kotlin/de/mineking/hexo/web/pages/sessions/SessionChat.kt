@@ -22,7 +22,6 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideX
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.profile.ProfileSnapshot
-import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.SESSION_CHAT_MAX_MESSAGE_LENGTH
 import de.mineking.hexo.game.model.session.SessionChatDrawOfferStatus
 import de.mineking.hexo.game.model.session.SessionChatMessage
@@ -43,12 +42,16 @@ import de.mineking.hexo.web.components.Popover
 import de.mineking.hexo.web.components.PopoverAlignment
 import de.mineking.hexo.web.components.PopoverPlacement
 import de.mineking.hexo.web.components.TextInput
+import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.rememberPrevious
 import de.mineking.hexo.web.rememberSoundPlayer
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.web.attributes.ATarget
 import org.jetbrains.compose.web.attributes.ButtonType
 import org.jetbrains.compose.web.attributes.onSubmit
+import org.jetbrains.compose.web.attributes.target
 import org.jetbrains.compose.web.attributes.type
+import org.jetbrains.compose.web.dom.A
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Form
 import org.jetbrains.compose.web.dom.Img
@@ -214,7 +217,7 @@ private fun ChatMessages(controller: SessionChatController) {
                     is SessionChatTimelineItem.TextGroup -> ChatMessageGroup(item.group, item.isYou)
                     is SessionChatTimelineItem.System -> when (val event = item.message.event) {
                         is SessionChatSystemEvent.DrawOffer -> ChatDrawNotice(item.message, event, controller)
-                        is SessionChatSystemEvent.GameEnded -> ChatGameEnded(event.result)
+                        is SessionChatSystemEvent.GameEnded -> ChatGameEnded(event)
                     }
                 }
             }
@@ -346,36 +349,49 @@ private fun SessionChatDrawOfferStatus.description(canRespond: Boolean): String 
 }
 
 @Composable
-private fun ChatGameEnded(result: GameResult) {
+private fun ChatGameEnded(event: SessionChatSystemEvent.GameEnded) {
     Div({ classes("flex", "items-center", "gap-3", "py-2") }) {
         Div({
             classes("h-px", "flex-1", "bg-slate-700")
             attr("role", "separator")
         }) {}
         Span({ classes("shrink-0", "text-xs", "text-slate-400") }) {
-            val winner = result.winner
-            when {
-                winner is GameSessionPlayer -> {
-                    PlayerName(GamePlayer(winner.profile.displayName, winner.color)) {
-                        classes("font-semibold", "text-slate-200")
-                    }
-                    Text(" won")
-                }
-                winner != null -> Text("A player won")
-                result.reason == GameFinishReason.DrawAgreement -> Text("Draw agreed")
-                result.reason is GameFinishReason.Aborted -> Text("Game aborted")
-                result.reason == GameFinishReason.Terminated -> Text("Game ended")
-                result.reason == GameFinishReason.Abandoned -> Text("Game abandoned")
-                else -> Text("Game ended")
-            }
-            if (winner != null && result.reason == GameFinishReason.Abandoned) {
-                Text(" · Game abandoned")
+            val game = event.game
+            if (game.result.reason !is GameFinishReason.Aborted) {
+                A(AppRoute.FinishedGame(game.id).href, {
+                    target(ATarget.Blank)
+                    attr("rel", "noopener noreferrer")
+                    classes("text-inherit", "no-underline")
+                }) { ChatGameEndedLabel(game.result) }
+            } else {
+                ChatGameEndedLabel(game.result)
             }
         }
         Div({
             classes("h-px", "flex-1", "bg-slate-700")
             attr("role", "separator")
         }) {}
+    }
+}
+
+@Composable
+private fun ChatGameEndedLabel(result: GameResult) {
+    val winner = result.winner
+    when {
+        winner != null -> {
+            PlayerName(GamePlayer(winner.profile.displayName, winner.color)) {
+                classes("font-semibold", "text-slate-200")
+            }
+            Text(" won")
+        }
+        result.reason == GameFinishReason.DrawAgreement -> Text("Draw agreed")
+        result.reason is GameFinishReason.Aborted -> Text("Game aborted")
+        result.reason == GameFinishReason.Terminated -> Text("Game ended")
+        result.reason == GameFinishReason.Abandoned -> Text("Game abandoned")
+        else -> Text("Game ended")
+    }
+    if (winner != null && result.reason == GameFinishReason.Abandoned) {
+        Text(" · Game abandoned")
     }
 }
 

@@ -14,6 +14,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionSocketRequest
 import de.mineking.hexo.game.implementation.protocol.SessionSocketUnwatchRequest
 import de.mineking.hexo.game.implementation.protocol.SessionSocketUpdatedEvent
 import de.mineking.hexo.game.implementation.protocol.SessionSocketWatchRequest
+import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.implementation.service.auth.user
 import de.mineking.hexo.game.model.session.AbortError
@@ -80,11 +81,11 @@ internal fun Route.sessionRoutes(service: SessionService) {
         route("{id}") {
             get {
                 val id = SessionId(call.parameters.getOrFail("id"))
-                val result = service.getSession(id)
+                val result = call.user<User>().run { service.getSessionDto(id) }
 
                 call.respond(
                     status = if (result.isSuccess()) HttpStatusCode.OK else HttpStatusCode.NotFound,
-                    message = call.user<User>().run { result.map { it.toDto() } },
+                    message = result,
                 )
             }
         }
@@ -145,7 +146,9 @@ private class SessionConnection(
             is SessionUpdate.LobbyRemoved -> socket.send(SessionSocketLobbyRemovedEvent(update.sessionId))
             is SessionUpdate.Update -> {
                 if (update.sessionId in observed) {
-                    socket.send(SessionSocketUpdatedEvent(update.updateFor(user)))
+                    val session = update.updateFor(user)
+                    socket.send(SessionSocketUpdatedEvent(session))
+                    if (session.state is SessionStateDto.Closed) observed.remove(update.sessionId)
                 }
             }
             is SessionUpdate.LobbyUpdated -> {
@@ -164,7 +167,11 @@ private class SessionConnection(
             // is routed to this socket. Publications during the operation itself are redundant
             // with the full DTO returned in the acknowledgement.
             if (result.isSuccess()) observed += result.value.id
-            user.run { result.map { it.toDto() } }
+            user.run { result.map { it.toDto() } }.also { snapshot ->
+                if (snapshot.isSuccess() && snapshot.value.state is SessionStateDto.Closed) {
+                    observed.remove(snapshot.value.id)
+                }
+            }
         }
     }
 
@@ -185,7 +192,7 @@ private class SessionConnection(
             }
 
             is SessionSocketWatchRequest -> {
-                val result = subscribe { connection ->
+                val live = subscribe { connection ->
                     val session = service.getSession(data.id)
                     if (session.isSuccess()) {
                         session.value.observe(connection).map { session.value }
@@ -193,6 +200,7 @@ private class SessionConnection(
                         session
                     }
                 }
+                val result = if (live.isSuccess()) live else service.getSessionDto(data.id)
                 frame.acknowledge { result }
             }
 

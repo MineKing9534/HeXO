@@ -1,6 +1,7 @@
 package de.mineking.hexo.hds.implementation.test.session
 
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.PlayerId
@@ -134,6 +135,7 @@ class HdsSessionObservationBehaviorTest {
             val retained = state.value
             assertIs<EntityState.Data<Session>>(retained)
             assertEquals(SESSION, retained.value.id)
+            assertTrue(assertIs<SessionState.Detailed.Closed>(retained.value.state).games.isEmpty())
             collection.cancel()
         } finally {
             client.close()
@@ -235,7 +237,7 @@ class HdsSessionObservationBehaviorTest {
             socket.awaitUnwatchRequest()
 
             val finalSession = assertIs<EntityState.Data<Session>>(state.value).value
-            assertIs<SessionState.Detailed.Finished>(finalSession.state)
+            assertEquals(listOf(GameId("game")), assertIs<SessionState.Detailed.Closed>(finalSession.state).games.map { it.id })
             assertEquals(listOf(PLAYER), finalSession.players.map { it.id })
             assertTrue(finalSession.players.all { it.connectionStatus == SessionPlayerConnectionStatus.Disconnected })
         } finally {
@@ -298,7 +300,7 @@ class HdsSessionObservationBehaviorTest {
             socket.awaitUnwatchRequest()
 
             val finalSession = assertIs<EntityState.Data<Session>>(state.value).value
-            assertIs<SessionState.Detailed.Finished>(finalSession.state)
+            assertEquals(listOf(GameId("game")), assertIs<SessionState.Detailed.Closed>(finalSession.state).games.map { it.id })
             assertEquals(previous.players.map { it.id }, finalSession.players.map { it.id })
             assertEquals(previous.players.map { it.color }, finalSession.players.map { it.color })
             assertTrue(finalSession.players.all { it.connectionStatus == SessionPlayerConnectionStatus.Disconnected })
@@ -360,14 +362,121 @@ class HdsSessionObservationBehaviorTest {
             socket.awaitUnwatchRequest()
 
             val finalSession = assertIs<EntityState.Data<Session>>(state.value).value
-            assertIs<SessionState.Detailed.InGame>(finalSession.state)
-            val message = assertIs<SessionChatMessage.System>(finalSession.chat?.messages?.single())
+            assertTrue(assertIs<SessionState.Detailed.Closed>(finalSession.state).games.isEmpty())
+            val message = assertIs<SessionChatMessage.System>(checkNotNull(finalSession.chat).messages.single())
             val offer = assertIs<SessionChatSystemEvent.DrawOffer>(message.event)
             assertEquals(SessionChatDrawOfferStatus.Pending, offer.status)
         } finally {
             client.close()
         }
     }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `closed history accumulates rematches and deduplicates reconnect snapshots`() = runTest {
+        val (client, socket) = createClient()
+        try {
+            val observed = client.sessionRepository.observeSession(SESSION)
+            backgroundScope.launch { observed.collect {} }
+            runCurrent()
+            socket.emit(Initialized)
+            socket.awaitWatchRequest()
+            val first = session().copy(state = finished("first", 10))
+            socket.emit(SessionWatchStarted(first, gameState(
+                cells = listOf(SessionMoveDto(PLAYER, 0, 0)), currentTurnPlayerId = PLAYER,
+            )))
+            observed.first { it is EntityState.Data }
+            socket.emit(SessionUpdated(SESSION, SessionUpdated.PartialSessionDto(state = finished("first", 10))))
+            socket.emit(SessionUpdated(SESSION, SessionUpdated.PartialSessionDto(
+                state = SessionStateDto.InGame(
+                    GameId("second"), Instant.fromEpochMilliseconds(0), Instant.fromEpochMilliseconds(20), null, 0,
+                ),
+            )))
+            socket.emit(GameStateUpdated(SESSION, gameState(currentTurnPlayerId = PLAYER)))
+            socket.emit(SessionUpdated(SESSION, SessionUpdated.PartialSessionDto(state = finished("second", 30))))
+            runCurrent()
+
+            socket.reconnect(2L)
+            socket.awaitWatchRequest(2)
+            socket.emit(SessionWatchStarted(session().copy(state = finished("first", 10)), gameState(
+                cells = listOf(SessionMoveDto(PLAYER, 0, 0), SessionMoveDto(PLAYER, 1, 0)),
+            )))
+            socket.emit(SessionUpdated(SESSION, SessionUpdated.PartialSessionDto(players = emptyList())))
+            socket.awaitUnwatchRequest()
+
+            val closed = assertIs<EntityState.Data<Session>>(observed.value).value
+            val games = assertIs<SessionState.Detailed.Closed>(closed.state).games
+            assertEquals(listOf(GameId("second"), GameId("first")), games.map { it.id })
+            games.forEach { game ->
+                assertEquals(client.finishedGameRepository.urlOf(game.id), game.url)
+                assertTrue(game.players.all { it.eloChange == null })
+                assertTrue(game.result.winner === game.players.single())
+            }
+            assertEquals(2, games.last().moveCount)
+            val events = checkNotNull(closed.chat).messages.filterIsInstance<SessionChatMessage.System>()
+                .mapNotNull { it.event as? SessionChatSystemEvent.GameEnded }
+            assertEquals(listOf(GameId("first"), GameId("second")), events.map { it.game.id })
+            assertEquals(2, events.first().game.moveCount)
+            assertEquals(first.gameOptions, closed.gameOptions)
+            assertEquals(listOf(PLAYER), closed.players.map { it.id })
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun `unfinished and aborted closures have no finished history`() = runTest {
+        for (aborted in listOf(false, true)) {
+            val (client, socket) = createClient()
+            try {
+                val observed = client.sessionRepository.observeSession(SESSION)
+                backgroundScope.launch { observed.collect {} }
+                runCurrent()
+                socket.emit(Initialized)
+                socket.awaitWatchRequest()
+                val state = if (aborted) {
+                    finished("aborted", 10).copy(
+                        finishReason = GameFinishReasonDto.Aborted,
+                        winningPlayerId = null,
+                        abortedByPlayerId = PLAYER,
+                    )
+                } else {
+                    SessionStateDto.InGame(
+                        GameId("unfinished"), Instant.fromEpochMilliseconds(0), Instant.fromEpochMilliseconds(0), null, 0,
+                    )
+                }
+                socket.emit(SessionWatchStarted(session().copy(state = state), gameState(currentTurnPlayerId = PLAYER)))
+                observed.first { it is EntityState.Data }
+                socket.emit(SessionUpdated(SESSION, SessionUpdated.PartialSessionDto(players = emptyList())))
+                socket.awaitUnwatchRequest()
+                val closed = assertIs<EntityState.Data<Session>>(observed.value).value
+                assertTrue(assertIs<SessionState.Detailed.Closed>(closed.state).games.isEmpty())
+                if (aborted) {
+                    val event = assertIs<SessionChatSystemEvent.GameEnded>(
+                        assertIs<SessionChatMessage.System>(checkNotNull(closed.chat).messages.single()).event,
+                    )
+                    val reason = assertIs<GameFinishReason.Aborted>(event.game.result.reason)
+                    assertTrue(reason.abortingPlayer === event.game.players.single())
+                    assertEquals(GameId("aborted"), event.game.id)
+                } else {
+                    assertTrue(checkNotNull(closed.chat).messages.isEmpty())
+                }
+            } finally {
+                client.close()
+            }
+        }
+    }
+
+    private fun finished(id: String, finishedAt: Long) = SessionStateDto.Finished(
+        gameId = GameId(id),
+        createdAt = Instant.fromEpochMilliseconds(0),
+        startedAt = Instant.fromEpochMilliseconds(0),
+        finishedAt = Instant.fromEpochMilliseconds(finishedAt),
+        finishReason = GameFinishReasonDto.SixInARow,
+        winningPlayerId = PLAYER,
+        rematchAcceptedPlayerIds = emptyList(),
+    )
 
     private fun createClient(): Pair<HdsApiClient, FakeConnection> {
         val connection = FakeConnection()

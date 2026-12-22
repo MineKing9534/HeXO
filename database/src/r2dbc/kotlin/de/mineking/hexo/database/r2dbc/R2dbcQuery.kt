@@ -24,7 +24,7 @@ data class R2dbcQuery<T>(
     private val limit: Int? = null,
     private val offset: Int? = null,
     private val filter: Op<Boolean>? = null,
-    private val order: Pair<Expression<*>, SortOrder>? = null,
+    private val order: List<Pair<Expression<*>, SortOrder>> = emptyList(),
     private val forUpdate: Boolean = false,
     private val transform: (ResultRow) -> T,
 ) : Query<T>() {
@@ -34,7 +34,7 @@ data class R2dbcQuery<T>(
     override fun offset(offset: Int?) = copy(offset = offset)
     override fun limit(limit: Int?) = copy(limit = limit)
 
-    override fun order(order: Pair<Expression<*>, SortOrder>?) = copy(order = order)
+    override fun order(vararg order: Pair<Expression<*>, SortOrder>) = copy(order = order.toList())
     override fun where(filter: Expression<Boolean>?): R2dbcQuery<T> {
         return copy(filter = (if (this.filter == null) filter else this.filter andIfNotNull filter)?.toOp())
     }
@@ -48,7 +48,7 @@ data class R2dbcQuery<T>(
     override fun createQuery() = ExposedR2dbcQuery(set, filter).apply {
         if (this@R2dbcQuery.limit != null) limit(this@R2dbcQuery.limit)
         if (this@R2dbcQuery.offset != null) offset(this@R2dbcQuery.offset.toLong())
-        if (this@R2dbcQuery.order != null) orderBy(this@R2dbcQuery.order)
+        if (this@R2dbcQuery.order.isNotEmpty()) orderBy(*this@R2dbcQuery.order.toTypedArray())
     }.forUpdate(if (forUpdate) ForUpdateOption.ForUpdate else ForUpdateOption.NoForUpdateOption)
 
     override fun <R> map(type: IColumnType<R & Any>?, mapper: (T) -> R) = R2dbcQuery(

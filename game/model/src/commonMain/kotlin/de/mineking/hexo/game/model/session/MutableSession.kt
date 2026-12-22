@@ -44,6 +44,8 @@ interface JoinableSessionSnapshot : SessionSnapshot {
 interface JoinableSession : JoinableSessionSnapshot, MutableSession
 
 sealed interface JoinedSessionState : SessionState.Detailed {
+    interface Closed : JoinedSessionState, SessionState.Detailed.Closed
+
     interface Lobby : JoinedSessionState, SessionState.Detailed.Lobby {
         suspend fun ready(): Result<Unit, Nothing>
     }

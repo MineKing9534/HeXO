@@ -6,7 +6,6 @@ import de.mineking.hexo.game.implementation.protocol.SessionDto
 import de.mineking.hexo.game.implementation.protocol.SessionSocketUnwatchRequest
 import de.mineking.hexo.game.implementation.protocol.SessionSocketWatchRequest
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
-import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.JoinedSession
 import de.mineking.hexo.game.model.session.MutableSession
 import de.mineking.hexo.game.model.session.SessionId
@@ -35,7 +34,6 @@ internal class SessionObservation(
     onClosed: () -> Unit,
 ) {
     private var snapshot: SessionDto? = null
-    private var lastData: MutableSession? = null
 
     private val observation = SharedEntityObservation<MutableSession, SessionQueryError>(
         scope = client.coroutineScope,
@@ -66,12 +64,20 @@ internal class SessionObservation(
     }
 
     fun update(generation: Long, dto: SessionDto) {
-        observation.update(generation) { reduce(dto) }
+        if (dto.state is SessionStateDto.Closed) {
+            cacheUpdate(generation, dto)
+        } else {
+            observation.update(generation) { reduce(dto) }
+        }
+    }
+
+    fun cacheUpdate(generation: Long, dto: SessionDto) {
+        observation.cache(generation) { reduce(dto) }
     }
 
     fun acknowledge(generation: Long, dto: SessionDto) {
-        start()
         observation.cache(generation) { reduce(dto, refineTerminal = true) }
+        start()
     }
 
     private fun requestSnapshot(generation: Long, version: Long): Deferred<Unit> =
@@ -103,41 +109,37 @@ internal class SessionObservation(
         val previous = snapshot
 
         if (previous != null && incoming.revision < previous.revision && previous.access == incoming.access) return null
-        if (previous?.closed == true && !refineTerminal) return null
+        if (previous?.state is SessionStateDto.Closed && !refineTerminal) return null
 
-        val result = previous?.takeIf { it.revision > incoming.revision || (it.closed && !incoming.closed) } ?: incoming
+        val result = previous?.takeIf {
+            it.revision > incoming.revision || (it.state is SessionStateDto.Closed && incoming.state !is SessionStateDto.Closed)
+        } ?: incoming
         val joined = (incoming.access as? SessionAccessDto.Joined)
             ?: (previous?.access as? SessionAccessDto.Joined)
         // Joined access survives acknowledgement races, but not removal from the current roster.
         val access = joined?.takeIf { access ->
-            (result.closed && result.players.isEmpty()) || result.players.any { it.id == access.playerId }
+            (result.state is SessionStateDto.Closed && result.players.isEmpty()) || result.players.any { it.id == access.playerId }
         } ?: result.access
-        val dto = result.copy(access = access)
-        val session = selectSession(dto, previous)
+        val dto = result.copy(
+            access = access,
+            // A terminal event may precede the command ack that supplies the joined roster.
+            players = if (result.state is SessionStateDto.Closed) {
+                result.players.ifEmpty { previous?.players.orEmpty().ifEmpty { incoming.players } }
+            } else {
+                result.players
+            },
+        )
+        val session = selectSession(dto)
         snapshot = dto
-        lastData = session
         return ObservationUpdate(
             session?.let { EntityState.Data(it) } ?: EntityState.Error(SessionNotFoundError),
-            terminal = dto.closed,
+            terminal = dto.state is SessionStateDto.Closed,
         )
     }
 
-    private fun selectSession(result: SessionDto, previous: SessionDto?): MutableSession? {
-        if (!result.closed) return createSession(result)
-
-        val terminal = result.takeIf { it.isValidTerminalGame() }
-            ?.let { terminalSessionOrNull { createSession(it) } }
-        if (terminal != null) return terminal
-
-        return previous
-            ?.takeIf { it.isValidTerminalGame() }
-            ?.copy(
-                closed = true,
-                revision = maxOf(previous.revision, result.revision),
-                access = result.access,
-            )
-            ?.let { terminalSessionOrNull { createSession(it) } }
-            ?: lastData?.takeIf { it is GameSession }
+    private fun selectSession(result: SessionDto): MutableSession? {
+        if (result.state !is SessionStateDto.Closed) return createSession(result)
+        return terminalSessionOrNull { createSession(result) }
     }
 
     private fun createSession(dto: SessionDto): MutableSession = when (val access = dto.access) {
@@ -145,7 +147,4 @@ internal class SessionObservation(
         is SessionAccessDto.Joinable -> JoinableSessionImpl.of(client, dto, socket)
         is SessionAccessDto.Spectator -> SessionImpl.of(client, dto, socket)
     }
-
-    private fun SessionDto.isValidTerminalGame() =
-        state is SessionStateDto.Game && startedAt != null && game != null && players.isNotEmpty()
 }

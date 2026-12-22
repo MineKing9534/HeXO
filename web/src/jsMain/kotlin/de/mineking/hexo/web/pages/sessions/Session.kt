@@ -15,6 +15,7 @@ import com.varabyte.kobweb.core.data.add
 import com.varabyte.kobweb.core.init.InitRoute
 import com.varabyte.kobweb.core.init.InitRouteContext
 import com.varabyte.kobweb.core.isExporting
+import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.JoinedGameSession
@@ -29,11 +30,13 @@ import de.mineking.hexo.web.board.JoinedGameBoardPane
 import de.mineking.hexo.web.board.JoinedGameController
 import de.mineking.hexo.web.board.rememberGameBoardViewManager
 import de.mineking.hexo.web.components.BackLink
+import de.mineking.hexo.web.components.EmptyStateCard
 import de.mineking.hexo.web.components.LoadingCard
 import de.mineking.hexo.web.components.NotFoundCard
 import de.mineking.hexo.web.components.TechnicalErrorCard
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
+import de.mineking.hexo.web.pages.games.GameHistory
 import de.mineking.hexo.web.rememberEffectiveRepositories
 import de.mineking.hexo.web.rememberPrevious
 import de.mineking.hexo.web.rememberSoundPlayer
@@ -97,8 +100,13 @@ private fun SessionBoardPane(
     toolbarContent: @Composable (JoinedGameController?) -> Unit,
 ) {
     Div({ classes("flex", "min-h-0", "min-w-0", "flex-1", "flex-col", "gap-3", "overflow-hidden") }) {
-        when (session) {
-            is GameSession -> {
+        val closed = session.state as? SessionState.Detailed.Closed
+        when {
+            closed != null -> {
+                SessionGameHistory(closed.games)
+                Div({ classes("flex", "shrink-0", "justify-end", "p-3") }) { toolbarContent(null) }
+            }
+            session is GameSession -> {
                 val state = session.state
                 if (session is JoinedGameSession) {
                     key(session.game.id, session.game.startedAt) {
@@ -123,6 +131,18 @@ private fun SessionBoardPane(
             }
         }
     }
+}
+
+@Composable
+private fun SessionGameHistory(games: List<FinishedGameSnapshot>) {
+    GameHistory(
+        games = games,
+        title = "Session history",
+        supportingText = "This session is closed.",
+        emptyContent = {
+            EmptyStateCard(title = "No finished games", description = "No completed games were recorded in this session.")
+        },
+    )
 }
 
 @Composable

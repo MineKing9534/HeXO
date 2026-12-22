@@ -1,10 +1,16 @@
 package de.mineking.hexo.game.implementation.service.session
 
 import de.mineking.hexo.database.NanoId
+import de.mineking.hexo.game.implementation.protocol.FinishedGameSnapshotDto
+import de.mineking.hexo.game.implementation.protocol.SessionAccessDto
+import de.mineking.hexo.game.implementation.protocol.SessionChatDto
 import de.mineking.hexo.game.implementation.protocol.SessionDto
+import de.mineking.hexo.game.implementation.protocol.SessionPlayerConnectionStatusDto
+import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
+import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
-import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.implementation.service.auth.User
+import de.mineking.hexo.game.implementation.service.game.GameRepository
 import de.mineking.hexo.game.implementation.service.profile.ProfileRepository
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
@@ -25,9 +31,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.collections.map
 
 internal class SessionService(
     val profileRepository: ProfileRepository,
+    val gameRepository: GameRepository,
     private val coroutineScope: CoroutineScope,
 ) {
     private val lock = Mutex()
@@ -45,7 +53,7 @@ internal class SessionService(
         configure: suspend ServerSession.() -> Unit,
     ): Result<ServerSession, Nothing> = lock.withLock {
         val session = ServerSession(
-            id = SessionId(NanoId.generate().value),
+            id = SessionId(NanoId.generate("s").value),
             service = this,
             options = options,
             scope = coroutineScope,
@@ -66,14 +74,18 @@ internal class SessionService(
     context(user: User)
     suspend fun getSessions(selector: SessionSelector = Selector): QueryResultDto<SessionSummaryDto> {
         val current = lock.withLock { sessions.values.toList() }
-        val summaries = current
-            .filter { selector.filter?.rated == null || it.options.rated == selector.filter?.rated }
-            .filter { it.options.visibility == GameVisibility.Public }
-            .map { it.toDto().toSummary() }
-            .sorted()
+        val summaries = ArrayList<SessionSummaryDto>(current.size)
+        val rated = selector.filter?.rated
+        for (session in current) {
+            if (session.options.visibility != GameVisibility.Public || (rated != null && session.options.rated != rated)) continue
+            session.toSummary()?.let { summaries.add(it) }
+        }
+        summaries.sort()
 
+        val offset = (selector.offset ?: 0).coerceAtMost(summaries.size)
+        val end = offset + minOf(selector.limit ?: Int.MAX_VALUE, summaries.size - offset)
         return QueryResultDto(
-            entries = summaries.drop(selector.offset ?: 0).take(selector.limit ?: Int.MAX_VALUE),
+            entries = summaries.subList(offset, end),
             totalCount = summaries.size,
         )
     }
@@ -93,6 +105,14 @@ internal class SessionService(
 
     suspend fun getSession(id: SessionId): Result<ServerSession, SessionQueryError> =
         findSession(id).successIfNotNullOrElse(SessionNotFoundError)
+
+    context(_: User)
+    suspend fun getSessionDto(id: SessionId): Result<SessionDto, SessionQueryError> {
+        val live = findSession(id)
+        if (live != null) return Result.Success(live.toDto())
+        return reconstructClosedSession(id, gameRepository.getSessionHistory(id))
+            .successIfNotNullOrElse(SessionNotFoundError)
+    }
 
     context(user: User)
     suspend fun joinSession(id: SessionId, connection: SocketId): Result<ServerSession, JoinSessionError> {
@@ -128,4 +148,23 @@ internal sealed interface SessionUpdate {
     ) : SessionUpdate {
         fun updateFor(user: User) = players[user.sessionMemberId] ?: spectator
     }
+}
+
+private fun reconstructClosedSession(id: SessionId, games: List<FinishedGameSnapshotDto>): SessionDto? {
+    val latest = games.firstOrNull() ?: return null
+    return SessionDto(
+        id = id,
+        options = latest.options,
+        // Session creation time is not stored; use the earliest recorded game start.
+        createdAt = games.minOf { it.startedAt },
+        startedAt = latest.startedAt,
+        revision = 0,
+        state = SessionStateDto.Closed(games),
+        players = latest.players.map {
+            SessionPlayerDto(it.id, it.profile, SessionPlayerConnectionStatusDto.Disconnected, null, it.color)
+        },
+        game = null,
+        access = SessionAccessDto.Spectator,
+        chat = SessionChatDto(),
+    )
 }

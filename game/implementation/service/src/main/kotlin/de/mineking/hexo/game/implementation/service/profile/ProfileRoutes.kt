@@ -2,8 +2,11 @@ package de.mineking.hexo.game.implementation.service.profile
 
 import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.implementation.service.auth.user
+import de.mineking.hexo.game.implementation.service.game.GameRepository
+import de.mineking.hexo.game.implementation.service.game.toFinishedGameSelector
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.profile.ProfileIdentifier
+import de.mineking.hexo.utils.types.flatMap
 import de.mineking.hexo.utils.types.isSuccess
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -14,7 +17,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import io.ktor.server.util.getOrFail
 
-internal fun Route.profileRoutes(profileRepository: ProfileRepository) {
+internal fun Route.profileRoutes(profileRepository: ProfileRepository, gameRepository: GameRepository) {
     route("profiles") {
         get {
             val name = call.queryParameters.getOrFail("name")
@@ -30,6 +33,18 @@ internal fun Route.profileRoutes(profileRepository: ProfileRepository) {
                 get {
                     val id = call.parameters.getOrFail("id")
                     val result = profileRepository.getProfile(call.identifier(id))
+
+                    call.respond(
+                        status = if (result.isSuccess()) HttpStatusCode.OK else HttpStatusCode.NotFound,
+                        message = result,
+                    )
+                }
+
+                get("games") {
+                    val id = call.parameters.getOrFail("id")
+                    val selector = call.queryParameters.toFinishedGameSelector()
+                    val result = profileRepository.getProfile(call.identifier(id))
+                        .flatMap { gameRepository.getProfileHistory(it.id, selector) }
 
                     call.respond(
                         status = if (result.isSuccess()) HttpStatusCode.OK else HttpStatusCode.NotFound,

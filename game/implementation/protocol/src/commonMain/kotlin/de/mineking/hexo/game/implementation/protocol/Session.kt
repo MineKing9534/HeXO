@@ -31,7 +31,6 @@ data class SessionDto(
     val state: SessionStateDto,
     val players: List<SessionPlayerDto>,
     val game: GameStateDto?,
-    val closed: Boolean,
     val access: SessionAccessDto = SessionAccessDto.Spectator,
     val chat: SessionChatDto,
 )
@@ -64,15 +63,15 @@ sealed interface SessionAccessDto {
 }
 
 @Serializable
-enum class SessionStateTypeDto { Lobby, InGame, Finished }
+enum class SessionStateTypeDto { Lobby, InGame, Finished, Closed }
 
 @Serializable
 data class SessionPlayerSummaryDto(
-    val id: PlayerId,
-    val profile: ProfileReferenceDto,
+    override val id: PlayerId,
+    override val profile: ProfileReferenceDto,
     val connectionStatus: SessionPlayerConnectionStatusDto,
-    val color: CellOwner,
-)
+    override val color: CellOwner,
+) : PlayerDto
 
 fun SessionDto.toSummary() = SessionSummaryDto(
     id = id,
@@ -84,6 +83,7 @@ fun SessionDto.toSummary() = SessionSummaryDto(
         is SessionStateDto.Lobby -> SessionStateTypeDto.Lobby
         is SessionStateDto.InGame -> SessionStateTypeDto.InGame
         is SessionStateDto.Finished -> SessionStateTypeDto.Finished
+        is SessionStateDto.Closed -> SessionStateTypeDto.Closed
     },
     players = players.map { it.toSummary() },
     access = access,
@@ -93,12 +93,12 @@ fun SessionPlayerDto.toSummary() = SessionPlayerSummaryDto(id, profile, connecti
 
 @Serializable
 data class SessionPlayerDto(
-    val id: PlayerId,
-    val profile: ProfileReferenceDto,
+    override val id: PlayerId,
+    override val profile: ProfileReferenceDto,
     val connectionStatus: SessionPlayerConnectionStatusDto,
     val clock: PlayerClockDto?,
-    val color: CellOwner,
-)
+    override val color: CellOwner,
+) : PlayerDto
 
 @Serializable
 enum class SessionPlayerConnectionStatusDto(val model: SessionPlayerConnectionStatus) {
@@ -110,8 +110,12 @@ enum class SessionPlayerConnectionStatusDto(val model: SessionPlayerConnectionSt
 @Serializable
 sealed interface SessionStateDto {
     @Serializable
+    @SerialName("closed")
+    data class Closed(val games: List<FinishedGameSnapshotDto>) : SessionStateDto
+
+    @Serializable
     @SerialName("lobby")
-    data class Lobby(val readyPlayerIds: List<PlayerId> = emptyList()) : SessionStateDto
+    data class Lobby(val readyPlayerIds: List<PlayerId>) : SessionStateDto
 
     sealed interface Game : SessionStateDto
 

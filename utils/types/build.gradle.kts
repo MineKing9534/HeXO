@@ -11,6 +11,13 @@ kotlin {
         dependencies {
             implementation(libs.kotlin.serialization.core)
             implementation(libs.kotlin.coroutines.core)
+            implementation(libs.logging)
+        }
+    }
+
+    sourceSets.jvmMain {
+        dependencies {
+            runtimeOnly(libs.slf4j.api)
         }
     }
 }

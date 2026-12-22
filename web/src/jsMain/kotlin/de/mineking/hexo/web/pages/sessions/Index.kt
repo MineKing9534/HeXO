@@ -27,6 +27,7 @@ import de.mineking.hexo.web.components.CardLoadingState
 import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.ContentCard
 import de.mineking.hexo.web.components.EmptyStateCard
+import de.mineking.hexo.web.components.GameTypeBadge
 import de.mineking.hexo.web.components.RatedFilter
 import de.mineking.hexo.web.components.RatedFilterControl
 import de.mineking.hexo.web.components.ScrollableView
@@ -34,7 +35,6 @@ import de.mineking.hexo.web.format
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.layout.PageData
 import de.mineking.hexo.web.map
-import de.mineking.hexo.web.pages.games.GameTypeBadge
 import de.mineking.hexo.web.rememberEffectiveRepositories
 import de.mineking.hexo.web.rememberHmdRepositories
 import de.mineking.hexo.web.rememberQueryParameter

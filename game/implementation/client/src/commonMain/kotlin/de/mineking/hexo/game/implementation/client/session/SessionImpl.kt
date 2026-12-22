@@ -2,6 +2,9 @@ package de.mineking.hexo.game.implementation.client.session
 
 import de.mineking.hexo.board.toGamePosition
 import de.mineking.hexo.game.implementation.client.HmdApiClient
+import de.mineking.hexo.game.implementation.client.game.AbstractPlayerImpl
+import de.mineking.hexo.game.implementation.client.game.FinishedGameSnapshotImpl
+import de.mineking.hexo.game.implementation.client.game.toModel
 import de.mineking.hexo.game.implementation.protocol.SessionAccessDto
 import de.mineking.hexo.game.implementation.protocol.SessionDto
 import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
@@ -11,17 +14,10 @@ import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.protocol.SessionStateTypeDto
 import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
 import de.mineking.hexo.game.implementation.protocol.toSummary
-import de.mineking.hexo.game.implementation.protocol.types.GameFinishReasonDto
-import de.mineking.hexo.game.implementation.protocol.types.GameResultDto
 import de.mineking.hexo.game.model.PlayerClock
-import de.mineking.hexo.game.model.game.FinishedGameRepository
-import de.mineking.hexo.game.model.game.GameFinishReason
-import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.game.PlayerId
-import de.mineking.hexo.game.model.profile.ProfileReference
-import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.game.model.session.DrawOffer
 import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.GameSessionPlayer
@@ -29,6 +25,7 @@ import de.mineking.hexo.game.model.session.JoinableSessionSnapshot
 import de.mineking.hexo.game.model.session.MutableSession
 import de.mineking.hexo.game.model.session.SessionGame
 import de.mineking.hexo.game.model.session.SessionPlayer
+import de.mineking.hexo.game.model.session.SessionReference
 import de.mineking.hexo.game.model.session.SessionSnapshot
 import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.game.model.session.SessionTurn
@@ -64,6 +61,7 @@ internal open class SessionSnapshotImpl(client: HmdApiClient, dto: SessionSummar
         SessionStateTypeDto.Lobby -> SessionState.Lobby
         SessionStateTypeDto.InGame -> SessionState.InGame
         SessionStateTypeDto.Finished -> SessionState.Finished
+        SessionStateTypeDto.Closed -> SessionState.Closed
     }
 
     override val players: List<SessionPlayer> = dto.players.map {
@@ -71,7 +69,8 @@ internal open class SessionSnapshotImpl(client: HmdApiClient, dto: SessionSummar
     }
 
     companion object {
-        fun of(client: HmdApiClient, dto: SessionDto): SessionSnapshot = of(client, dto.toSummary())
+        fun of(client: HmdApiClient, dto: SessionDto): SessionSnapshot =
+            if (dto.state is SessionStateDto.Closed) ClosedSessionSnapshotImpl(client, dto) else of(client, dto.toSummary())
 
         fun of(client: HmdApiClient, dto: SessionSummaryDto): SessionSnapshot =
             if (dto.access == SessionAccessDto.Joinable && client.client.enableSocket) {
@@ -79,6 +78,13 @@ internal open class SessionSnapshotImpl(client: HmdApiClient, dto: SessionSummar
             } else {
                 SessionSnapshotImpl(client, dto)
             }
+    }
+}
+
+private class ClosedSessionSnapshotImpl(client: HmdApiClient, dto: SessionDto) : BaseSessionSnapshotImpl(client, dto.toSummary()) {
+    override val players = dto.players.map { SessionPlayerImpl(client, it) }
+    override val state = object : SessionState.Detailed.Closed {
+        override val games = (dto.state as SessionStateDto.Closed).games.map { FinishedGameSnapshotImpl(client, it) }
     }
 }
 
@@ -97,10 +103,13 @@ internal open class SessionImpl(
     socket: AbstractSocketIOClient<*, SessionSocketRequest>,
 ) : BaseSessionImpl(client, dto) {
     override val players: List<SessionPlayer> = dto.players.map {
-        SessionPlayerImpl(client, it)
+        if (dto.state is SessionStateDto.Closed) GameSessionPlayerImpl(client, it) else SessionPlayerImpl(client, it)
     }
 
     override val state = when (val state = dto.state) {
+        is SessionStateDto.Closed -> object : SessionState.Detailed.Closed {
+            override val games = state.games.map { FinishedGameSnapshotImpl(client, it) }
+        }
         is SessionStateDto.Lobby -> object : SessionState.Detailed.Lobby {
             override val readyPlayers = state.readyPlayerIds.map { id ->
                 players.firstOrNull { it.id == id } ?: throw MissingSessionPlayerException()
@@ -111,8 +120,8 @@ internal open class SessionImpl(
 
     override val chat = SessionChatImpl(
         dto.chat,
-        client.profileRepository,
-        enabled = !dto.closed,
+        client,
+        enabled = dto.state !is SessionStateDto.Closed,
         players = players,
         sessionId = id,
         socket = socket,
@@ -146,8 +155,8 @@ internal open class GameSessionImpl(
 
     override val chat = SessionChatImpl(
         dto.chat,
-        client.profileRepository,
-        enabled = !dto.closed,
+        client,
+        enabled = true,
         players = players,
         sessionId = id,
         socket = socket,
@@ -172,59 +181,40 @@ internal open class GameSessionImpl(
     }
 
     override val state = gameState
-    override val game: SessionGame = SessionGameImpl(this, dto, (gameState as? SessionState.Detailed.Finished)?.result)
+    override val game: SessionGame = SessionGameImpl(
+        this,
+        SessionReference(client.sessionRepository, id),
+        dto,
+        (gameState as? SessionState.Detailed.Finished)?.result,
+    )
 }
 
 private class SessionGameImpl(
-    session: GameSessionImpl,
+    owner: GameSessionImpl,
+    override val session: SessionReference,
     dto: SessionDto,
     override val result: GameResult?,
 ) : SessionGame {
-    override val id = GameId(dto.id.value)
-    override val startedAt = session.startedAt
+    override val id = checkNotNull(dto.game).id
+    override val startedAt = owner.startedAt
 
-    override val options = session.gameOptions
-    override val tournament = session.tournament
+    override val options = owner.gameOptions
+    override val tournament = owner.tournament
 
     override val position = checkNotNull(dto.game).moves
-        .map { GameMove(it.coordinate, session.getPlayerById(it.player)) }
+        .map { GameMove(it.coordinate, owner.getPlayerById(it.player)) }
         .toGamePosition()
 
-    override val players = session.players
+    override val players = owner.players
 }
 
-private open class SessionPlayerImpl(client: HmdApiClient, dto: SessionPlayerSummaryDto) : SessionPlayer {
+private open class SessionPlayerImpl(client: HmdApiClient, dto: SessionPlayerSummaryDto) : AbstractPlayerImpl(client, dto), SessionPlayer {
     constructor(client: HmdApiClient, dto: SessionPlayerDto) : this(client, dto.toSummary())
 
-    override val id = dto.id
-    override val profile = ProfileSnapshot(
-        reference = dto.profile.id?.let { ProfileReference(client.profileRepository, FinishedGameRepository.Empty, it) },
-        discordId = dto.profile.discordId,
-        displayName = dto.profile.displayName,
-        avatarUrl = dto.profile.avatarUrl,
-    )
     override val connectionStatus = dto.connectionStatus.model
-    override val color = dto.color
-    override val elo = null
-    override val tournamentMatchWins = null
 }
 
 private class GameSessionPlayerImpl(client: HmdApiClient, dto: SessionPlayerDto) : SessionPlayerImpl(client, dto), GameSessionPlayer {
     override val ratingAdjustment = null
     override val clock = dto.clock?.model
 }
-
-internal fun GameResultDto.toModel(getPlayerById: (PlayerId) -> GameSessionPlayer) = GameResult(
-    winner = winnerId?.let(getPlayerById),
-    duration = duration,
-    reason = when (val reason = reason) {
-        is GameFinishReasonDto.Regular -> GameFinishReason.Regular(reason.length)
-        is GameFinishReasonDto.Timeout -> GameFinishReason.Timeout
-        is GameFinishReasonDto.Surrender -> GameFinishReason.Surrender(getPlayerById(reason.surrenderingPlayerId))
-        is GameFinishReasonDto.Disconnect -> GameFinishReason.Disconnect(getPlayerById(reason.disconnectedPlayerId))
-        is GameFinishReasonDto.DrawAgreement -> GameFinishReason.DrawAgreement
-        is GameFinishReasonDto.Terminated -> GameFinishReason.Terminated
-        is GameFinishReasonDto.Abandoned -> GameFinishReason.Abandoned
-        is GameFinishReasonDto.Aborted -> GameFinishReason.Aborted(getPlayerById(reason.abortingPlayerId))
-    },
-)
