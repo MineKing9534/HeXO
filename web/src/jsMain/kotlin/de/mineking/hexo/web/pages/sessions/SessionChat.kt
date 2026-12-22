@@ -49,12 +49,10 @@ import de.mineking.hexo.web.rememberSoundPlayer
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.attributes.ATarget
 import org.jetbrains.compose.web.attributes.ButtonType
-import org.jetbrains.compose.web.attributes.onSubmit
 import org.jetbrains.compose.web.attributes.target
 import org.jetbrains.compose.web.attributes.type
 import org.jetbrains.compose.web.dom.A
 import org.jetbrains.compose.web.dom.Div
-import org.jetbrains.compose.web.dom.Form
 import org.jetbrains.compose.web.dom.Img
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
@@ -79,6 +77,8 @@ internal fun SessionChatButton(controller: SessionChatController, gameController
         placement = PopoverPlacement.Top,
         alignment = PopoverAlignment.Start,
         boundarySelector = "[data-board-pane]",
+        initialFocusSelector = "input:not([readonly])",
+        autoDismiss = false,
         popoverAttrs = {
             classes(
                 "flex", "h-[30rem]", "w-96", "flex-col", "overflow-hidden!", "p-0!", "outline-none",
@@ -406,18 +406,18 @@ private fun ChatGameEndedLabel(result: GameResult) {
 }
 
 @Composable
-private fun ChatSendButton(controller: SessionChatController) {
+private fun ChatSendButton(controller: SessionChatController, onSend: () -> Unit) {
     ActionButton(
         tooltip = if (controller.sending) "Sending message…" else "Send message",
         style = ButtonStyle.Solid,
         color = Color.Sky,
         enabled = controller.isValid,
         attrs = {
-            type(ButtonType.Submit)
+            type(ButtonType.Button)
             attr("aria-busy", controller.sending.toString())
             classes("p-1.5!")
         },
-        onClick = {},
+        onClick = onSend,
     ) {
         if (controller.sending) {
             LucideLoaderCircle(Modifier.ariaHidden().attrsModifier { classes("size-4", "animate-spin") })
@@ -455,13 +455,7 @@ private fun DrawOfferButton(controller: JoinedGameController) {
 @Composable
 private fun ChatMessageForm(controller: SessionChatController, gameController: JoinedGameController?) {
     val scope = rememberCoroutineScope()
-    Form(attrs = {
-        classes("flex", "shrink-0", "flex-col", "gap-2", "p-3")
-        onSubmit {
-            it.preventDefault()
-            scope.launch { controller.send() }
-        }
-    }) {
+    Div({ classes("flex", "shrink-0", "flex-col", "gap-2", "p-3") }) {
         Div({
             classes(
                 "flex", "items-center", "gap-2", "rounded-xl", "border", "border-slate-700/70", "bg-slate-800",
@@ -477,10 +471,16 @@ private fun ChatMessageForm(controller: SessionChatController, gameController: J
                     classes("min-w-0", "flex-1", "border-0!", "bg-transparent!", "p-1!")
                     ariaLabel("Chat message")
                     attr("maxlength", SESSION_CHAT_MAX_MESSAGE_LENGTH.toString())
+                    onKeyDown { event ->
+                        if (event.key == "Enter" && event.nativeEvent.asDynamic().isComposing != true) {
+                            event.preventDefault()
+                            if (controller.isValid) scope.launch { controller.send() }
+                        }
+                    }
                 },
             )
             gameController?.let { DrawOfferButton(it) }
-            ChatSendButton(controller)
+            ChatSendButton(controller) { scope.launch { controller.send() } }
         }
         controller.error?.let { error ->
             P({
