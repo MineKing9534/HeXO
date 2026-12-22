@@ -330,7 +330,7 @@ internal class ServerSession(
     context(_: LockContext)
     private suspend fun createPlayer(user: User) = ServerSessionPlayer(
         id = PlayerId(NanoId.generate().value),
-        color = CellOwner.entries[players.size],
+        color = CellOwner.entries.first { color -> players.values.none { it.color == color } },
         profile = createProfile(user),
     )
 }

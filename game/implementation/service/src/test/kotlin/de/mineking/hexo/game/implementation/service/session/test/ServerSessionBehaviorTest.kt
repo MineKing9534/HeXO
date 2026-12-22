@@ -63,6 +63,29 @@ class ServerSessionBehaviorTest {
     }
 
     @Test
+    fun `joining after a lobby seat is vacated reuses the vacant color`() = runTest {
+        val service = createService(backgroundScope)
+        val departingUser = anonymousUser("departing")
+        val remainingUser = anonymousUser("remaining")
+        val joiningUser = anonymousUser("joining")
+        val session = createSession(service, departingUser)
+        assertIs<Result.Success<ServerSession>>(
+            remainingUser.run { service.joinSession(session.id, socket("remaining")) },
+        )
+
+        departingUser.run { session.disconnect(initialSocket(departingUser)) }
+        val result = joiningUser.run { service.joinSession(session.id, socket("joining")) }
+
+        assertIs<Result.Success<ServerSession>>(result)
+        remainingUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        joiningUser.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
+        val snapshot = joiningUser.run { session.toDto() }
+        assertIs<SessionStateDto.InGame>(snapshot.state)
+        assertEquals(2, snapshot.players.size)
+        assertEquals(2, snapshot.players.map { it.color }.distinct().size)
+    }
+
+    @Test
     @OptIn(ExperimentalCoroutinesApi::class)
     fun `reconnecting before disconnect expiry keeps the game active`() = runTest {
         val service = createService(backgroundScope)
