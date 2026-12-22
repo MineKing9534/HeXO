@@ -67,7 +67,9 @@ sealed interface JoinedSessionState : SessionState.Detailed {
     }
 }
 
-interface JoinedSession : MutableSession {
+interface JoinedSessionSnapshot : SessionSnapshot
+
+interface JoinedSession : MutableSession, JoinedSessionSnapshot {
     val self: SessionPlayer
     override val state: JoinedSessionState
 }

@@ -23,6 +23,7 @@ import de.mineking.hexo.game.model.session.DrawOffer
 import de.mineking.hexo.game.model.session.GameSession
 import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.session.JoinableSessionSnapshot
+import de.mineking.hexo.game.model.session.JoinedSessionSnapshot
 import de.mineking.hexo.game.model.session.MutableSession
 import de.mineking.hexo.game.model.session.SessionGame
 import de.mineking.hexo.game.model.session.SessionPlayer
@@ -74,12 +75,11 @@ internal open class SessionSnapshotImpl(client: HmdApiClient, dto: SessionSummar
         fun of(client: HmdApiClient, dto: SessionDto): SessionSnapshot =
             if (dto.state is SessionStateDto.Closed) ClosedSessionSnapshotImpl(client, dto) else of(client, dto.toSummary())
 
-        fun of(client: HmdApiClient, dto: SessionSummaryDto): SessionSnapshot =
-            if (dto.access == SessionAccessDto.Joinable && client.client.enableSocket) {
-                JoinableSessionSnapshotImpl(client, dto)
-            } else {
-                SessionSnapshotImpl(client, dto)
-            }
+        fun of(client: HmdApiClient, dto: SessionSummaryDto): SessionSnapshot = when (dto.access) {
+            is SessionAccessDto.Joined -> JoinedSessionSnapshotImpl(client, dto)
+            SessionAccessDto.Joinable if client.client.enableSocket -> JoinableSessionSnapshotImpl(client, dto)
+            else -> SessionSnapshotImpl(client, dto)
+        }
     }
 }
 
@@ -93,6 +93,8 @@ private class ClosedSessionSnapshotImpl(client: HmdApiClient, dto: SessionDto) :
 private class JoinableSessionSnapshotImpl(client: HmdApiClient, dto: SessionSummaryDto) : SessionSnapshotImpl(client, dto), JoinableSessionSnapshot {
     override suspend fun join() = client.sessionRepository.joinSession(id)
 }
+
+private class JoinedSessionSnapshotImpl(client: HmdApiClient, dto: SessionSummaryDto) : SessionSnapshotImpl(client, dto), JoinedSessionSnapshot
 
 internal abstract class BaseSessionImpl(
     client: HmdApiClient,
