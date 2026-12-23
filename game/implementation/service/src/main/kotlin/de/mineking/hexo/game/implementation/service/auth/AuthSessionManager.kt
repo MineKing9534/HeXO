@@ -114,13 +114,18 @@ class AuthSessionManager(
     internal suspend fun createSession(tokens: TokenResponse) = database.transaction(readOnly = false) {
         acquireLock("hexo:principal:discord:${tokens.details.id.value}")
 
-        val existing = PrincipalTable.select(PrincipalTable.id)
+        val existing = PrincipalTable.select(PrincipalTable.id, PrincipalTable.profileId)
             .where(PrincipalTable.discordId eq tokens.details.id)
             .execute()
             .firstOrNull()
-            ?.value
 
-        if (existing != null) return@transaction createSession0(existing)
+        if (existing != null) {
+            ProfileTable.update(where = ProfileTable.id eq existing[PrincipalTable.profileId]) {
+                this[ProfileTable.displayName] = tokens.details.username
+                this[ProfileTable.image] = tokens.details.avatarUrl
+            }.execute()
+            return@transaction createSession0(existing[PrincipalTable.id].value)
+        }
 
         val created = createProfile(tokens.details)
         createSession0(created)

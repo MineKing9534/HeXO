@@ -127,6 +127,7 @@ internal class SessionRepositoryImpl(
         } else {
             socket.registerSessionListeners()
             client.coroutineScope.launch {
+                awaitProfileAuthentication()
                 client.prepareSocketAuthentication()
                 val _ = socket.connect()
             }
@@ -235,12 +236,20 @@ internal class SessionRepositoryImpl(
 
     private suspend fun connectedSocket(): SessionSocketClient {
         val socket = checkNotNull(socket) { "Creating or joining sessions requires a SocketIO connection" }
+        awaitProfileAuthentication()
         if (!socket.connectionStarted) {
             client.prepareSocketAuthentication()
         }
         socket.connect().await()
         socket.connected.first { it }
         return socket
+    }
+
+    private suspend fun awaitProfileAuthentication() {
+        if (!client.client.enableSocket) return
+
+        val profileState = client.profileRepositoryImpl.currentProfile.first { it !is EntityState.Loading }
+        if (profileState is EntityState.Failed) throw profileState.exception
     }
 
     override suspend fun getSessions(selector: SessionSelector): QueryResult<SessionSnapshot> {
