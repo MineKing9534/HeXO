@@ -11,7 +11,9 @@ import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideFlag
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideOctagonX
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideTrophy
+import de.mineking.hexo.board.Board
 import de.mineking.hexo.board.render.compose.BoardInteraction
+import de.mineking.hexo.board.render.compose.BoardViewport
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.game.playerWithColor
 import de.mineking.hexo.game.model.session.JoinedGameSession
@@ -37,52 +39,122 @@ internal fun JoinedGameBoardPane(
     var confirmation by remember(session.game.id, session.game.startedAt) {
         mutableStateOf<GameExitAction?>(null)
     }
-    val position = state.position
-    val board = rememberGameBoard(position, boardViewManager)
+    var claimWinConfirmationOpen by remember(session.game.id, session.game.startedAt) {
+        mutableStateOf(false)
+    }
+    val board = rememberGameBoard(state.position, boardViewManager)
     val viewport = rememberGameBoardViewport(session.game, boardViewManager)
 
+    JoinedGameBoardContent(
+        session = session,
+        state = state,
+        controller = controller,
+        boardViewManager = boardViewManager,
+        board = board,
+        viewport = viewport.value,
+        onViewportChange = { viewport.value = it },
+        viewerPlayerId = viewerPlayerId,
+        confirmationOpen = confirmation != null,
+        claimWinConfirmationOpen = claimWinConfirmationOpen,
+        toolbarContent = toolbarContent,
+        onClaimWin = { if (!state.pending && state.canClaimWin) claimWinConfirmationOpen = true },
+        onRequestExit = { action ->
+            if (!state.pending && action == state.exitAction) confirmation = action
+        },
+    )
+
+    GameActionConfirmations(
+        session = session,
+        state = state,
+        exitConfirmation = confirmation,
+        claimWinConfirmationOpen = claimWinConfirmationOpen,
+        onDismissExit = { confirmation = null },
+        onConfirmExit = { action ->
+            confirmation = null
+            controller.exit(action)
+        },
+        onDismissClaimWin = { claimWinConfirmationOpen = false },
+        onConfirmClaimWin = {
+            claimWinConfirmationOpen = false
+            controller.claimWin()
+        },
+    )
+}
+
+@Composable
+private fun JoinedGameBoardContent(
+    session: JoinedGameSession,
+    state: JoinedGameUiState,
+    controller: JoinedGameController,
+    boardViewManager: GameBoardViewManager,
+    board: Board,
+    viewport: BoardViewport,
+    onViewportChange: (BoardViewport) -> Unit,
+    viewerPlayerId: PlayerId?,
+    confirmationOpen: Boolean,
+    claimWinConfirmationOpen: Boolean,
+    toolbarContent: (@Composable (JoinedGameController) -> Unit)?,
+    onClaimWin: () -> Unit,
+    onRequestExit: (GameExitAction) -> Unit,
+) {
+    val position = state.position
     BoardPane(
         board = board,
         boardViewManager = boardViewManager,
-        readOnly = !state.canPlace || confirmation != null,
+        readOnly = !state.canPlace || confirmationOpen || claimWinConfirmationOpen,
         showOpenInSandbox = false,
-        viewport = viewport.value,
-        onViewportChange = { viewport.value = it },
+        viewport = viewport,
+        onViewportChange = onViewportChange,
         onBoardInteraction = { interaction ->
             when (interaction) {
-                is BoardInteraction.PlaceCell -> if (confirmation == null) controller.placeCell(interaction.coordinate)
+                is BoardInteraction.PlaceCell -> if (!confirmationOpen && !claimWinConfirmationOpen) {
+                    controller.placeCell(interaction.coordinate)
+                }
                 is BoardInteraction.HighlightBoardInteraction -> boardViewManager.apply(interaction)
             }
         },
         toolbarContent = {
-            ParticipantControls(
-                state = state,
-                onClaimWin = controller::claimWin,
-                onRequestExit = { action ->
-                    if (!state.pending && action == state.exitAction) confirmation = action
-                },
-            )
+            ParticipantControls(state, onClaimWin, onRequestExit)
         },
         controlsContent = { toolbarContent?.invoke(controller) },
     ) {
         TurnIndicator(
             game = session.game,
-            currentPlayer = session.game.playerWithColor(position.nextTurn.player).takeIf { session.state is JoinedSessionState.Game.InGame },
+            currentPlayer = session.game.playerWithColor(position.nextTurn.player)
+                .takeIf { session.state is JoinedSessionState.Game.InGame },
             placementsRemaining = position.nextTurn.placementsRemaining,
             move = Int.MAX_VALUE,
             viewerPlayerId = viewerPlayerId,
         )
     }
+}
 
-    confirmation?.takeIf { session.state is JoinedSessionState.Game.InGame }?.let { action ->
+@Composable
+private fun GameActionConfirmations(
+    session: JoinedGameSession,
+    state: JoinedGameUiState,
+    exitConfirmation: GameExitAction?,
+    claimWinConfirmationOpen: Boolean,
+    onDismissExit: () -> Unit,
+    onConfirmExit: (GameExitAction) -> Unit,
+    onDismissClaimWin: () -> Unit,
+    onConfirmClaimWin: () -> Unit,
+) {
+    if (session.state !is JoinedSessionState.Game.InGame) return
+
+    exitConfirmation?.let { action ->
         GameExitConfirmation(
             action = action,
             enabled = !state.pending && action == state.exitAction,
-            onDismiss = { confirmation = null },
-            onConfirm = {
-                confirmation = null
-                controller.exit(action)
-            },
+            onDismiss = onDismissExit,
+            onConfirm = { onConfirmExit(action) },
+        )
+    }
+    if (claimWinConfirmationOpen) {
+        ClaimWinConfirmation(
+            enabled = !state.pending && state.canClaimWin,
+            onDismiss = onDismissClaimWin,
+            onConfirm = onConfirmClaimWin,
         )
     }
 }
@@ -130,6 +202,25 @@ private fun ParticipantControls(
 }
 
 @Composable
+private fun ClaimWinConfirmation(
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    GameActionConfirmation(
+        title = "Claim Win?",
+        message = "Claim a win for this game? This cannot be undone.",
+        actionLabel = "Claim Win",
+        color = Color.Emerald,
+        enabled = enabled,
+        onDismiss = onDismiss,
+        onConfirm = onConfirm,
+    ) {
+        LucideTrophy(Modifier.ariaHidden().attrsModifier { classes("size-4", "shrink-0") })
+    }
+}
+
+@Composable
 private fun GameExitIcon(action: GameExitAction) {
     val modifier = Modifier.ariaHidden().attrsModifier { classes("size-4", "shrink-0") }
     when (action) {
@@ -145,11 +236,49 @@ private fun GameExitConfirmation(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val title = when (action) {
+        GameExitAction.Surrender -> "Surrender Game?"
+        GameExitAction.Abort -> "Abort Game?"
+    }
+    val message = when (action) {
+        GameExitAction.Surrender -> "Your opponent will win this game. This cannot be undone."
+        GameExitAction.Abort -> "End this game without a winner? This cannot be undone."
+    }
+    val actionLabel = when (action) {
+        GameExitAction.Surrender -> "Surrender"
+        GameExitAction.Abort -> "Abort Game"
+    }
+    val color = when (action) {
+        GameExitAction.Surrender -> Color.Rose
+        GameExitAction.Abort -> Color.Yellow
+    }
+
+    GameActionConfirmation(
+        title = title,
+        message = message,
+        actionLabel = actionLabel,
+        color = color,
+        enabled = enabled,
+        onDismiss = onDismiss,
+        onConfirm = onConfirm,
+    ) {
+        GameExitIcon(action)
+    }
+}
+
+@Composable
+private fun GameActionConfirmation(
+    title: String,
+    message: String,
+    actionLabel: String,
+    color: Color,
+    enabled: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    confirmIcon: @Composable () -> Unit,
+) {
     Dialog(
-        title = when (action) {
-            GameExitAction.Surrender -> "Surrender Game?"
-            GameExitAction.Abort -> "Abort Game?"
-        },
+        title = title,
         onClose = onDismiss,
         actionRow = {
             Button({
@@ -162,24 +291,15 @@ private fun GameExitConfirmation(
                 classes(
                     "inline-flex", "items-center", "gap-2", "rounded-lg", "border", "px-4", "py-2", "text-sm", "font-bold", "transition-colors",
                 )
-                when (action) {
-                    GameExitAction.Surrender -> solidButtonClasses(Color.Rose, enabled)
-                    GameExitAction.Abort -> solidButtonClasses(Color.Yellow, enabled)
-                }
+                solidButtonClasses(color, enabled)
                 if (!enabled) disabled()
                 onClick { onConfirm() }
             }) {
-                GameExitIcon(action)
-                when (action) {
-                    GameExitAction.Surrender -> Text("Surrender")
-                    GameExitAction.Abort -> Text("Abort Game")
-                }
+                confirmIcon()
+                Text(actionLabel)
             }
         },
     ) {
-        when (action) {
-            GameExitAction.Surrender -> Text("Your opponent will win this game. This cannot be undone.")
-            GameExitAction.Abort -> Text("End this game without a winner? This cannot be undone.")
-        }
+        Text(message)
     }
 }
