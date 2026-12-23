@@ -24,6 +24,7 @@ import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.cards.Card
 import de.mineking.hexo.web.components.colorButtonClasses
+import de.mineking.hexo.web.components.controls.Dialog
 import de.mineking.hexo.web.components.controls.TextInput
 import de.mineking.hexo.web.components.navigation.PageHero
 import de.mineking.hexo.web.components.navigation.PageHeroAccent
@@ -49,9 +50,72 @@ private data class LobbyGameOptions(
 internal fun LobbyCreateCard(sessionRepository: MutableSessionRepository?) {
     var visibility by remember { mutableStateOf(GameVisibility.Public) }
     var timeSettings by remember { mutableStateOf(LobbyTimeSettings()) }
+    var createDialogOpen by remember { mutableStateOf(false) }
     val options = LobbyGameOptions(visibility, timeSettings.timeControl)
 
+    fun onSettingsChange(newVisibility: GameVisibility, newTimeSettings: LobbyTimeSettings) {
+        visibility = newVisibility
+        timeSettings = newTimeSettings
+    }
+
     Div({ classes("flex", "min-w-0", "flex-col", "gap-5") }) {
+        MobileLobbyCreateTrigger { createDialogOpen = true }
+        DesktopLobbyCreateCard(sessionRepository, options, visibility, timeSettings, ::onSettingsChange)
+    }
+
+    if (createDialogOpen) {
+        Dialog(
+            title = "Create a lobby",
+            supportingText = "Choose your game settings and open a session for others to join.",
+            onClose = { createDialogOpen = false },
+        ) {
+            LobbyCreateSettings(sessionRepository, options, visibility, timeSettings, ::onSettingsChange)
+        }
+    }
+}
+
+@Composable
+private fun MobileLobbyCreateTrigger(onClick: () -> Unit) {
+    Button({
+        classes(
+            "group", "flex", "w-full", "cursor-pointer", "items-center", "gap-3", "rounded-2xl", "border", "border-slate-800",
+            "bg-slate-900/90", "p-4", "text-left", "shadow-lg", "shadow-black/10", "transition-colors", "hover:border-slate-700",
+            "hover:bg-slate-800/50", "focus-visible:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/50", "xl:hidden",
+        )
+        attr("aria-haspopup", "dialog")
+        onClick { onClick() }
+    }) {
+        Span({
+            classes(
+                "grid", "size-11", "shrink-0", "place-items-center", "rounded-xl", "border", "border-emerald-400/25",
+                "bg-emerald-400/10", "text-emerald-300",
+            )
+        }) {
+            LucideSparkles(Modifier.ariaHidden().attrsModifier { classes("size-5") })
+        }
+        Div({ classes("min-w-0", "flex-1") }) {
+            Span({ classes("block", "font-bold", "text-slate-100") }) { Text("Create a lobby") }
+            Span({ classes("mt-0.5", "block", "text-xs", "leading-relaxed", "text-slate-400") }) {
+                Text("Choose game settings and open a session.")
+            }
+        }
+        LucideArrowRight(
+            Modifier.ariaHidden().attrsModifier {
+                classes("size-5", "shrink-0", "text-slate-400", "transition-transform", "group-hover:translate-x-0.5")
+            },
+        )
+    }
+}
+
+@Composable
+private fun DesktopLobbyCreateCard(
+    sessionRepository: MutableSessionRepository?,
+    options: GameOptions,
+    visibility: GameVisibility,
+    timeSettings: LobbyTimeSettings,
+    onSettingsChange: (GameVisibility, LobbyTimeSettings) -> Unit,
+) {
+    Div({ classes("hidden", "min-w-0", "flex-col", "gap-5", "xl:flex") }) {
         PageHero(
             eyebrow = "Start playing",
             title = "Create a lobby",
@@ -62,20 +126,29 @@ internal fun LobbyCreateCard(sessionRepository: MutableSessionRepository?) {
             LucideSparkles(Modifier.ariaHidden().attrsModifier { classes("size-6") })
         }
 
-        Card({
-            classes("w-full", "overflow-hidden", "border-slate-700", "bg-slate-900/95")
-        }) {
-            Div({ classes("flex", "flex-col", "gap-4", "p-4") }) {
-                LobbyVisibilityOptions(visibility) { visibility = it }
-                LobbyTimeControlOptions(timeSettings.mode) { timeSettings = timeSettings.copy(mode = it) }
-                Div({
-                    classes("h-36", "rounded-xl", "border", "border-slate-700/70", "bg-slate-950/40", "p-2", "sm:h-20")
-                }) {
-                    LobbyTimeControlSettings(timeSettings) { timeSettings = it }
-                }
-                CreateLobbyAction(sessionRepository, options)
-            }
+        Card({ classes("w-full", "overflow-hidden", "border-slate-700", "bg-slate-900/95") }) {
+            LobbyCreateSettings(sessionRepository, options, visibility, timeSettings, onSettingsChange)
         }
+    }
+}
+
+@Composable
+private fun LobbyCreateSettings(
+    sessionRepository: MutableSessionRepository?,
+    options: GameOptions,
+    visibility: GameVisibility,
+    timeSettings: LobbyTimeSettings,
+    onSettingsChange: (GameVisibility, LobbyTimeSettings) -> Unit,
+) {
+    Div({ classes("flex", "flex-col", "gap-4") }) {
+        LobbyVisibilityOptions(visibility) { onSettingsChange(it, timeSettings) }
+        LobbyTimeControlOptions(timeSettings.mode) { onSettingsChange(visibility, timeSettings.copy(mode = it)) }
+        Div({
+            classes("h-36", "rounded-xl", "border", "border-slate-700/70", "bg-slate-950/40", "p-2", "sm:h-20")
+        }) {
+            LobbyTimeControlSettings(timeSettings) { onSettingsChange(visibility, it) }
+        }
+        CreateLobbyAction(sessionRepository, options)
     }
 }
 
@@ -175,7 +248,12 @@ private fun OptionGroup(label: String, columns: Int = 2, content: @Composable ()
             Text(label)
         }
         Div({
-            classes("grid", "gap-2", if (columns == 3) "grid-cols-3" else "grid-cols-2")
+            classes("grid", "gap-2")
+            if (columns == 3) {
+                classes("grid-cols-1", "sm:grid-cols-3")
+            } else {
+                classes("grid-cols-2")
+            }
         }) {
             content()
         }

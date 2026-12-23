@@ -61,20 +61,20 @@ fun LobbyListPage() {
 
     Div({
         classes(
-            "mx-auto", "grid", "min-h-0", "w-full", "flex-1", "grid-cols-1", "gap-6", "overflow-y-auto", "pb-4",
-            "xl:h-full", "xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]", "xl:overflow-hidden",
+            "mx-auto", "flex", "min-h-0", "w-full", "flex-1", "flex-col", "gap-6", "overflow-y-auto", "pb-4",
+            "xl:h-full", "xl:grid", "xl:grid-rows-1", "xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]", "xl:overflow-hidden",
         )
     }) {
         Div({
             classes(
-                "mx-auto", "flex", "min-h-0", "min-w-0", "w-full", "max-w-5xl", "flex-col", "gap-4",
+                "mx-auto", "flex", "h-max", "min-h-0", "min-w-0", "w-full", "max-w-5xl", "shrink-0", "flex-col", "gap-4",
                 "xl:max-h-full", "xl:overflow-y-auto", "xl:pr-2",
             )
         }) {
             LobbyCreateCard(rememberHmdRepositories()?.sessionRepository)
         }
 
-        Div({ classes("mx-auto", "flex", "min-h-0", "min-w-0", "w-full", "max-w-5xl", "flex-col", "xl:h-full") }) {
+        Div({ classes("mx-auto", "flex", "h-max", "min-h-0", "min-w-0", "w-full", "max-w-5xl", "shrink-0", "flex-col", "xl:h-full") }) {
             if (client == null) {
                 LoadingState(filter)
             } else {
@@ -122,7 +122,7 @@ private fun LobbyList(
 private fun LobbyListCard(expanded: Boolean, content: @Composable () -> Unit) {
     Card({
         classes("flex", "min-h-0", "w-full", "flex-col", "gap-4", "overflow-hidden", "p-4")
-        if (expanded) classes("flex-1", "xl:h-full") else classes("shrink-0")
+        if (expanded) classes("xl:flex-1", "xl:h-full") else classes("shrink-0")
     }) {
         content()
     }
