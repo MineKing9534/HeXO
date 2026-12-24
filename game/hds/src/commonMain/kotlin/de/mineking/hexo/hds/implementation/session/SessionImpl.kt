@@ -8,6 +8,7 @@ import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
 import de.mineking.hexo.game.model.game.FinishedGameSnapshot
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.Player
@@ -63,13 +64,12 @@ internal class ListSessionImpl(
         rated = dto.rated,
         visibility = GameVisibility.Public,
         timeControl = dto.timeControl,
-    )
+    ).toModel(client)
 
     override val createdAt = dto.createdAt
     override val startedAt = dto.startedAt
     override val state = if (hasStarted()) SessionState.InGame else SessionState.Lobby
 
-    override val tournament = null
     override val players = createPlayerList(client, null, dto.players)
 }
 
@@ -78,7 +78,7 @@ internal class RetrievedSessionImpl(
     dto: SessionDto,
 ) : BaseSessionImpl() {
     override val id = dto.id
-    override val gameOptions = dto.gameOptions
+    override val gameOptions = dto.gameOptions.toModel(client, dto.tournament)
 
     override val createdAt = Instant.DISTANT_PAST
     override val startedAt = if (dto.state is SessionStateDto.GameSessionState) Instant.DISTANT_PAST else null
@@ -88,7 +88,6 @@ internal class RetrievedSessionImpl(
         is SessionStateDto.Finished -> SessionState.Finished
     }
 
-    override val tournament = dto.tournament?.toModel(client)
     override val players = createPlayerList(client, dto.tournament, dto.players)
 }
 
@@ -131,7 +130,6 @@ internal class ClosedSessionImpl(
     override val createdAt = source.createdAt
     override val startedAt = source.startedAt
     override val gameOptions = source.gameOptions
-    override val tournament = source.tournament
     override val players = source.players
     override val chat = source.chat
     override val state = object : SessionState.Detailed.Closed {
@@ -149,7 +147,6 @@ internal class ObservedFinishedGameSnapshot(
     override val session = source.session
     override val startedAt = source.startedAt
     override val options = source.options
-    override val tournament = source.tournament
     override val moveCount = source.moveCount
     override val url = client.finishedGameRepository.urlOf(id)
     override val players = source.players.map<_, FinishedGamePlayer> { player ->
@@ -177,8 +174,7 @@ internal class ObservedLobbySessionImpl(
     override val id = dto.id
     override val createdAt = stateDto.createdAt
     override val startedAt = null
-    override val gameOptions = dto.gameOptions
-    override val tournament = dto.tournament?.toModel(client)
+    override val gameOptions = dto.gameOptions.toModel(client, dto.tournament)
 
     override val state = object : SessionState.Detailed.Lobby {
         override val readyPlayers: List<SessionPlayer> = emptyList()
@@ -198,8 +194,7 @@ private class ObservedGameSessionImpl(
     fun getPlayerById(id: PlayerId) = players.firstOrNull { it.id == id } ?: throw MissingSessionPlayerException()
 
     override val id = dto.id
-    override val gameOptions = dto.gameOptions
-    override val tournament = dto.tournament?.toModel(client)
+    override val gameOptions = dto.gameOptions.toModel(client, dto.tournament)
 
     override val createdAt = stateDto.createdAt
     override val startedAt = stateDto.startedAt
@@ -227,7 +222,7 @@ private class ObservedGameSessionImpl(
         is SessionStateDto.InGame -> {
             val player = getPlayerById(gameState.currentTurnPlayerId!!)
             object : SessionState.Detailed.InGame {
-                override fun canAbort() = tournament != null && game.position.moves.size <= 3
+                override fun canAbort() = gameOptions.mode !is GameMode.Tournament && game.position.moves.size <= 3
                 override fun canClaimWin() = false
                 override fun canRequestDraw() = drawOffer == null &&
                     gameState.turnCount >= stateDto.drawRequestAvailableAfterTurn
@@ -308,9 +303,8 @@ private class SessionGameImpl(
     override val id = (dto.state as SessionStateDto.GameSessionState).gameId
     override val startedAt = source.startedAt
     override val result = (source.state as? SessionState.Detailed.Finished)?.result
-    override val options = dto.gameOptions
+    override val options = source.gameOptions
     override val players = source.players
-    override val tournament = source.tournament
     override val position = gameState.cells!!.map { move ->
         GameMove(
             coordinate = CellCoordinate(move.q, move.r),

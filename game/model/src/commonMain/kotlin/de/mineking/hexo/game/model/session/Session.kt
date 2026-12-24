@@ -7,7 +7,6 @@ import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.game.Player
-import de.mineking.hexo.game.model.game.TournamentMatchSnapshot
 import de.mineking.hexo.game.model.profile.ProfileSnapshot
 import de.mineking.hexo.utils.types.Entity
 import de.mineking.hexo.utils.types.EntityId
@@ -101,7 +100,6 @@ interface SessionSnapshot : Entity<SessionId>, SessionCreation {
     override val url: String
     val provider: DataProvider? get() = null
     val gameOptions: GameOptions
-    val tournament: TournamentMatchSnapshot?
 
     val players: List<SessionPlayer>
     val state: SessionState

@@ -36,7 +36,6 @@ interface GameSnapshot {
     val startedAt: Instant
     val result: GameResult?
     val options: GameOptions
-    val tournament: TournamentMatchSnapshot?
     val moveCount: Int
     val players: List<Player>
 }
@@ -67,8 +66,15 @@ enum class GameVisibility {
     @SerialName("private") Private,
 }
 
+sealed interface GameMode {
+    data object Casual : GameMode
+    data object Rated : GameMode
+    data object Testing : GameMode
+    data class Tournament(val tournament: TournamentMatchSnapshot) : GameMode
+}
+
 interface GameOptions {
-    val rated: Boolean
+    val mode: GameMode
     val visibility: GameVisibility
     val timeControl: TimeControl
 }

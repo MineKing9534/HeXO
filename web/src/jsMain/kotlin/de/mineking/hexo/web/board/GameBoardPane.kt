@@ -27,8 +27,10 @@ import de.mineking.hexo.board.render.image.theme.withAlpha
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
 import de.mineking.hexo.game.model.game.Game
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.PlayerId
+import de.mineking.hexo.game.model.game.TournamentMatchSnapshot
 import de.mineking.hexo.game.model.game.playerWithColor
 import de.mineking.hexo.game.model.session.GameSessionPlayer
 import de.mineking.hexo.game.model.tournament.requiredWins
@@ -74,7 +76,7 @@ fun GameBoardPane(
     val viewport = rememberGameBoardViewport(game, boardViewManager)
     val currentMove = boardViewManager.currentMove
     val position = game.rememberPosition(currentMove)
-    val allowAnalyzerOverlay = !(isLive && game.options.rated)
+    val allowAnalyzerOverlay = !isLive || game.options.mode !is GameMode.Tournament
 
     val shouldAnalyze by SettingsKey.SessionAnalyzer.collectAsState()
     val analyzerTurn = if (shouldAnalyze && (isLive || currentMove < game.moveCount)) {
@@ -318,8 +320,12 @@ internal fun TurnIndicator(
     viewerPlayerId: PlayerId?,
 ) {
     Div({ classes("pointer-events-none", "absolute", "top-3", "left-3", "right-3", "mx-auto", "max-w-xl") }) {
-        if (game.tournament != null) TournamentInfoCard(game)
-        if (game.options.rated) RatedInfoCard(game)
+        when (val mode = game.options.mode) {
+            is GameMode.Tournament -> TournamentInfoCard(mode.tournament, game.players)
+            is GameMode.Rated -> RatedInfoCard(game)
+            is GameMode.Testing -> TestingInfoCard()
+            is GameMode.Casual -> Unit
+        }
 
         Div({ classes("grid", "grid-cols-2", "items-start", "gap-2", "sm:gap-3") }) {
             game.players.forEach { player ->
@@ -368,6 +374,17 @@ private fun PlayerTurnCard(game: Game, player: Player, currentPlayer: Player?, p
 }
 
 @Composable
+private fun TestingInfoCard() {
+    HudInfoCard(
+        header = { HudInfoTitle("bg-violet-400", "text-violet-300", "Testing game") },
+    ) {
+        Span({ classes("text-xs", "font-medium", "text-neutral-300") }) {
+            Text("This game does not affect statistics.")
+        }
+    }
+}
+
+@Composable
 private fun RatedInfoCard(game: Game) {
     HudInfoCard(
         header = {
@@ -388,9 +405,7 @@ private fun RatedInfoCard(game: Game) {
 }
 
 @Composable
-private fun TournamentInfoCard(game: Game) {
-    val tournament = game.tournament ?: return
-
+private fun TournamentInfoCard(tournament: TournamentMatchSnapshot, players: List<Player>) {
     HudInfoCard(
         header = {
             Div({ classes("min-w-0") }) {
@@ -409,7 +424,7 @@ private fun TournamentInfoCard(game: Game) {
         },
     ) {
         Div({ classes("grid", "grid-cols-2", "gap-2") }) {
-            game.players.forEach { player ->
+            players.forEach { player ->
                 HudPlayerRow(player) {
                     Span({ classes("shrink-0", "tabular-nums") }) {
                         Span({

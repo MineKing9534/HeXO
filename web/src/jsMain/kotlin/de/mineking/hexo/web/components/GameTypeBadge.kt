@@ -5,10 +5,11 @@ import com.varabyte.kobweb.compose.ui.Modifier
 import com.varabyte.kobweb.compose.ui.attrsModifier
 import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideCircleMinus
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideFlaskConical
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideStar
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideTrophy
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
-import de.mineking.hexo.game.model.game.TournamentMatchSnapshot
 import org.jetbrains.compose.web.dom.AttrBuilderContext
 import org.jetbrains.compose.web.dom.Text
 import org.w3c.dom.HTMLSpanElement
@@ -16,37 +17,44 @@ import org.w3c.dom.HTMLSpanElement
 @Composable
 fun GameTypeBadge(
     options: GameOptions,
-    tournament: TournamentMatchSnapshot?,
     size: BadgeSize = BadgeSize.Small,
     attrs: AttrBuilderContext<HTMLSpanElement>? = null,
 ) {
+    val mode = options.mode
     Badge(
-        color = when {
-            tournament != null -> Color.Sky
-            options.rated -> Color.Yellow
-            else -> Color.Emerald
+        color = when (mode) {
+            is GameMode.Casual -> Color.Emerald
+            is GameMode.Rated -> Color.Yellow
+            is GameMode.Testing -> Color.Neutral
+            is GameMode.Tournament -> Color.Sky
         },
         attrs = attrs,
         size = size,
     ) {
-        when {
-            tournament != null -> {
-                LucideTrophy(Modifier.ariaHidden().attrsModifier {
+        when (mode) {
+            is GameMode.Casual -> {
+                LucideCircleMinus(Modifier.ariaHidden().attrsModifier {
                     classes("size-4", "text-current")
                 })
-                Text("Tournament")
+                Text("Casual")
             }
-            options.rated -> {
+            is GameMode.Rated -> {
                 LucideStar(Modifier.ariaHidden().attrsModifier {
                     classes("fill-current", "size-4", "text-amber-300")
                 })
                 Text("Rated")
             }
-            else -> {
-                LucideCircleMinus(Modifier.ariaHidden().attrsModifier {
+            is GameMode.Testing -> {
+                LucideFlaskConical(Modifier.ariaHidden().attrsModifier {
                     classes("size-4", "text-current")
                 })
-                Text("Casual")
+                Text("Testing")
+            }
+            is GameMode.Tournament -> {
+                LucideTrophy(Modifier.ariaHidden().attrsModifier {
+                    classes("size-4", "text-current")
+                })
+                Text("Tournament")
             }
         }
     }

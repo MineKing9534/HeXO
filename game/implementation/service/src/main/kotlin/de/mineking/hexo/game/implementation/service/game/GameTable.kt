@@ -6,6 +6,7 @@ import de.mineking.hexo.database.NanoIdTable
 import de.mineking.hexo.discord.database.discordUserIdColumn
 import de.mineking.hexo.game.implementation.protocol.GameMoveDto
 import de.mineking.hexo.game.implementation.protocol.types.GameFinishReasonDto
+import de.mineking.hexo.game.implementation.protocol.types.GameModeDto
 import de.mineking.hexo.game.implementation.protocol.types.TimeControlSerializer
 import de.mineking.hexo.game.implementation.service.profile.ProfileTable
 import de.mineking.hexo.game.model.TimeControl
@@ -20,6 +21,7 @@ import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.datetime.timestamp
 import org.jetbrains.exposed.v1.json.json
+import org.jetbrains.exposed.v1.json.jsonb
 
 object GameTable : NanoIdTable<GameId>("games", prefix = "g") {
     override fun NanoId.wrapId() = GameId(value)
@@ -28,6 +30,7 @@ object GameTable : NanoIdTable<GameId>("games", prefix = "g") {
     val sessionId = text("session_id").transform(::SessionId, SessionId::value).index()
     val startedAt = timestamp("started_at")
     val public = bool("public")
+    val mode = jsonb<GameModeDto>("mode", Json, GameModeDto.serializer()).default(GameModeDto.Casual)
     val timeControl = json<TimeControl>("time_control", Json, TimeControlSerializer)
     val moves = json<List<GameMoveDto>>("moves", Json)
     val moveCount = integer("move_count")

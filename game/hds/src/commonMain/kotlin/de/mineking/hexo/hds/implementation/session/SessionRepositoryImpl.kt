@@ -1,5 +1,6 @@
 package de.mineking.hexo.hds.implementation.session
 
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.session.Session
 import de.mineking.hexo.game.model.session.SessionId
 import de.mineking.hexo.game.model.session.SessionNotFoundError
@@ -102,7 +103,7 @@ internal class SessionRepositoryImpl(private val client: HdsApiClient) : Session
         val sessions = listRequester.fetch(Unit)
             .filter {
                 val filter = selector.filter?.rated ?: return@filter true
-                it.gameOptions.rated == filter
+                (it.gameOptions.mode is GameMode.Rated) == filter
             }
 
         val result = sessions

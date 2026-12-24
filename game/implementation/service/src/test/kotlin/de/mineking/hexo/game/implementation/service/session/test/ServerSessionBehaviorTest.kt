@@ -1,5 +1,6 @@
 package de.mineking.hexo.game.implementation.service.session.test
 
+import de.mineking.hexo.board.CellCoordinate
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.database.DatabaseError
 import de.mineking.hexo.database.DatabaseManager
@@ -20,6 +21,7 @@ import de.mineking.hexo.game.implementation.service.session.ServerSession
 import de.mineking.hexo.game.implementation.service.session.ServerSessionState
 import de.mineking.hexo.game.implementation.service.session.SessionService
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.session.NoEmptySeatError
@@ -208,10 +210,12 @@ class ServerSessionBehaviorTest {
         confirmReady(session, first)
         confirmReady(session, second)
 
+        playUntilUnabortable(session, first, second)
         first.run { session.withState<ServerSessionState.InGame> { val _ = surrender() } }
         val firstGame = checkNotNull(first.run { session.toDto() }.game).id
         first.run { session.withState<ServerSessionState.Finished> { val _ = acceptRematch() } }
         second.run { session.withState<ServerSessionState.Finished> { val _ = acceptRematch() } }
+        playUntilUnabortable(session, first, second)
         second.run { session.withState<ServerSessionState.InGame> { val _ = surrender() } }
         val secondGame = checkNotNull(first.run { session.toDto() }.game).id
 
@@ -220,7 +224,7 @@ class ServerSessionBehaviorTest {
         val snapshot = first.run { session.toDto() }
         val history = assertIs<SessionStateDto.Closed>(snapshot.state).games
         assertEquals(listOf(secondGame, firstGame), history.map { it.id })
-        assertTrue(history.all { it.sessionId == session.id && it.players.size == 2 && it.moveCount == 0 })
+        assertTrue(history.all { it.sessionId == session.id && it.players.size == 2 && it.moveCount == 7 })
         val events = snapshot.chat.messages.filterIsInstance<SessionChatMessageDto.System>()
             .mapNotNull { it.event as? SessionChatSystemEventDto.GameEnded }
         assertEquals(history.reversed(), events.map { it.game })
@@ -315,7 +319,7 @@ class ServerSessionBehaviorTest {
         val viewer = anonymousUser("viewer")
         val waiting = createSession(service, anonymousUser("waiting"))
         val rated = createSession(service, anonymousUser("rated"), object : GameOptions by options {
-            override val rated = true
+            override val mode = GameMode.Rated
         })
         val _ = createSession(service, anonymousUser("private"), object : GameOptions by options {
             override val visibility = GameVisibility.Private
@@ -333,7 +337,7 @@ class ServerSessionBehaviorTest {
         assertEquals(expected.subList(1, 2), page.entries)
         val filtered = viewer.run { service.getSessions(Selector.rated(false)) }
         assertEquals(2, filtered.totalCount)
-        assertEquals(expected.filterNot { it.options.rated }, filtered.entries)
+        assertEquals(expected.filterNot { it.options.mode == GameMode.Rated }, filtered.entries)
         assertTrue(viewer.run { service.getSessions(Selector.offset(100).rated(null)) }.entries.isEmpty())
     }
 
@@ -350,6 +354,24 @@ class ServerSessionBehaviorTest {
         user.run { session.withState<ServerSessionState.Lobby> { val _ = ready() } }
     }
 
+    private suspend fun playUntilUnabortable(session: ServerSession, first: User.Anonymous, second: User.Anonymous) {
+        val players = listOf(first, second, second, first, first, second, second)
+        val coordinates = listOf(
+            CellCoordinate(0, 0), CellCoordinate(1, 0),
+            CellCoordinate(0, 1), CellCoordinate(1, 1),
+            CellCoordinate(2, 0), CellCoordinate(2, 1),
+            CellCoordinate(0, 2),
+        )
+
+        players.zip(coordinates).forEach { (user, coordinate) ->
+            user.run {
+                session.withState<ServerSessionState.InGame> {
+                    assertIs<Result.Success<Unit>>(placeTile(coordinate))
+                }
+            }
+        }
+    }
+
     private fun createService(scope: kotlinx.coroutines.CoroutineScope) = SessionService(
         ProfileRepository(UnusedDatabaseManager),
         GameRepository(UnusedDatabaseManager),
@@ -363,7 +385,7 @@ class ServerSessionBehaviorTest {
     private fun initialSocket(user: User.Anonymous) = socket("${user.clientId.value}-initial")
 
     private val options = object : GameOptions {
-        override val rated = false
+        override val mode = GameMode.Casual
         override val visibility = GameVisibility.Public
         override val timeControl = TimeControl.Unlimited
     }

@@ -57,6 +57,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class HdsSessionObservationBehaviorTest {
@@ -410,14 +411,13 @@ class HdsSessionObservationBehaviorTest {
             games.forEach { game ->
                 assertEquals(client.finishedGameRepository.urlOf(game.id), game.url)
                 assertTrue(game.players.all { it.eloChange == null })
-                assertTrue(game.result.winner === game.players.single())
+                assertSame(game.result.winner, game.players.single())
             }
             assertEquals(2, games.last().moveCount)
             val events = checkNotNull(closed.chat).messages.filterIsInstance<SessionChatMessage.System>()
                 .mapNotNull { it.event as? SessionChatSystemEvent.GameEnded }
             assertEquals(listOf(GameId("first"), GameId("second")), events.map { it.game.id })
             assertEquals(2, events.first().game.moveCount)
-            assertEquals(first.gameOptions, closed.gameOptions)
             assertEquals(listOf(PLAYER), closed.players.map { it.id })
         } finally {
             client.close()
@@ -488,7 +488,11 @@ class HdsSessionObservationBehaviorTest {
 
     private fun session(tournament: TournamentMatchSnapshotDto? = null) = SessionDto(
         id = SESSION,
-        gameOptions = GameOptionsDto(false, GameVisibility.Public, TimeControl.Unlimited),
+        gameOptions = GameOptionsDto(
+            rated = false,
+            visibility = GameVisibility.Public,
+            timeControl = TimeControl.Unlimited,
+        ),
         players = listOf(player(connected = true)),
         tournament = tournament,
         state = SessionStateDto.Lobby(Instant.fromEpochMilliseconds(0)),

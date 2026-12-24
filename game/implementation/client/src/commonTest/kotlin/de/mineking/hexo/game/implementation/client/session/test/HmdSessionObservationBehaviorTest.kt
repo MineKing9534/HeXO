@@ -29,6 +29,7 @@ import de.mineking.hexo.game.implementation.protocol.types.GameFinishReasonDto
 import de.mineking.hexo.game.implementation.protocol.types.GameResultDto
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.PlayerId
@@ -108,11 +109,11 @@ class HmdSessionObservationBehaviorTest {
 
                 observation.update(
                     1,
-                    sessionDto(revision = 1, ratedOption = false, access = SessionAccessDto.Spectator),
+                    sessionDto(revision = 1, access = SessionAccessDto.Spectator),
                 )
                 val afterStale = observation.flow.value
                 val staleSession = assertIs<JoinedSession>((afterStale as EntityState.Data<*>).value)
-                assertTrue(staleSession.gameOptions.rated)
+                assertEquals(GameMode.Casual, staleSession.gameOptions.mode)
 
                 observation.update(1, sessionDto(revision = 3, access = SessionAccessDto.Spectator))
                 val afterCurrent = observation.flow.value
@@ -589,14 +590,13 @@ class HmdSessionObservationBehaviorTest {
 
     private fun sessionDto(
         revision: Long,
-        ratedOption: Boolean = true,
         access: SessionAccessDto = SessionAccessDto.Joined(PLAYER),
         state: SessionStateDto = SessionStateDto.Lobby(emptyList()),
         game: GameStateDto? = GameStateDto(GameId("game"), emptyList()),
     ) = SessionDto(
         id = SESSION,
         options = object : GameOptions {
-            override val rated = ratedOption
+            override val mode = GameMode.Casual
             override val visibility = GameVisibility.Public
             override val timeControl = TimeControl.Unlimited
         },

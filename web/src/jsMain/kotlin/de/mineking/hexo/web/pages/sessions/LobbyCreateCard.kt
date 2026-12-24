@@ -17,6 +17,7 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideArrowRight
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideSparkles
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.session.MutableSessionRepository
@@ -32,7 +33,6 @@ import de.mineking.hexo.web.components.solidButtonClasses
 import de.mineking.hexo.web.layout.AppRoute
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.web.attributes.autoFocus
 import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
@@ -43,24 +43,29 @@ import kotlin.time.Duration.Companion.seconds
 private data class LobbyGameOptions(
     override val visibility: GameVisibility,
     override val timeControl: TimeControl,
-    override val rated: Boolean = false,
+    override val mode: GameMode = GameMode.Casual,
 ) : GameOptions
 
 @Composable
 internal fun LobbyCreateCard(sessionRepository: MutableSessionRepository?) {
     var visibility by remember { mutableStateOf(GameVisibility.Public) }
     var timeSettings by remember { mutableStateOf(LobbyTimeSettings()) }
+    var mode by remember { mutableStateOf<GameMode>(GameMode.Casual) }
     var createDialogOpen by remember { mutableStateOf(false) }
-    val options = LobbyGameOptions(visibility, timeSettings.timeControl)
+    val options = LobbyGameOptions(visibility, timeSettings.timeControl, mode)
 
     fun onSettingsChange(newVisibility: GameVisibility, newTimeSettings: LobbyTimeSettings) {
         visibility = newVisibility
         timeSettings = newTimeSettings
     }
 
+    fun onModeChange(newMode: GameMode) {
+        mode = newMode
+    }
+
     Div({ classes("flex", "min-w-0", "flex-col", "gap-5") }) {
         MobileLobbyCreateTrigger { createDialogOpen = true }
-        DesktopLobbyCreateCard(sessionRepository, options, visibility, timeSettings, ::onSettingsChange)
+        DesktopLobbyCreateCard(sessionRepository, options, mode, visibility, timeSettings, ::onModeChange, ::onSettingsChange)
     }
 
     if (createDialogOpen) {
@@ -69,7 +74,7 @@ internal fun LobbyCreateCard(sessionRepository: MutableSessionRepository?) {
             supportingText = "Choose your game settings and open a session for others to join.",
             onClose = { createDialogOpen = false },
         ) {
-            LobbyCreateSettings(sessionRepository, options, visibility, timeSettings, ::onSettingsChange)
+            LobbyCreateSettings(sessionRepository, options, mode, visibility, timeSettings, ::onModeChange, ::onSettingsChange)
         }
     }
 }
@@ -111,8 +116,10 @@ private fun MobileLobbyCreateTrigger(onClick: () -> Unit) {
 private fun DesktopLobbyCreateCard(
     sessionRepository: MutableSessionRepository?,
     options: GameOptions,
+    mode: GameMode,
     visibility: GameVisibility,
     timeSettings: LobbyTimeSettings,
+    onModeChange: (GameMode) -> Unit,
     onSettingsChange: (GameVisibility, LobbyTimeSettings) -> Unit,
 ) {
     Div({ classes("hidden", "min-w-0", "flex-col", "gap-5", "xl:flex") }) {
@@ -126,8 +133,8 @@ private fun DesktopLobbyCreateCard(
             LucideSparkles(Modifier.ariaHidden().attrsModifier { classes("size-6") })
         }
 
-        Card({ classes("w-full", "overflow-hidden", "border-slate-700", "bg-slate-900/95") }) {
-            LobbyCreateSettings(sessionRepository, options, visibility, timeSettings, onSettingsChange)
+        Card({ classes("w-full", "overflow-hidden", "border-slate-700", "bg-slate-900/95", "p-4", "sm:p-5") }) {
+            LobbyCreateSettings(sessionRepository, options, mode, visibility, timeSettings, onModeChange, onSettingsChange)
         }
     }
 }
@@ -136,11 +143,14 @@ private fun DesktopLobbyCreateCard(
 private fun LobbyCreateSettings(
     sessionRepository: MutableSessionRepository?,
     options: GameOptions,
+    mode: GameMode,
     visibility: GameVisibility,
     timeSettings: LobbyTimeSettings,
+    onModeChange: (GameMode) -> Unit,
     onSettingsChange: (GameVisibility, LobbyTimeSettings) -> Unit,
 ) {
     Div({ classes("flex", "flex-col", "gap-4") }) {
+        LobbyModeOptions(mode, onModeChange)
         LobbyVisibilityOptions(visibility) { onSettingsChange(it, timeSettings) }
         LobbyTimeControlOptions(timeSettings.mode) { onSettingsChange(visibility, timeSettings.copy(mode = it)) }
         Div({
@@ -149,6 +159,24 @@ private fun LobbyCreateSettings(
             LobbyTimeControlSettings(timeSettings) { onSettingsChange(visibility, it) }
         }
         CreateLobbyAction(sessionRepository, options)
+    }
+}
+
+@Composable
+private fun LobbyModeOptions(selected: GameMode, onSelect: (GameMode) -> Unit) {
+    OptionGroup("Game mode") {
+        ChoiceCard(
+            title = "Casual",
+            description = "Normal games count toward stats and appear in game history.",
+            selected = selected == GameMode.Casual,
+            onClick = { onSelect(GameMode.Casual) },
+        )
+        ChoiceCard(
+            title = "Testing",
+            description = "Does not affect stats; games appear only in this session’s history.",
+            selected = selected == GameMode.Testing,
+            onClick = { onSelect(GameMode.Testing) },
+        )
     }
 }
 
@@ -392,13 +420,7 @@ private fun DurationControl(
     var isEditing by remember(label) { mutableStateOf(false) }
     val parsedValue = parseDuration(draft)
     val validSeconds = parsedValue?.takeIf { it >= minimumSeconds }
-    val validationMessage = when {
-        parsedValue == null -> "Use m:ss (seconds 00–59)."
-        validSeconds == null -> "Minimum ${formatDuration(minimumSeconds)}."
-        else -> null
-    }
     val isValid = validSeconds != null
-    val validationMessageId = "duration-error-${label.lowercase().replace(' ', '-')}"
     val formattedValue = formatDuration(value)
 
     fun adjustBy(change: Int) {
@@ -429,7 +451,6 @@ private fun DurationControl(
                 draft = draft,
                 isEditing = isEditing,
                 isValid = isValid,
-                validationMessageId = validationMessageId,
                 onEdit = {
                     draft = formattedValue
                     isEditing = true
@@ -442,7 +463,6 @@ private fun DurationControl(
             )
             DurationStepButton(label, "+", value < Int.MAX_VALUE) { adjustBy(stepSeconds) }
         }
-        DurationValidationMessage(validationMessage, validationMessageId)
     }
 }
 
@@ -453,58 +473,38 @@ private fun DurationValueInput(
     draft: String,
     isEditing: Boolean,
     isValid: Boolean,
-    validationMessageId: String,
     onEdit: () -> Unit,
     onValueChange: (String) -> Unit,
     onBlur: () -> Unit,
 ) {
-    if (isEditing) {
-        Div({ classes("w-24") }) {
-            TextInput(
-                value = draft,
-                onValueChange = onValueChange,
-                placeholder = "5:30",
-                valid = isValid,
-                monospace = true,
-                attrs = {
-                    classes("px-2", "py-1", "text-center", "text-lg", "leading-5", "font-semibold", "tabular-nums", "focus-visible:ring-2")
-                    classes(if (isValid) "focus-visible:ring-emerald-400/40" else "focus-visible:ring-rose-400/50")
-                    if (!isValid) classes("border-rose-400", "bg-rose-950/30")
-                    autoFocus()
-                    ariaLabel("$label in minutes and seconds")
-                    ariaInvalid(!isValid)
-                    if (!isValid) attr("aria-describedby", validationMessageId)
-                    onBlur { onBlur() }
-                },
-            )
-        }
-    } else {
-        Button({
-            classes(
-                "min-w-20", "cursor-text", "rounded-md", "border-0", "bg-transparent", "px-2", "py-1",
-                "font-mono", "text-lg", "leading-5", "font-semibold", "tabular-nums", "text-slate-100",
-                "focus-visible:ring-2", "focus-visible:ring-emerald-400/40",
-            )
-            attr("aria-label", "Edit $label, currently $formattedValue")
-            onClick { onEdit() }
-        }) {
-            Text(formattedValue)
-        }
-    }
-}
-
-@Composable
-private fun DurationValidationMessage(message: String?, id: String) {
-    if (message == null) return
-
-    Span({
-        classes(
-            "absolute", "top-full", "mt-1", "left-1/2", "-translate-x-1/2", "whitespace-nowrap",
-            "text-center", "text-[10px]", "leading-[10px]", "text-rose-300",
+    Div({ classes("h-10", "w-24") }) {
+        TextInput(
+            value = if (isEditing) draft else formattedValue,
+            onValueChange = onValueChange,
+            readOnly = !isEditing,
+            placeholder = "5:30",
+            valid = isValid,
+            monospace = true,
+            unstyled = true,
+            attrs = {
+                classes(
+                    "h-10", "w-full", "appearance-none", "rounded-lg", "border", "px-2", "text-center", "font-mono", "text-2xl",
+                    "leading-7", "font-semibold", "tabular-nums", "text-slate-100", "outline-none", "ring-0", "focus:outline-none",
+                    "focus:ring-0", "focus-visible:ring-0",
+                )
+                if (isEditing) {
+                    classes(if (isValid) "border-slate-700" else "border-rose-400/60")
+                    classes("bg-slate-950/30")
+                    if (!isValid) classes("text-rose-200")
+                } else {
+                    classes("cursor-text", "border-transparent", "bg-transparent")
+                }
+                ariaLabel(if (isEditing) "$label in minutes and seconds" else "Edit $label, currently $formattedValue")
+                ariaInvalid(isEditing && !isValid)
+                if (!isEditing) onClick { onEdit() }
+                if (isEditing) onBlur { onBlur() }
+            },
         )
-        attr("id", id)
-    }) {
-        Text(message)
     }
 }
 

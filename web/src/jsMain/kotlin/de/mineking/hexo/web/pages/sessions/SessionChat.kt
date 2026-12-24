@@ -49,6 +49,7 @@ import de.mineking.hexo.web.rememberSoundPlayer
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.attributes.ATarget
 import org.jetbrains.compose.web.attributes.ButtonType
+import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.attributes.target
 import org.jetbrains.compose.web.attributes.type
 import org.jetbrains.compose.web.dom.A
@@ -469,6 +470,7 @@ private fun ChatMessageForm(controller: SessionChatController, gameController: J
                 readOnly = !controller.enabled,
                 attrs = {
                     classes("min-w-0", "flex-1", "border-0!", "bg-transparent!", "p-1!")
+                    if (!controller.enabled) disabled()
                     ariaLabel("Chat message")
                     attr("maxlength", SESSION_CHAT_MAX_MESSAGE_LENGTH.toString())
                     onKeyDown { event ->

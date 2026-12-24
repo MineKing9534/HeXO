@@ -16,6 +16,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.PlayerId
@@ -66,7 +67,7 @@ class HmdSessionSnapshotPreferenceTest {
     private fun sessionDto() = SessionDto(
         id = SessionId("session"),
         options = object : GameOptions {
-            override val rated = false
+            override val mode = GameMode.Casual
             override val visibility = GameVisibility.Public
             override val timeControl = TimeControl.Unlimited
         },

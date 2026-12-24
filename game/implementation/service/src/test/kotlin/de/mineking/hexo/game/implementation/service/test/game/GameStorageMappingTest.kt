@@ -15,6 +15,7 @@ import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.FinishedGameMove
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.Player
@@ -104,7 +105,7 @@ class GameStorageMappingTest {
             sessionId = sessionId,
             startedAt = Instant.parse("2026-01-01T00:00:00Z"),
             options = object : GameOptions {
-                override val rated = false
+                override val mode = GameMode.Casual
                 override val visibility = GameVisibility.Public
                 override val timeControl = TimeControl.Unlimited
             },
