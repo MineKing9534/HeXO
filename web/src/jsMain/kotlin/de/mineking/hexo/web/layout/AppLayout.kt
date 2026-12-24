@@ -252,11 +252,9 @@ private fun WatchPartyIndicator(onOpenHostOptions: () -> Unit) {
 private fun SessionSubscriptionIndicator(connected: Boolean) {
     Div({
         classes(
-            "group", "inline-flex", "min-w-0", "max-w-72", "items-center", "gap-2.5", "rounded-lg",
-            "border", "border-sky-500/40", "bg-sky-500/10", "p-1.5", "text-left", "sm:pr-2.5",
-            "text-sky-100", "shadow-sm", "shadow-sky-950/20", "transition",
-            "hover:border-sky-400/60", "hover:bg-sky-500/20", "hover:text-white",
-            "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-sky-400/60",
+            "inline-flex", "min-w-0", "max-w-72", "items-center", "gap-2.5", "rounded-xl",
+            "border", "border-sky-400/25", "bg-slate-900/90", "p-1.5", "text-left", "sm:pr-3",
+            "text-sky-100", "shadow-sm", "shadow-slate-950/40",
         )
     }) {
         WatchPartyIndicatorContent(WatchPartyIndicatorStyle.Subscriber, connected)
@@ -267,10 +265,10 @@ private fun SessionSubscriptionIndicator(connected: Boolean) {
 private fun SessionHostIndicatorButton(connected: Boolean, onClick: () -> Unit) {
     Button({
         classes(
-            "group", "inline-flex", "min-w-0", "max-w-72", "items-center", "gap-2.5", "rounded-lg",
-            "border", "border-emerald-500/40", "bg-emerald-500/10", "p-1.5", "text-left", "sm:pr-2.5",
-            "text-emerald-100", "shadow-sm", "shadow-emerald-950/20", "transition", "cursor-pointer",
-            "hover:border-emerald-400/60", "hover:bg-emerald-500/20", "hover:text-white",
+            "inline-flex", "min-w-0", "max-w-72", "items-center", "gap-2.5", "rounded-xl",
+            "border", "border-emerald-400/40", "bg-emerald-500/10", "p-1.5", "text-left", "sm:pr-3",
+            "text-emerald-100", "shadow-sm", "shadow-slate-950/40", "cursor-pointer", "transition-colors",
+            "hover:border-emerald-300/55", "hover:bg-emerald-500/15",
             "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/60",
         )
         attr("aria-label", "Open watch party host options")
@@ -280,7 +278,7 @@ private fun SessionHostIndicatorButton(connected: Boolean, onClick: () -> Unit) 
         WatchPartyIndicatorContent(WatchPartyIndicatorStyle.Host, connected)
 
         LucideChevronRight(Modifier.ariaHidden().attrsModifier {
-            classes("hidden", "size-4", "shrink-0", "text-emerald-300/70", "transition-transform", "group-hover:translate-x-0.5", "md:block")
+            classes("hidden", "size-4", "shrink-0", "text-emerald-300/70", "md:block")
         })
     }
 }
@@ -295,7 +293,7 @@ private enum class WatchPartyIndicatorStyle(
     val subtitle: String,
 ) {
     Host(
-        iconClasses = listOf("border-emerald-400/40", "text-emerald-300", "group-hover:border-emerald-300/60", "group-hover:text-emerald-100"),
+        iconClasses = listOf("border-emerald-400/40", "text-emerald-300"),
         statusClass = "bg-emerald-400",
         spinnerClass = "border-t-emerald-400!",
         titleClass = "text-emerald-100",
@@ -304,7 +302,7 @@ private enum class WatchPartyIndicatorStyle(
         subtitle = "Host controls",
     ),
     Subscriber(
-        iconClasses = listOf("border-sky-400/40", "text-sky-300", "group-hover:border-sky-300/60", "group-hover:text-sky-100"),
+        iconClasses = listOf("border-sky-400/40", "text-sky-300"),
         statusClass = "bg-sky-300",
         spinnerClass = "border-t-sky-300!",
         titleClass = "text-sky-100",
@@ -318,8 +316,8 @@ private enum class WatchPartyIndicatorStyle(
 private fun WatchPartyIndicatorContent(style: WatchPartyIndicatorStyle, connected: Boolean) {
     Span({
         classes(
-            "relative", "grid", "size-8", "shrink-0", "place-items-center", "rounded-md", "border",
-            "bg-slate-950/60", "transition",
+            "relative", "grid", "size-9", "shrink-0", "place-items-center", "rounded-lg", "border",
+            "bg-slate-950/70", "shadow-inner", "transition",
         )
 
         classes(style.iconClasses)
@@ -327,7 +325,7 @@ private fun WatchPartyIndicatorContent(style: WatchPartyIndicatorStyle, connecte
         Span({
             classes(
                 "absolute", "-right-0.5", "-top-0.5", "size-2.5", "rounded-full", "border",
-                "border-slate-950", style.statusClass,
+                "border-slate-950", if (connected) style.statusClass else "bg-amber-400",
             )
         })
         if (!connected) {
@@ -340,7 +338,7 @@ private fun WatchPartyIndicatorContent(style: WatchPartyIndicatorStyle, connecte
     }
 
     Span({ classes("hidden", "min-w-0", "flex-col", "leading-tight", "sm:flex") }) {
-        Span({ classes("truncate", "text-xs", "font-bold", style.titleClass) }) {
+        Span({ classes("truncate", "text-sm", "font-bold", style.titleClass) }) {
             Text(if (!connected) "Reconnecting watch party" else style.title)
         }
         Span({ classes("truncate", "text-[11px]", "font-medium", style.subtitleClass) }) {

@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    implementation(projects.database)
     implementation(projects.utils.socketio.server)
     implementation(projects.watchparty.protocol)
 

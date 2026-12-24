@@ -1,5 +1,7 @@
 package de.mineking.hexo.watchparty.server
 
+import de.mineking.hexo.database.NanoId
+import de.mineking.hexo.database.NanoIdConfig
 import de.mineking.hexo.server.api.ApiModule
 import de.mineking.hexo.utils.socketio.server.SocketIOSession
 import de.mineking.hexo.utils.socketio.server.socketIOSession
@@ -37,7 +39,6 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.uuid.Uuid
 
 private val logger = KotlinLogging.logger {}
 
@@ -65,12 +66,15 @@ class WatchPartyApiModule(
     }
 
     private fun createSession(): WatchPartySession {
-        val id = WatchPartyId(Uuid.random().toString())
-        return WatchPartySession(id, cleanupScope, connectionCleanupTimeout).also {
-            sessions[id] = it
+        while (true) {
+            val id = WatchPartyId(NanoId.generate(WatchPartyId.PREFIX, NanoIdConfig.Short).value)
+            val session = WatchPartySession(id, cleanupScope, connectionCleanupTimeout)
+            if (sessions.putIfAbsent(id, session) != null) continue
+
             // Also expire parties that are created but never connected to.
-            scheduleRemoval(it)
+            scheduleRemoval(session)
             logger.info { "Created watchparty with id ${id.value}" }
+            return session
         }
     }
 

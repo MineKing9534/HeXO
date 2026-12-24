@@ -43,7 +43,6 @@ import org.jetbrains.compose.web.dom.H2
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
-import kotlin.uuid.Uuid
 
 private val watchPartyActionBaseClasses = listOf(
     "inline-flex", "w-full", "items-center", "justify-center", "rounded-lg", "border", "px-4", "py-3", "font-semibold", "text-nowrap", "transition",
@@ -85,7 +84,6 @@ fun WatchPartyHomePage() {
 fun WatchPartyHostOptions() {
     val watchPartyController = rememberWatchPartyController()
     val hostSession = watchPartyController.hostWatchParty ?: return
-    var visible by remember { mutableStateOf(false) }
     val link = "${window.location.origin}${BasePath.prependTo("/watchparty/${hostSession.id.value}")}"
 
     Div({ classes("mx-auto", "w-full", "max-w-2xl") }) {
@@ -94,54 +92,123 @@ fun WatchPartyHostOptions() {
             description = "Manage your invite link and hosting status.",
         )
         Div({ classes("mt-9", "rounded-xl", "border", "border-slate-800", "bg-slate-900/50", "p-4", "sm:p-5") }) {
-            Div({ classes("flex", "w-full", "flex-col", "gap-2") }) {
-                Div({ classes("text-xs", "font-semibold", "uppercase", "text-slate-500") }) {
-                    Text("Watch Party Link")
-                }
-                Div({ classes("relative", "w-full") }) {
-                    TextInput(
-                        value = link,
-                        type = InputType.Url,
-                        readOnly = true,
-                        monospace = true,
-                        attrs = {
-                            classes("pr-20", "text-ellipsis")
-                            if (!visible) style { property("-webkit-text-security", "disc") }
-                        },
-                    )
-                    CopyButton(link, label = "watch party link", rightClass = "right-11")
-                    VisibleButton(visible = visible, onVisibleChange = { visible = it })
-                }
-            }
-
-            Div({ classes("mt-5", "flex", "w-full", "flex-col", "gap-2", "border-t", "border-slate-800", "pt-5") }) {
-                Button({
-                    classes(
-                        "inline-flex", "items-center", "justify-center", "gap-2", "rounded-lg", "border", "px-4", "py-3",
-                        "font-semibold", "transition",
-                    )
-                    solidButtonClasses(Color.Rose, enabled = true)
-                    onClick { watchPartyController.closeHost() }
-                }) {
-                    Text("Stop hosting")
-                }
-                P({ classes("text-sm", "leading-relaxed", "text-slate-500") }) {
-                    Text(
-                        "This only stops hosting from this browser. " +
-                            "Active subscribers will not be kicked from the watch party.",
-                    )
-                }
-            }
+            WatchPartyCodeSection(hostSession.id.code)
+            WatchPartyLinkSection(link)
+            StopHostingSection { watchPartyController.closeHost() }
         }
     }
 }
 
 @Composable
-private fun VisibleButton(visible: Boolean, onVisibleChange: (Boolean) -> Unit) {
+private fun WatchPartyCodeSection(code: String) {
+    var visible by remember { mutableStateOf(false) }
+
+    Div({ classes("w-full") }) {
+        Div({ classes("ml-4", "text-xs", "font-semibold", "uppercase", "text-slate-500") }) {
+            Text("Watch Party Code")
+        }
+        Div({
+            classes(
+                "relative", "mx-1", "mt-3", "flex", "h-[72px]", "items-center", "justify-between", "gap-3",
+                "rounded-xl", "border", "border-slate-700/70", "bg-slate-800/40", "px-4", "py-3",
+            )
+        }) {
+            Div({
+                classes("w-40", "shrink-0", "flex", "flex-col", "gap-0.5")
+                if (visible) classes("invisible")
+            }) {
+                H2({ classes("font-semibold", "text-xl", "text-slate-200") }) {
+                    Text("Hidden")
+                }
+                P({ classes("text-xs", "text-slate-500") }) {
+                    Text("Code is private")
+                }
+            }
+            if (visible) {
+                H2({
+                    classes(
+                        "absolute", "left-1/2", "top-1/2", "w-full", "-translate-x-1/2", "-translate-y-1/2",
+                        "px-12", "whitespace-nowrap", "text-center", "font-mono", "text-3xl", "font-bold",
+                        "tracking-[0.16em]", "text-slate-200", "sm:text-4xl",
+                    )
+                }) {
+                    Text(code)
+                }
+            }
+            VisibleButton(
+                visible = visible,
+                onVisibleChange = { visible = it },
+                target = "watch party code",
+            )
+        }
+    }
+}
+
+@Composable
+private fun WatchPartyLinkSection(link: String) {
+    var visible by remember { mutableStateOf(false) }
+
+    Div({ classes("mt-12", "flex", "w-full", "flex-col", "gap-2") }) {
+        Div({ classes("text-xs", "font-semibold", "uppercase", "text-slate-500") }) {
+            Text("Watch Party Link")
+        }
+        Div({ classes("relative", "w-full") }) {
+            TextInput(
+                value = link,
+                type = InputType.Url,
+                readOnly = true,
+                monospace = true,
+                attrs = {
+                    classes("pr-20", "text-ellipsis")
+                    if (!visible) style { property("-webkit-text-security", "disc") }
+                },
+            )
+            CopyButton(link, label = "watch party link", rightClass = "right-11")
+            VisibleButton(
+                visible = visible,
+                onVisibleChange = { visible = it },
+                target = "watch party link",
+            )
+        }
+    }
+}
+
+@Composable
+private fun StopHostingSection(onStop: () -> Unit) {
+    Div({ classes("mt-5", "flex", "w-full", "flex-col", "gap-2", "border-t", "border-slate-800", "pt-5") }) {
+        Button({
+            classes(
+                "inline-flex", "items-center", "justify-center", "gap-2", "rounded-lg", "border", "px-4", "py-3",
+                "font-semibold", "transition",
+            )
+            solidButtonClasses(Color.Rose, enabled = true)
+            onClick { onStop() }
+        }) {
+            Text("Stop hosting")
+        }
+        P({ classes("text-sm", "leading-relaxed", "text-slate-500") }) {
+            Text(
+                "This only stops hosting from this browser. " +
+                    "Active subscribers will not be kicked from the watch party.",
+            )
+        }
+    }
+}
+
+@Composable
+private fun VisibleButton(
+    visible: Boolean,
+    onVisibleChange: (Boolean) -> Unit,
+    target: String = "watch party code",
+    absolute: Boolean = true,
+) {
     Button({
-        attr("aria-label", if (visible) "Hide watch party link" else "Show watch party link")
+        attr("aria-label", if (visible) "Hide $target" else "Show $target")
+        if (absolute) {
+            classes("absolute", "right-2", "top-1/2", "-translate-y-1/2")
+        }
         classes(
-            "absolute", "right-2", "top-1/2", "-translate-y-1/2", "grid", "size-8", "place-items-center",
+            "grid", "size-8", "shrink-0", "place-items-center",
             "rounded-md", "border", "border-transparent", "text-slate-400", "transition", "cursor-pointer",
             "hover:bg-slate-800", "hover:text-slate-100",
             "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/60",
@@ -190,7 +257,7 @@ private fun JoinWatchPartyPanel() {
     WatchPartyOptionPanel(
         eyebrow = "Have an invite?",
         title = "Join a watch party",
-        description = "Enter the ID shared by the host to start watching.",
+        description = "Enter the 6-character code shared by the host to start watching.",
         accent = WatchPartyPanelAccent.Sky,
         icon = { LucideUsers(Modifier.ariaHidden().attrsModifier { classes("size-5") }) },
     ) {
@@ -279,17 +346,21 @@ private fun CreateWatchPartyButton(loading: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun JoinSessionInput() {
-    var id by remember { mutableStateOf("") }
-    val valid = remember(id) { Uuid.parseOrNull(id) != null }
+    var code by remember { mutableStateOf("") }
+    val valid = remember(code) { code.length == WatchPartyId.CODE_LENGTH }
     var visible by remember { mutableStateOf(false) }
 
     Div({ classes("mt-auto", "flex", "w-full", "flex-col", "gap-3") }) {
         Div({ classes("relative", "w-full") }) {
             TextInput(
-                value = id,
-                onValueChange = { id = it },
+                value = code,
+                onValueChange = { value ->
+                    code = value.lowercase()
+                        .filter { it in 'a'..'z' || it in '0'..'9' }
+                        .take(WatchPartyId.CODE_LENGTH)
+                },
                 valid = valid,
-                placeholder = "Watch Party Id",
+                placeholder = "6-character code",
                 attrs = {
                     classes("pr-12")
                     if (!visible) style { property("-webkit-text-security", "disc") }
@@ -297,7 +368,7 @@ private fun JoinSessionInput() {
             )
             VisibleButton(visible = visible, onVisibleChange = { visible = it })
         }
-        Anchor(AppRoute.WatchParty(WatchPartyId(id)), {
+        Anchor(AppRoute.WatchParty(WatchPartyId.fromCode(code)), {
             classes(watchPartyActionBaseClasses)
             classes("group", "gap-2.5")
             solidButtonClasses(Color.Sky, enabled = valid)

@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.implementation.service.session
 
 import de.mineking.hexo.database.NanoId
+import de.mineking.hexo.database.NanoIdConfig
 import de.mineking.hexo.game.implementation.protocol.FinishedGameSnapshotDto
 import de.mineking.hexo.game.implementation.protocol.SessionAccessDto
 import de.mineking.hexo.game.implementation.protocol.SessionChatDto
@@ -53,8 +54,13 @@ internal class SessionService(
         options: GameOptions,
         configure: suspend ServerSession.() -> Unit,
     ): Result<ServerSession, Nothing> = lock.withLock {
+        var id: SessionId
+        do {
+            id = SessionId(NanoId.generate("s", NanoIdConfig.Short).value)
+        } while (id in sessions)
+
         val session = ServerSession(
-            id = SessionId(NanoId.generate("s").value),
+            id = id,
             service = this,
             options = options,
             scope = coroutineScope,
