@@ -27,6 +27,7 @@ import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.FinishedGame
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.utils.types.orElse
 import dev.freya02.jda.emojis.unicode.Emojis
 import net.dv8tion.jda.api.components.section.Section
@@ -74,14 +75,17 @@ fun MenuRuntime.gameMenu(notationMenu: MessageMenu<NotationMenuParameter>) = reg
 context(_: DiscordToolKitContext<*>)
 private suspend fun ComponentScope<Section>.gameTitle(game: FinishedGame) {
     val localization = translation<GameMenuLocalization>()
+    val mode = game.options.mode
+    val tournament = (mode as? GameMode.Tournament)?.tournament
     heading(
-        emoji = when {
-            game.tournament != null -> Emojis.DART
-            game.options.rated -> Emojis.TROPHY
-            else -> Emojis.SEEDLING
+        emoji = when (mode) {
+            is GameMode.Casual -> Emojis.SEEDLING
+            is GameMode.Testing -> Emojis.TEST_TUBE
+            is GameMode.Rated -> Emojis.TROPHY
+            is GameMode.Tournament -> Emojis.DART
         },
         text = localization.title(),
-        description = @Suppress("StatementWrapping") game.tournament?.let { tournament -> {
+        description = @Suppress("StatementWrapping") tournament?.let { tournament -> {
             subtext {
                 text("${localization.tournament()}: ")
                 link(tournament.tournament.info.name, url = tournament.tournament.info.url)

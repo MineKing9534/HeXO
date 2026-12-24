@@ -58,8 +58,7 @@ internal class FinishedGameImpl(
     override val startedAt = dto.startedAt
     override val url = client.finishedGameRepository.urlOf(id)
     override val result = dto.result.toModel(players)
-    override val options = dto.options
-    override val tournament = dto.tournament?.toModel(client)
+    override val options = dto.options.toModel(client, dto.tournament)
     override val moveCount = dto.moveCount
 
     override suspend fun withPosition() = client.finishedGameRepository.getGame(id)

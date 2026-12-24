@@ -147,7 +147,7 @@ internal class ServerSession(
         result: GameResult,
         snapshot: FinishedGameSnapshotDto,
     ) {
-        if (result.reason is GameFinishReason.Aborted) return
+        if (game.canAbort()) return
 
         service.gameRepository.recordGame(
             game.id,

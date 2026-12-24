@@ -51,7 +51,6 @@ internal abstract class BaseSessionSnapshotImpl(
     override val provider = DataProvider.HMD
     override val url = client.sessionRepository.urlOf(id)
     override val gameOptions = dto.options
-    override val tournament = null
 
     override val createdAt = dto.createdAt
     override val startedAt = dto.startedAt
@@ -203,8 +202,6 @@ private class SessionGameImpl(
     override val startedAt = owner.startedAt
 
     override val options = owner.gameOptions
-    override val tournament = owner.tournament
-
     override val position = checkNotNull(dto.game).moves
         .map { GameMove(it.coordinate, owner.getPlayerById(it.player)) }
         .toGamePosition()

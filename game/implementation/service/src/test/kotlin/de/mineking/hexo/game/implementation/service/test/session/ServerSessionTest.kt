@@ -13,6 +13,7 @@ import de.mineking.hexo.game.implementation.service.session.SessionService
 import de.mineking.hexo.game.implementation.service.session.SessionUpdate
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.GameFinishReason
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.session.CellOccupiedError
@@ -56,12 +57,15 @@ class ServerSessionTest {
         coEvery { gameRepository.recordGame(any(), any(), any(), any(), any(), any(), any()) } just Runs
     }
 
-    private suspend fun TestScope.createSession(startGame: Boolean = true): ServerSession {
+    private suspend fun TestScope.createSession(
+        startGame: Boolean = true,
+        gameMode: GameMode = GameMode.Casual,
+    ): ServerSession {
         val session = ServerSession(
             SessionId("session"),
             service,
             object : GameOptions {
-                override val rated = false
+                override val mode = gameMode
                 override val visibility = GameVisibility.Public
                 override val timeControl = TimeControl.Unlimited
             },
@@ -82,8 +86,24 @@ class ServerSessionTest {
         withState<ServerSessionState.Lobby> { assertTrue(ready().isSuccess()) }
     }
 
-    private suspend fun ServerSession.finish() = withState<ServerSessionState.InGame> {
-        finishWith(GameFinishReason.Terminated, null)
+    private suspend fun ServerSession.finish() {
+        val players = listOf(firstUser, secondUser, secondUser, firstUser, firstUser, secondUser, secondUser)
+        val coordinates = listOf(
+            CellCoordinate(0, 0), CellCoordinate(1, 0),
+            CellCoordinate(0, 1), CellCoordinate(1, 1),
+            CellCoordinate(2, 0), CellCoordinate(2, 1),
+            CellCoordinate(0, 2),
+        )
+        players.zip(coordinates).forEach { (user, coordinate) ->
+            user.run {
+                withState<ServerSessionState.InGame> {
+                    assertTrue(placeTile(coordinate).isSuccess())
+                }
+            }
+        }
+        withState<ServerSessionState.InGame> {
+            finishWith(GameFinishReason.Terminated, null)
+        }
     }
 
     @Test
@@ -242,7 +262,7 @@ class ServerSessionTest {
                 session.options,
                 match { it.reason == GameFinishReason.Terminated && it.winner == null },
                 match { it.size == 2 },
-                emptyList(),
+                match { it.size == 7 },
             )
         }
         coVerifyOrder {
@@ -250,6 +270,25 @@ class ServerSessionTest {
             service.emitSessionUpdate(match { it is SessionUpdate.Update && it.updateFor(firstUser).state is SessionStateDto.Finished })
         }
         assertIs<SessionStateDto.Finished>(session.snapshot().state)
+    }
+
+    @Test
+    fun `testing games are persisted for session history`() = runTest {
+        val session = createSession(gameMode = GameMode.Testing)
+
+        session.finish()
+
+        coVerify(exactly = 1) {
+            gameRepository.recordGame(
+                any(),
+                session.id,
+                any(),
+                match { it.mode == GameMode.Testing },
+                any(),
+                match { it.size == 2 },
+                match { it.size == 7 },
+            )
+        }
     }
 
     @Test

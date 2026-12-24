@@ -18,12 +18,10 @@ import org.jetbrains.compose.web.dom.Text
 
 @Composable
 internal fun TournamentSummary(
-    tournament: TournamentMatchSnapshot?,
+    tournament: TournamentMatchSnapshot,
     players: List<Player>,
     wins: (Player) -> Int = { it.tournamentMatchWins ?: 0 },
 ) {
-    tournament ?: return
-
     SubCard({ classes("overflow-hidden") }) {
         TournamentHeader(tournament)
         Div({

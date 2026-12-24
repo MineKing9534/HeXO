@@ -20,6 +20,7 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideWifiOff
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
 import de.mineking.hexo.game.model.game.Game
 import de.mineking.hexo.game.model.game.GameFinishReason
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.game.PlayerId
@@ -257,8 +258,11 @@ private fun SessionFinishedOverlayBody(
 
                 if (rematchState != null) RematchButton(game, rematchState, viewerPlayerId)
 
-                TournamentSummary(game.tournament, game.players) { player ->
-                    player.tournamentMatchWins?.let { if (player == result.winner) it + 1 else it } ?: 0
+                val mode = game.options.mode
+                if (mode is GameMode.Tournament) {
+                    TournamentSummary(mode.tournament, game.players) { player ->
+                        player.tournamentMatchWins?.let { if (player == result.winner) it + 1 else it } ?: 0
+                    }
                 }
             }
         }
@@ -298,7 +302,7 @@ private fun SessionFinishedMatchup(
                 isYou = player.id == viewerPlayerId,
                 readyLabel = if (rematchAcceptedPlayers.any { it.id == player.id }) "Ready for rematch" else null,
                 winner = player == result.winner,
-                eloAdjustment = if (game.options.rated) player.eloAdjustment(result.winner) else null,
+                eloAdjustment = if (game.options.mode is GameMode.Rated) player.eloAdjustment(result.winner) else null,
             )
         }
     }

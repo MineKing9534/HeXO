@@ -3,6 +3,7 @@
 package de.mineking.hexo.game.implementation.protocol.types
 
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
 import kotlinx.serialization.KSerializer
@@ -62,16 +63,49 @@ object TimeControlSerializer : KSerializer<TimeControl> {
 
 @Serializable
 private data class GameOptionsDto(
-    override val rated: Boolean,
+    override val mode: @Serializable(with = GameModeSerializer::class) GameMode,
     override val visibility: GameVisibility,
     override val timeControl: @Serializable(with = TimeControlSerializer::class) TimeControl,
 ) : GameOptions
 
-private fun GameOptions.toDto() = GameOptionsDto(
-    rated = rated,
-    visibility = visibility,
-    timeControl = timeControl,
-)
+private object GameModeSerializer : KSerializer<GameMode> {
+    private val delegate = GameModeDto.serializer()
+    override val descriptor = delegate.descriptor
+
+    override fun deserialize(decoder: Decoder) = delegate.deserialize(decoder).model
+    override fun serialize(encoder: Encoder, value: GameMode) = delegate.serialize(encoder, value.toDto())
+}
+
+@Serializable
+sealed interface GameModeDto {
+    val model: GameMode
+
+    @Serializable
+    @SerialName("casual")
+    data object Casual : GameModeDto {
+        override val model = GameMode.Casual
+    }
+
+    @Serializable
+    @SerialName("testing")
+    data object Testing : GameModeDto {
+        override val model = GameMode.Testing
+    }
+}
+
+fun GameMode.toDto(): GameModeDto = when (this) {
+    is GameMode.Casual -> GameModeDto.Casual
+    is GameMode.Testing -> GameModeDto.Testing
+    else -> throw UnsupportedOperationException("HMD protocol does not support this game mode")
+}
+
+private fun GameOptions.toDto(): GameOptionsDto {
+    return GameOptionsDto(
+        mode = mode,
+        visibility = visibility,
+        timeControl = timeControl,
+    )
+}
 
 object GameOptionsSerializer : KSerializer<GameOptions> {
     private val delegate = GameOptionsDto.serializer()

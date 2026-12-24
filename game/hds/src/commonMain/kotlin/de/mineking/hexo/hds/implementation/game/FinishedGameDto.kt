@@ -4,6 +4,7 @@ import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.discord.core.DiscordUserId
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameResult
 import de.mineking.hexo.game.model.game.GameVisibility
@@ -39,10 +40,20 @@ internal data class FinishedGameDto(
 
 @Serializable
 internal data class GameOptionsDto(
-    override val rated: Boolean,
-    override val visibility: GameVisibility,
-    override val timeControl: TimeControl,
-) : GameOptions
+    val rated: Boolean,
+    val visibility: GameVisibility,
+    val timeControl: TimeControl,
+)
+
+internal fun GameOptionsDto.toModel(
+    client: HdsApiClient,
+    tournament: TournamentMatchSnapshotDto? = null,
+): GameOptions = object : GameOptions {
+    override val mode = tournament?.let { GameMode.Tournament(it.toModel(client)) }
+        ?: if (this@toModel.rated) GameMode.Rated else GameMode.Casual
+    override val visibility = this@toModel.visibility
+    override val timeControl = this@toModel.timeControl
+}
 
 @Serializable
 internal data class TournamentMatchSnapshotDto(

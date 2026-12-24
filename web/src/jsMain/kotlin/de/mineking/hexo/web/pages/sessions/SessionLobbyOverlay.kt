@@ -14,6 +14,7 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideCheck
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideEye
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideEyeOff
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.session.AlreadyJoined
@@ -157,7 +158,7 @@ private fun LobbyHeader(session: SessionSnapshot) {
             H1({ classes("text-2xl", "font-extrabold", "text-slate-100", "sm:text-3xl") }) {
                 Text(
                     when {
-                        session.tournament != null -> "Preparing tournament game"
+                        session.gameOptions.mode is GameMode.Tournament -> "Preparing tournament game"
                         session.players.size < 2 -> "Waiting for an opponent"
                         else -> "Waiting for players to get ready"
                     },
@@ -205,7 +206,11 @@ private fun StandardLobby(session: SessionSnapshot, viewerPlayerId: PlayerId?) {
             }
             LobbySettings(session)
         }
-        TournamentSummary(session.tournament, session.players)
+
+        val mode = session.gameOptions.mode
+        if (mode is GameMode.Tournament) {
+            TournamentSummary(mode.tournament, session.players)
+        }
     }
 }
 
@@ -218,7 +223,7 @@ private fun LobbySettings(session: SessionSnapshot) {
         )
     }) {
         LobbyOption("Mode") {
-            GameTypeBadge(session.gameOptions, session.tournament, BadgeSize.Large)
+            GameTypeBadge(session.gameOptions, BadgeSize.Large)
         }
         LobbyOption("Time control") {
             Badge(Color.Neutral, size = BadgeSize.Large) {

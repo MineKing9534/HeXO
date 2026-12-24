@@ -12,6 +12,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionSummaryDto
 import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.implementation.service.game.GameRepository
 import de.mineking.hexo.game.implementation.service.profile.ProfileRepository
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
 import de.mineking.hexo.game.model.session.JoinSessionError
@@ -77,7 +78,7 @@ internal class SessionService(
         val summaries = ArrayList<SessionSummaryDto>(current.size)
         val rated = selector.filter?.rated
         for (session in current) {
-            if (session.options.visibility != GameVisibility.Public || (rated != null && session.options.rated != rated)) continue
+            if (session.options.visibility != GameVisibility.Public || (rated != null && (session.options.mode == GameMode.Rated) != rated)) continue
             session.toSummary()?.let { summaries.add(it) }
         }
         summaries.sort()

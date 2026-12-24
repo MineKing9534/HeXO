@@ -19,6 +19,7 @@ fun TextInput(
     valid: Boolean? = null,
     readOnly: Boolean = false,
     monospace: Boolean = false,
+    unstyled: Boolean = false,
     attrs: (InputAttrsScope<String>.() -> Unit)? = null,
 ) {
     Input(type) {
@@ -26,7 +27,11 @@ fun TextInput(
         if (placeholder != null) placeholder(placeholder)
         if (readOnly) readOnly()
         if (onValueChange != null) onInput { onValueChange(it.value) }
-        fieldClasses(valid, monospace)
+        if (unstyled) {
+            if (monospace) classes("font-mono")
+        } else {
+            fieldClasses(valid, monospace)
+        }
         attrs?.invoke(this)
     }
 }

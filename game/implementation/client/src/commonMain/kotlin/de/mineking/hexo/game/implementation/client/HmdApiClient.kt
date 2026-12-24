@@ -12,8 +12,10 @@ import de.mineking.hexo.utils.socketio.client.serializer
 import de.mineking.hexo.utils.types.EntityRequesterFactory
 import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpSend
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.plugin
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
@@ -92,6 +94,13 @@ class HmdApiClient(
     })
 
     val authenticationController = authenticationController.create(this)
+    private val authenticatedHttpClient = client.httpClient.config {}
+        .also { authenticatedClient ->
+            authenticatedClient.plugin(HttpSend).intercept { request ->
+                this@HmdApiClient.authenticationController.run { request.configure() }
+                execute(request)
+            }
+        }
 
     internal suspend fun prepareSocketAuthentication() {
         val _ = runCatching { authenticationController.refresh() }
@@ -101,9 +110,8 @@ class HmdApiClient(
         client.httpClient.request("${client.apiUrl.trimEnd('/')}$path") { builder() }
 
     internal suspend fun request(path: String, builder: HttpRequestBuilder.() -> Unit = {}): HttpResponse {
-        suspend fun doRequest() = doRequest(path) {
+        suspend fun doRequest() = authenticatedHttpClient.request("${client.apiUrl.trimEnd('/')}$path") {
             builder()
-            authenticationController.run { configure() }
         }
 
         val firstTryResponse = doRequest()
@@ -147,7 +155,7 @@ class HmdApiClient(
 
         val client = SocketIOClient<Incoming, Outgoing>(
             incomingSerializer = incomingSerializer,
-            client = client.httpClient,
+            client = authenticatedHttpClient,
             url = Url("${client.apiUrl.trimEnd('/')}$path"),
             format = format,
         )
@@ -159,8 +167,9 @@ class HmdApiClient(
 
     override fun close() {
         coroutineScope.cancel()
-        client.close()
         socketClients.forEach { it.disconnect() }
+        authenticatedHttpClient.close()
+        client.close()
     }
 }
 

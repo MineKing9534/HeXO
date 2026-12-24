@@ -9,12 +9,15 @@ import de.mineking.hexo.game.implementation.protocol.FinishedGamePlayerDto
 import de.mineking.hexo.game.implementation.protocol.FinishedGameSnapshotDto
 import de.mineking.hexo.game.implementation.protocol.GameMoveDto
 import de.mineking.hexo.game.implementation.protocol.ProfileReferenceDto
+import de.mineking.hexo.game.implementation.protocol.types.GameModeDto
 import de.mineking.hexo.game.implementation.protocol.types.GameResultDto
+import de.mineking.hexo.game.implementation.protocol.types.toDto
 import de.mineking.hexo.game.implementation.service.profile.ProfileStatisticsTable
 import de.mineking.hexo.game.implementation.service.profile.ProfileTable
 import de.mineking.hexo.game.model.game.FinishedGameMove
 import de.mineking.hexo.game.model.game.FinishedGameSelector
 import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameNotFoundError
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameQueryError
@@ -65,7 +68,7 @@ class GameRepository(private val database: DatabaseManager) {
         players: List<SessionPlayer>,
         moves: List<FinishedGameMove>,
     ) = database.transaction(readOnly = false) {
-        check(!options.rated)
+        check(options.mode is GameMode.Casual || options.mode is GameMode.Testing)
         val storedMoves = moves.toStoredMoves(players.map { it.id }.toSet())
 
         GameTable.insert {
@@ -73,6 +76,7 @@ class GameRepository(private val database: DatabaseManager) {
             this[GameTable.sessionId] = sessionId
             this[GameTable.startedAt] = startedAt
             this[GameTable.public] = options.visibility == GameVisibility.Public
+            this[GameTable.mode] = options.mode.toDto()
             this[GameTable.timeControl] = options.timeControl
             this[GameTable.moves] = storedMoves
             this[GameTable.moveCount] = storedMoves.size
@@ -91,14 +95,16 @@ class GameRepository(private val database: DatabaseManager) {
             this[GamePlayerTable.color] = player.color
         }
 
-        players.forEach {
-            val profileId = it.profile.reference?.id ?: return@forEach
-            ProfileStatisticsTable.update(where = ProfileStatisticsTable.id eq profileId) {
-                this[ProfileStatisticsTable.totalGames] = ProfileStatisticsTable.totalGames + 1
-                if (it == result.winner) {
-                    this[ProfileStatisticsTable.totalGamesWon] = ProfileStatisticsTable.totalGamesWon + 1
-                }
-            }.execute()
+        if (options.mode !is GameMode.Testing) {
+            players.forEach {
+                val profileId = it.profile.reference?.id ?: return@forEach
+                ProfileStatisticsTable.update(where = ProfileStatisticsTable.id eq profileId) {
+                    this[ProfileStatisticsTable.totalGames] = ProfileStatisticsTable.totalGames + 1
+                    if (it == result.winner) {
+                        this[ProfileStatisticsTable.totalGamesWon] = ProfileStatisticsTable.totalGamesWon + 1
+                    }
+                }.execute()
+            }
         }
 
         GameCompletionTable.insert {
@@ -141,10 +147,10 @@ class GameRepository(private val database: DatabaseManager) {
     suspend fun getGlobalHistory(selector: FinishedGameSelector) = database.transaction(readOnly = true) {
         val limit = selector.requirePageLimit()
 
-        // HMD currently records only unrated games.
+        // HMD does not record rated games.
         if (selector.filter?.rated == true) return@transaction QueryResultDto.Empty
 
-        getHistory(GameTable.public eq true, selector.offset, limit)
+        getHistory((GameTable.public eq true) and (GameTable.mode eq GameModeDto.Casual), selector.offset, limit)
     }.throwOnDatabaseError()
 
     suspend fun getProfileHistory(
@@ -158,7 +164,7 @@ class GameRepository(private val database: DatabaseManager) {
             .firstOrNull() != null
         if (!exists) return@transaction Result.Error(ProfileNotFoundError)
 
-        // HMD currently records only unrated games.
+        // HMD does not record rated games.
         if (selector.filter?.rated == true) return@transaction Result.Success(QueryResultDto.Empty)
 
         val membership = GamePlayerTable.select(GamePlayerTable.gameId)
@@ -166,7 +172,7 @@ class GameRepository(private val database: DatabaseManager) {
             .createQuery()
 
         Result.Success(getHistory(
-            condition = (GameTable.public eq true) and (GameTable.id inSubQuery membership),
+            condition = (GameTable.public eq true) and (GameTable.mode eq GameModeDto.Casual) and (GameTable.id inSubQuery membership),
             offset = selector.offset,
             limit = limit,
         ))
@@ -231,7 +237,7 @@ class GameRepository(private val database: DatabaseManager) {
     )
 
     private fun ResultRow.toOptions() = object : GameOptions {
-        override val rated = false
+        override val mode = this@toOptions[GameTable.mode].model
         override val visibility = if (this@toOptions[GameTable.public]) GameVisibility.Public else GameVisibility.Private
         override val timeControl = this@toOptions[GameTable.timeControl]
     }

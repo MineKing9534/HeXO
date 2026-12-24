@@ -29,7 +29,6 @@ internal open class FinishedGameSnapshotImpl(
     override val startedAt = dto.startedAt
     override val options = dto.options
     override val moveCount = dto.moveCount
-    override val tournament = null
 
     override val players: List<FinishedGamePlayer> = dto.players.map { FinishedGamePlayerImpl(client, it) }
     override val result = dto.result.toModel(::getPlayerById)

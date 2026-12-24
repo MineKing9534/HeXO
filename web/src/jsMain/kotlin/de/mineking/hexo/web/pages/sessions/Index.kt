@@ -15,6 +15,7 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideArrowRight
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideEye
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.Player
 import de.mineking.hexo.game.model.session.JoinedSessionSnapshot
 import de.mineking.hexo.game.model.session.SessionRepository
@@ -99,7 +100,8 @@ private fun LobbyList(
     onFilterChange: (RatedFilter) -> Unit,
 ) {
     val sessions by sessionRepository.sessions.collectAsState()
-    val sortedLobbies = sessions.filter { filter.rated == null || it.gameOptions.rated == filter.rated }
+    val sortedLobbies = sessions
+        .filter { filter.rated == null || (it.gameOptions.mode is GameMode.Rated) == filter.rated }
 
     LobbyListCard(expanded = sortedLobbies.isNotEmpty()) {
         LobbyListHeader(sortedLobbies.size, filter, onFilterChange)
@@ -192,7 +194,7 @@ private fun LobbyRow(lobby: SessionSnapshot) {
 
             Div({ classes("flex", "flex-wrap", "items-center", "gap-2") }) {
                 StatusBadge(lobby)
-                GameTypeBadge(lobby.gameOptions, lobby.tournament)
+                GameTypeBadge(lobby.gameOptions)
                 TimeControlBadge(lobby.gameOptions.timeControl)
             }
         }

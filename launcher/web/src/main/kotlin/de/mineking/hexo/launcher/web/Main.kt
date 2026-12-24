@@ -9,6 +9,7 @@ import de.mineking.hexo.game.implementation.client.HmdApiClient
 import de.mineking.hexo.game.implementation.client.HmdHttpClient
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.profile.ProfileRepository
 import de.mineking.hexo.game.model.profile.plus
@@ -129,10 +130,11 @@ private fun Route.sessionsRoute(hds: HdsApiClient) {
             return "${player.profile.displayName}${player.elo?.let { " ($it ELO)" }.orEmpty()}"
         }
 
-        val type = when {
-            session.value.tournament != null -> "Tournament"
-            session.value.gameOptions.rated -> "Rated"
-            else -> "Casual"
+        val type = when (session.value.gameOptions.mode) {
+            is GameMode.Casual -> "Casual"
+            is GameMode.Rated -> "Rated"
+            is GameMode.Testing -> "Testing"
+            is GameMode.Tournament -> "Tournament"
         }
 
         val timeControl = when (val tc = session.value.gameOptions.timeControl) {
