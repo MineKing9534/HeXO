@@ -24,6 +24,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Session snapshots and protocol conversion; watch lifetime is shared with HDS. */
 internal class SessionObservation(
@@ -45,6 +46,7 @@ internal class SessionObservation(
         unwatch = ::unwatch,
         onUpdate = onUpdate,
         onClosed = onClosed,
+        stopDelay = 500.milliseconds,
     )
 
     val flow = observation.flow

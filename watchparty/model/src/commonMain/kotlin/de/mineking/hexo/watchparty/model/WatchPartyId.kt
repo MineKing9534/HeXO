@@ -8,7 +8,16 @@ import kotlin.uuid.Uuid
 
 @JvmInline
 @Serializable
-value class WatchPartyId(override val value: String) : EntityId
+value class WatchPartyId(override val value: String) : EntityId {
+    val code get() = value.removePrefix(PREFIX)
+
+    companion object {
+        const val PREFIX = "w"
+        const val CODE_LENGTH = 6
+
+        fun fromCode(code: String) = WatchPartyId(PREFIX + code)
+    }
+}
 
 @JvmInline
 @Serializable

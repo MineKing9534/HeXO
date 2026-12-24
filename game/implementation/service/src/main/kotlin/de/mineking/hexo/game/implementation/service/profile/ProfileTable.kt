@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.implementation.service.profile
 
 import de.mineking.hexo.database.NanoId
+import de.mineking.hexo.database.NanoIdConfig
 import de.mineking.hexo.database.NanoIdTable
 import de.mineking.hexo.game.model.profile.ProfileId
 import org.jetbrains.exposed.v1.core.ReferenceOption
@@ -8,7 +9,7 @@ import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import org.jetbrains.exposed.v1.datetime.CurrentTimestamp
 import org.jetbrains.exposed.v1.datetime.timestamp
 
-internal object ProfileTable : NanoIdTable<ProfileId>("profiles", prefix = "p") {
+internal object ProfileTable : NanoIdTable<ProfileId>("profiles", prefix = "p", config = NanoIdConfig.Medium) {
     override fun NanoId.wrapId() = ProfileId(value)
     override fun ProfileId.unwrapId() = NanoId(value)
 

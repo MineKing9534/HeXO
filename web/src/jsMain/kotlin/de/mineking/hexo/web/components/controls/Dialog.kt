@@ -81,7 +81,7 @@ private fun DialogCloseButton(onClose: () -> Unit) {
         attr("type", "button")
         attr("aria-label", "Close dialog")
         classes(
-            "-mr-1", "-mt-1", "grid", "size-9", "shrink-0", "place-items-center", "rounded-xl",
+            "-mr-1", "-mt-1", "grid", "size-9", "shrink-0", "cursor-pointer", "place-items-center", "rounded-xl",
             "border", "border-slate-700/60", "bg-slate-800/50", "text-slate-400", "transition-colors",
             "hover:border-slate-600", "hover:bg-slate-800", "hover:text-slate-100",
             "focus-visible:outline", "focus-visible:outline-2", "focus-visible:outline-offset-2",
