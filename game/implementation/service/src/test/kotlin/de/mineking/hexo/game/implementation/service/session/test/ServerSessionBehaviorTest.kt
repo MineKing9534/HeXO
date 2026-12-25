@@ -143,6 +143,7 @@ class ServerSessionBehaviorTest {
         advanceTimeBy(1.minutes)
         runCurrent()
 
+        playUntilUnabortable(session, disconnectedUser, connectedUser)
         val disconnectedSnapshot = connectedUser.run { session.toDto() }
         val inGame = assertIs<SessionStateDto.InGame>(disconnectedSnapshot.state)
         assertTrue(inGame.canClaimWin)
@@ -153,12 +154,10 @@ class ServerSessionBehaviorTest {
         }
 
         val result = connectedUser.run { session.toDto() }
-        val finished = assertIs<SessionStateDto.Finished>(result.state)
+        assertIs<SessionStateDto.Finished>(result.state)
         val players = result.players
         val disconnectedPlayer = players.single { it.color == CellOwner.entries.first() }
-        val connectedPlayer = players.single { it.color == CellOwner.entries[1] }
 
-        assertTrue(inGame.canClaimWin)
         assertEquals(SessionPlayerConnectionStatusDto.Disconnected, disconnectedPlayer.connectionStatus)
         assertIs<Result.Success<ServerSession>>(service.getSession(session.id))
     }
