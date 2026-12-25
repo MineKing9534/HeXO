@@ -61,7 +61,7 @@ private fun LoggedInState(profile: Profile, coroutineScope: CoroutineScope) {
     var accountMenuOpen by remember(profile.id) { mutableStateOf(false) }
 
     Div({
-        classes("relative", "min-w-0")
+        classes("relative", "shrink-0")
         onKeyDown { if (it.key == "Escape") accountMenuOpen = false }
         ref { element ->
             val pointerDown = EventListener { event ->
@@ -82,12 +82,14 @@ private fun LoggedInState(profile: Profile, coroutineScope: CoroutineScope) {
 private fun AccountMenuButton(profile: Profile, menuOpen: Boolean, onClick: () -> Unit) {
     Button({
         classes(
-            "group", "flex", "min-w-0", "shrink-0", "cursor-pointer", "items-center", "gap-3", "rounded-xl", "border",
-            "border-slate-700/60", "bg-slate-900/80", "p-2", "pr-3", "text-left", "shadow-sm", "shadow-black/20",
-            "transition", "hover:border-emerald-400/30", "hover:bg-slate-800/80", "focus:outline-none",
-            "focus-visible:ring-2", "focus-visible:ring-emerald-400/60",
+            "group", "flex", "h-12", "w-12", "shrink-0", "cursor-pointer", "items-center",
+            "justify-center", "gap-0", "rounded-xl", "border", "border-transparent", "bg-transparent", "p-0",
+            "text-left", "shadow-none", "xl:h-12", "xl:w-auto", "xl:justify-start", "xl:gap-3",
+            "xl:border-slate-700/60", "xl:bg-slate-900/80", "xl:px-2", "xl:py-0", "xl:pr-3", "xl:shadow-sm",
+            "xl:shadow-black/20", "transition", "xl:hover:border-slate-600", "xl:hover:bg-slate-800/80",
+            "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/60",
         )
-        if (menuOpen) classes("border-emerald-400/35", "bg-slate-800/80")
+        if (menuOpen) classes("xl:border-slate-500", "xl:bg-slate-800/80")
         attr("type", "button")
         attr("aria-label", "Account menu for ${profile.displayName}")
         attr("aria-expanded", menuOpen.toString())
@@ -97,18 +99,20 @@ private fun AccountMenuButton(profile: Profile, menuOpen: Boolean, onClick: () -
         Span({ classes("relative", "shrink-0") }) {
             ProfileAvatar(profile, compact = true)
             Span({
-                classes("absolute", "-bottom-0.5", "-right-0.5", "size-2.5", "rounded-full", "bg-emerald-400", "ring-2", "ring-slate-900")
+                classes("absolute", "-bottom-0", "-right-0", "size-2", "rounded-full", "bg-emerald-400", "ring-2", "ring-slate-900")
                 attr("aria-hidden", "true")
             })
         }
-        Span({ classes("min-w-0", "max-w-28", "flex-1", "leading-tight", "sm:max-w-36") }) {
+        Span({
+            classes("hidden", "min-w-0", "max-w-28", "flex-1", "leading-tight", "xl:max-w-36", "xl:flex", "xl:flex-col")
+        }) {
             Span({ classes("block", "text-[11px]", "font-semibold", "text-slate-300/80") }) { Text("Signed in") }
             Span({ classes("mt-1", "block", "truncate", "text-sm", "font-semibold", "text-slate-100") }) {
                 Text(profile.displayName)
             }
         }
         LucideChevronDown(Modifier.ariaHidden().attrsModifier {
-            classes("size-3.5", "shrink-0", "text-slate-500", "transition-transform")
+            classes("hidden", "size-3.5", "shrink-0", "text-slate-500", "transition-transform", "xl:block")
             if (menuOpen) classes("rotate-180", "text-slate-300")
         })
     }
@@ -118,7 +122,7 @@ private fun AccountMenuButton(profile: Profile, menuOpen: Boolean, onClick: () -
 private fun AccountMenu(profile: Profile, coroutineScope: CoroutineScope, closeMenu: () -> Unit) {
     Div({
         classes(
-            "absolute", "right-0", "top-[calc(100%+0.5rem)]", "z-40", "w-64", "max-w-[calc(100vw-2rem)]", "overflow-hidden",
+            "absolute", "right-0", "top-[calc(100%+0.5rem)]", "z-[60]", "w-64", "max-w-[calc(100vw-2rem)]", "overflow-hidden",
             "rounded-2xl", "border", "border-slate-700/70", "bg-slate-900/95", "shadow-2xl",
             "shadow-black/40", "backdrop-blur-xl", "ring-1", "ring-inset", "ring-white/5",
         )
@@ -176,8 +180,7 @@ private fun ProfileAvatar(profile: Profile, compact: Boolean) {
     Span({
         classes(
             "grid", if (compact) "size-9" else "size-10", "shrink-0", "place-items-center", "overflow-hidden",
-            "rounded-full", "bg-slate-800", if (compact) "text-xs" else "text-sm", "font-bold", "text-slate-200",
-            "ring-1", if (compact) "ring-slate-600/70" else "ring-slate-600",
+            "rounded-full", "bg-slate-800", "ring-1", if (compact) "ring-slate-600/70" else "ring-slate-600",
         )
     }) {
         val image = profile.avatarUrl
@@ -239,14 +242,15 @@ private fun LoadingState() {
     Div({
         classes(
             "inline-flex", "items-center", "justify-center", "gap-2", "rounded-lg", "border", "border-slate-700/50",
-            "bg-slate-900/50", "px-3", "py-2", "text-xs", "font-semibold", "text-slate-400", "shadow-sm",
-            "shadow-black/20",
+            "bg-slate-900/50", "px-2.5", "py-2", "text-xs", "font-semibold", "text-slate-400", "shadow-sm",
+            "shadow-black/20", "lg:px-3",
         )
         attr("role", "status")
         attr("aria-live", "polite")
+        attr("aria-label", "Checking session")
     }) {
         LoadingIndicator(LoadingIndicatorSize.Tiny) { classes("border-t-slate-300!") }
-        Text("Checking session…")
+        Span({ classes("hidden", "lg:inline") }) { Text("Checking session…") }
     }
 }
 
@@ -267,7 +271,7 @@ private fun FailedState() {
             LucideTriangleAlert(Modifier.ariaHidden().attrsModifier {
                 classes("size-4", "shrink-0")
             })
-            Text("Account unavailable")
+            Span({ classes("hidden", "lg:inline") }) { Text("Account unavailable") }
         }
     }
 }
@@ -281,12 +285,13 @@ private fun LogInButton() {
 
     Button({
         classes(
-            "inline-flex", "cursor-pointer", "items-center", "justify-center", "gap-2", "rounded-lg", "border",
-            "border-[#5865F2]", "bg-[#5865F2]", "px-3", "py-2", "text-xs", "font-bold", "text-white",
+            "inline-flex", "shrink-0", "cursor-pointer", "items-center", "justify-center", "gap-2", "rounded-lg", "border",
+            "border-[#5865F2]", "bg-[#5865F2]", "px-2.5", "py-2", "text-xs", "font-bold", "text-white", "lg:px-3",
             "shadow-sm", "shadow-indigo-950/30", "transition", "hover:border-[#4752C4]", "hover:bg-[#4752C4]",
-            "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-[#5865F2]/70",
+            "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-[#5865F2]/70", "whitespace-nowrap",
             "disabled:cursor-wait", "disabled:opacity-70",
         )
+        ariaLabel(if (loading) "Connecting to Discord" else "Log in with Discord")
         if (loading) disabled()
         onClick {
             if (loading) return@onClick
@@ -302,6 +307,6 @@ private fun LogInButton() {
         }
     }) {
         DiscordIcon { classes("size-4", "shrink-0") }
-        Text(if (loading) "Connecting…" else "Log in")
+        Span({ classes("hidden", "lg:inline") }) { Text(if (loading) "Connecting…" else "Log in") }
     }
 }

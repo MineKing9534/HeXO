@@ -25,6 +25,7 @@ import de.mineking.hexo.game.model.session.MutableSessionRepository
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.cards.Card
+import de.mineking.hexo.web.components.cards.CardButton
 import de.mineking.hexo.web.components.colorButtonClasses
 import de.mineking.hexo.web.components.controls.Dialog
 import de.mineking.hexo.web.components.controls.TextInput
@@ -108,11 +109,10 @@ internal fun LobbyCreateCard(sessionRepository: MutableSessionRepository?) {
 
 @Composable
 private fun MobileLobbyCreateTrigger(onClick: () -> Unit) {
-    Button({
+    CardButton({
         classes(
-            "group", "flex", "w-full", "cursor-pointer", "items-center", "gap-3", "rounded-2xl", "border", "border-slate-800",
-            "bg-slate-900/90", "p-4", "text-left", "shadow-lg", "shadow-black/10", "transition-colors", "hover:border-slate-700",
-            "hover:bg-slate-800/50", "focus-visible:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/50", "xl:hidden",
+            "group", "flex", "w-full", "cursor-pointer", "items-center", "gap-3", "p-4", "text-left",
+            "focus-visible:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/50", "xl:hidden",
         )
         attr("aria-haspopup", "dialog")
         onClick { onClick() }
