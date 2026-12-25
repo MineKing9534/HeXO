@@ -24,4 +24,6 @@ internal object ProfileStatisticsTable : IdTable<ProfileId>("profile_statistics"
 
     val totalGames = integer("total_games").default(0)
     val totalGamesWon = integer("total_games_won").default(0)
+    val currentWinStreak = integer("current_win_streak").default(0)
+    val longestWinStreak = integer("longest_win_streak").default(0)
 }

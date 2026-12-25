@@ -116,28 +116,30 @@ interface ProfileStatistics {
     val rating: ProfileRatingHistory
 
     val totalGames: ProfileGameStatistics
-    val ratedGames: ProfileGameStatisticsWithStreak
+    val ratedGames: ProfileGameStatistics
 }
 
 interface ProfileGameStatistics {
     val total: Int
     val won: Int
 
-    val winRate get() = if (total != 0) won.toDouble() / total else 0.0
-}
-
-interface ProfileGameStatisticsWithStreak : ProfileGameStatistics {
     val currentWinStreak: Int
     val longestWinStreak: Int
+
+    val winRate get() = if (total != 0) won.toDouble() / total else 0.0
 }
 
 @Suppress("FunctionNaming")
 fun ProfileGameStatistics(
     total: Int,
     won: Int,
+    currentWinStreak: Int,
+    longestWinStreak: Int,
 ) = object : ProfileGameStatistics {
     override val total = total
     override val won = won
+    override val currentWinStreak = currentWinStreak
+    override val longestWinStreak = longestWinStreak
 }
 
 interface ProfileRatingHistory {

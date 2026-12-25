@@ -33,5 +33,5 @@ internal class LeaderboardEntryImpl(
     )
 
     override val rating = ProfileRating(rank, dto.elo)
-    override val totalGames = ProfileGameStatistics(dto.gamesPlayed, dto.gamesWon)
+    override val totalGames = ProfileGameStatistics(dto.gamesPlayed, dto.gamesWon, 0, 0)
 }

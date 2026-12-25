@@ -108,6 +108,7 @@ private fun ComponentScope<TextDisplay>.profileStatistics(profile: ProfileWithSt
     fun MarkdownScope.gameStats(stats: ProfileGameStatistics) {
         line(localization.gamesPlayedLabel(), "${stats.total}")
         line(localization.gamesWonLabel(), localization.gamesWonValue(stats.won, stats.total, (stats.winRate * 100).roundToInt()))
+        line(localization.streakLabel(), localization.streakValue(stats.currentWinStreak, stats.longestWinStreak))
     }
 
     text {
@@ -120,10 +121,6 @@ private fun ComponentScope<TextDisplay>.profileStatistics(profile: ProfileWithSt
         newline()
         h3(":trophy: ${localization.rankedGames()}")
         gameStats(profile.statistics.ratedGames)
-
-        val currentStreak = profile.statistics.ratedGames.currentWinStreak
-        val longestStreak = profile.statistics.ratedGames.longestWinStreak
-        line(localization.streakLabel(), localization.streakValue(currentStreak, longestStreak))
     }
 }
 

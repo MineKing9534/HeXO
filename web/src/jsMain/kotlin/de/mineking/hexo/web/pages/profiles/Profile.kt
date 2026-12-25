@@ -122,13 +122,22 @@ private fun ProfileOverview(profile: ProfileWithStatistics, otherProviderReposit
             }
             Div({
                 classes(
-                    "grid", "w-full", "shrink-0", "grid-cols-3", "gap-3", "border-t", "border-slate-700/60", "pt-5",
-                    "md:w-80", "md:border-t-0", "md:border-l", "md:pt-0", "md:pl-6",
+                    "grid", "w-full", "shrink-0", "grid-cols-2", "gap-3", "border-t", "border-slate-700/60", "pt-5",
+                    "md:grid-cols-3", "md:w-80", "md:border-t-0", "md:border-l", "md:pt-0", "md:pl-6",
                 )
             }) {
                 Statistic("Games played", games.total.toString())
                 Statistic("Wins", games.won.toString())
                 Statistic("Win rate", if (games.total == 0) "—" else "${(games.winRate * 100).roundToInt()}%")
+                Div({
+                    classes("col-span-2", "grid", "gap-2", "border-t", "border-slate-700/60", "pt-3", "md:col-span-3")
+                }) {
+                    ProfileWinStreakStatistic(
+                        "Overall win streak",
+                        games.currentWinStreak,
+                        games.longestWinStreak,
+                    )
+                }
             }
         }
     }
@@ -158,6 +167,20 @@ private fun OtherProviderProfileLink(profile: Profile, repository: ProfileReposi
     }) {
         DataProviderIcon(provider, "size-4")
         Span { Text("View ${provider.label} profile →") }
+    }
+}
+
+@Composable
+private fun ProfileWinStreakStatistic(label: String, current: Int, longest: Int) {
+    Div({ classes("flex", "items-center", "justify-between", "gap-3") }) {
+        P({ classes("text-xs", "text-slate-400") }) { Text(label) }
+        P({ classes("text-sm", "font-medium", "tabular-nums", "text-slate-100") }) {
+            Text("$current current")
+            if (longest > current) {
+                Span({ classes("mx-2", "text-slate-500") }) { Text("·") }
+                Text("$longest longest")
+            }
+        }
     }
 }
 
