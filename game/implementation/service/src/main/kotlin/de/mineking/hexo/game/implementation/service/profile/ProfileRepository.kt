@@ -32,6 +32,8 @@ class ProfileRepository(private val database: DatabaseManager) {
         totalGames = ProfileGameStatisticsDto(
             total = this[ProfileStatisticsTable.totalGames],
             won = this[ProfileStatisticsTable.totalGamesWon],
+            currentWinStreak = this[ProfileStatisticsTable.currentWinStreak],
+            longestWinStreak = this[ProfileStatisticsTable.longestWinStreak],
         ),
     )
 

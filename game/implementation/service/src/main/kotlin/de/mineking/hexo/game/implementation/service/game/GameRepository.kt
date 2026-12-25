@@ -34,6 +34,9 @@ import de.mineking.hexo.utils.types.Result
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
+import org.jetbrains.exposed.v1.core.CustomFunction
+import org.jetbrains.exposed.v1.core.ExpressionWithColumnType
+import org.jetbrains.exposed.v1.core.IntegerColumnType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
@@ -47,6 +50,9 @@ import kotlin.time.Instant
 
 internal const val MAX_GAME_HISTORY_PAGE_SIZE = 100
 
+private fun greatest(left: ExpressionWithColumnType<Int>, right: ExpressionWithColumnType<Int>) =
+    CustomFunction("GREATEST", IntegerColumnType(), left, right)
+
 internal fun FinishedGameSelector.requirePageLimit(): Int {
     val limit = requireNotNull(limit) { "A history page limit is required" }
     require(limit in 1..MAX_GAME_HISTORY_PAGE_SIZE) { "History page limit must be between 1 and $MAX_GAME_HISTORY_PAGE_SIZE" }
@@ -56,6 +62,15 @@ internal fun FinishedGameSelector.requirePageLimit(): Int {
 internal fun List<FinishedGameMove>.toStoredMoves(playerIds: Set<PlayerId>): List<GameMoveDto> = map { move ->
     require(move.player.id in playerIds) { "Every move must reference a player in the game" }
     GameMoveDto(player = move.player.id, coordinate = move.coordinate, timestamp = move.timestamp)
+}
+
+internal fun profileWinResults(players: List<SessionPlayer>, winnerId: PlayerId?): Map<ProfileId, Boolean> {
+    val results = mutableMapOf<ProfileId, Boolean>()
+    for (player in players) {
+        val profileId = player.profile.reference?.id ?: continue
+        results[profileId] = (results[profileId] ?: false) || player.id == winnerId
+    }
+    return results
 }
 
 class GameRepository(private val database: DatabaseManager) {
@@ -71,6 +86,21 @@ class GameRepository(private val database: DatabaseManager) {
         check(options.mode is GameMode.Casual || options.mode is GameMode.Testing)
         val storedMoves = moves.toStoredMoves(players.map { it.id }.toSet())
 
+        insertGame(id, sessionId, startedAt, options, storedMoves)
+        insertGamePlayers(id, players)
+
+        if (options.mode !is GameMode.Testing) updateProfileStatistics(players, result.winner?.id)
+
+        insertGameCompletion(id, startedAt, result)
+    }.throwOnDatabaseError()
+
+    private suspend fun Transaction.insertGame(
+        id: GameId,
+        sessionId: SessionId,
+        startedAt: Instant,
+        options: GameOptions,
+        moves: List<GameMoveDto>,
+    ) {
         GameTable.insert {
             this[GameTable.id] = id
             this[GameTable.sessionId] = sessionId
@@ -78,10 +108,12 @@ class GameRepository(private val database: DatabaseManager) {
             this[GameTable.public] = options.visibility == GameVisibility.Public
             this[GameTable.mode] = options.mode.toDto()
             this[GameTable.timeControl] = options.timeControl
-            this[GameTable.moves] = storedMoves
-            this[GameTable.moveCount] = storedMoves.size
+            this[GameTable.moves] = moves
+            this[GameTable.moveCount] = moves.size
         }.execute()
+    }
 
+    private suspend fun Transaction.insertGamePlayers(id: GameId, players: List<SessionPlayer>) {
         GamePlayerTable.batchInsert(players) { player ->
             check(player.elo == null)
             check(player.tournamentMatchWins == null)
@@ -94,19 +126,33 @@ class GameRepository(private val database: DatabaseManager) {
             this[GamePlayerTable.discordId] = player.profile.discordId
             this[GamePlayerTable.color] = player.color
         }
+    }
 
-        if (options.mode !is GameMode.Testing) {
-            players.forEach {
-                val profileId = it.profile.reference?.id ?: return@forEach
-                ProfileStatisticsTable.update(where = ProfileStatisticsTable.id eq profileId) {
-                    this[ProfileStatisticsTable.totalGames] = ProfileStatisticsTable.totalGames + 1
-                    if (it == result.winner) {
-                        this[ProfileStatisticsTable.totalGamesWon] = ProfileStatisticsTable.totalGamesWon + 1
-                    }
-                }.execute()
+    private suspend fun Transaction.updateProfileStatistics(players: List<SessionPlayer>, winnerId: PlayerId?) {
+        profileWinResults(players, winnerId).entries
+            .sortedBy { it.key.value } // Stable order to prevent deadlock
+            .forEach { (profileId, won) ->
+                updateProfileStatistics(profileId, won)
             }
-        }
+    }
 
+    private suspend fun Transaction.updateProfileStatistics(profileId: ProfileId, won: Boolean) {
+        ProfileStatisticsTable.update(where = ProfileStatisticsTable.id eq profileId) {
+            this[ProfileStatisticsTable.totalGames] = ProfileStatisticsTable.totalGames + 1
+            if (won) {
+                this[ProfileStatisticsTable.totalGamesWon] = ProfileStatisticsTable.totalGamesWon + 1
+                this[ProfileStatisticsTable.currentWinStreak] = ProfileStatisticsTable.currentWinStreak + 1
+                this[ProfileStatisticsTable.longestWinStreak] = greatest(
+                    ProfileStatisticsTable.longestWinStreak,
+                    ProfileStatisticsTable.currentWinStreak + 1,
+                )
+            } else {
+                this[ProfileStatisticsTable.currentWinStreak] = 0
+            }
+        }.execute()
+    }
+
+    private suspend fun Transaction.insertGameCompletion(id: GameId, startedAt: Instant, result: GameResult) {
         GameCompletionTable.insert {
             this[GameCompletionTable.gameId] = id
             this[GameCompletionTable.finishedAt] = startedAt + result.duration
@@ -114,7 +160,7 @@ class GameRepository(private val database: DatabaseManager) {
             this[GameCompletionTable.winnerId] = result.winner?.id
             this[GameCompletionTable.initiatingPlayerId] = result.reason.initiatingPlayerId
         }.execute()
-    }.throwOnDatabaseError()
+    }
 
     suspend fun getGame(id: GameId): Result<FinishedGameDto, GameQueryError> = database.transaction(readOnly = true) {
         val game = completedGames.select()

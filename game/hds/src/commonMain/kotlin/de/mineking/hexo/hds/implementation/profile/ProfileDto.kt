@@ -3,7 +3,6 @@
 package de.mineking.hexo.hds.implementation.profile
 
 import de.mineking.hexo.game.model.profile.ProfileGameStatistics
-import de.mineking.hexo.game.model.profile.ProfileGameStatisticsWithStreak
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.profile.ProfileRating
 import de.mineking.hexo.game.model.profile.ProfileRatingHistory
@@ -66,6 +65,9 @@ internal data class ProfileEloHistoryDto(
 internal data class ProfileGameStatisticsDto(
     @SerialName("played") override val total: Int,
     override val won: Int,
+    // HDS only supplies streaks for ranked games, so all-game streaks fall back to zero.
+    override val currentWinStreak: Int = 0,
+    override val longestWinStreak: Int = 0,
 ) : ProfileGameStatistics
 
 @Serializable
@@ -74,4 +76,4 @@ internal data class ProfileGameStatisticsWithStreakDto(
     override val won: Int,
     override val currentWinStreak: Int,
     override val longestWinStreak: Int,
-) : ProfileGameStatisticsWithStreak
+) : ProfileGameStatistics
