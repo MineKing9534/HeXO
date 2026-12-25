@@ -6,12 +6,16 @@ import de.mineking.hexo.discord.linkedroles.LinkedRolesOAuth2FlowHandler
 import de.mineking.hexo.discord.oauth2.api.InMemoryOAuth2AuthorizationSessionStore
 import de.mineking.hexo.discord.oauth2.api.OAuth2ApiModule
 import de.mineking.hexo.discord.oauth2.api.OAuth2AuthorizationService
+import de.mineking.hexo.game.implementation.client.AuthenticationControllerFactory
+import de.mineking.hexo.game.implementation.client.HmdApiClient
+import de.mineking.hexo.game.implementation.client.HmdHttpClient
 import de.mineking.hexo.game.implementation.service.GameApiModule
 import de.mineking.hexo.game.implementation.service.auth.AuthSessionManager
 import de.mineking.hexo.game.implementation.service.auth.LoginOAuth2FlowHandler
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.hds.implementation.HdsHttpClient
 import de.mineking.hexo.launcher.CachingRepositoryWrapper
+import de.mineking.hexo.launcher.HmdCachingRepositoryWrapper
 import de.mineking.hexo.launcher.api.modules.RenderApiModule
 import de.mineking.hexo.launcher.api.modules.RenderType
 import de.mineking.hexo.launcher.createBoardParser
@@ -33,6 +37,7 @@ import kotlinx.serialization.Serializable
 import kotlin.io.encoding.Base64
 import kotlin.time.Duration.Companion.minutes
 
+@Suppress("LongMethod")
 suspend fun main() {
     val config = loadConfig<ApiApplicationConfig>()
     val database = config.database.createDatabase()
@@ -42,6 +47,11 @@ suspend fun main() {
     val hds = HdsApiClient(
         client = HdsHttpClient.createDefault(),
         repositoryWrapper = CachingRepositoryWrapper,
+    )
+    val hmd = HmdApiClient(
+        client = HmdHttpClient.createDefault(),
+        repositoryWrapper = HmdCachingRepositoryWrapper,
+        authenticationController = AuthenticationControllerFactory.None,
     )
 
     val (gameModule, loginHandler) = config.auth?.let { authConfig ->
@@ -60,7 +70,7 @@ suspend fun main() {
         gameModule to loginHandler
     } ?: (null to null)
 
-    val parser = createBoardParser(hds)
+    val parser = createBoardParser(hmd, hds)
     val renderer = createBoardRenderer()
 
     val oauth2 = createOAuth2Dependencies(config.oauth2, config.server.webUrl, database)

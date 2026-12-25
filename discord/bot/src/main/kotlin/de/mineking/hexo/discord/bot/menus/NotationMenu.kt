@@ -21,11 +21,11 @@ import de.mineking.discord.menu.state.ref
 import de.mineking.discord.menu.state.state
 import de.mineking.hexo.board.HexoNotationException
 import de.mineking.hexo.discord.bot.HeXODiscordBot
-import de.mineking.hexo.discord.bot.NotationEmojis
 import de.mineking.hexo.discord.bot.utils.BoardReference
 import de.mineking.hexo.discord.bot.utils.NotationType
 import de.mineking.hexo.discord.bot.utils.decode
 import de.mineking.hexo.discord.bot.utils.heading
+import de.mineking.hexo.discord.emojis.NotationEmojis
 import dev.freya02.jda.emojis.unicode.Emojis
 import net.dv8tion.jda.api.components.separator.Separator.Spacing
 import net.dv8tion.jda.api.entities.Message
@@ -100,7 +100,6 @@ private suspend fun StringSelectComponentScope<*>.notationSelect(state: MutableS
         emoji = it.emoji
     }
 }
-
 context(context: DiscordToolKitContext<*>)
 val NotationType.emoji get() = context.emojis[when (this) {
     NotationType.CompactRectilinear -> NotationEmojis.CRN

@@ -1,5 +1,8 @@
 memberSinceLabel: Member Since
 
+eloGraphLabel: ELO History
+eloGraphDescription: Expand to view the profile's ELO history
+
 peakLabel: Peak
 currentLabel: Current
 

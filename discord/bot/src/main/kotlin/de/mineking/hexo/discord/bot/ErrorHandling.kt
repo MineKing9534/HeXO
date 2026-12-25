@@ -1,5 +1,6 @@
 package de.mineking.hexo.discord.bot
 
+import de.mineking.discord.DiscordColor
 import de.mineking.discord.command.runtime.CommandErrorContext
 import de.mineking.discord.command.runtime.CommandErrorHandler
 import de.mineking.discord.extensions.DiscordToolKitContext
@@ -41,7 +42,7 @@ private suspend fun InteractionReplyScope<*>.replyError(error: ErrorResponseMess
 context(_: DiscordToolKitContext<*>)
 private suspend fun InteractionReplyScope<*>.replyError(title: String, description: MarkdownScope.() -> Unit) {
     reply(ephemeral = true) {
-        container(accentColor = 0xDB2B14) {
+        container(accentColor = DiscordColor(0xDB2B14)) {
             text {
                 h2(title)
                 description()

@@ -18,7 +18,83 @@ class AwaitFirstSuccessTest {
     private data object RequestError : IError
 
     @Test
-    fun `success wins when the other request returns an error`() = runTest {
+    fun `input-order strategy prefers the first successful request`() = runTest {
+        val started = mutableListOf<Int>()
+        val result = awaitFirstSuccess(
+            {
+                started += 1
+                delay(3)
+                Result.Success("left")
+            },
+            {
+                started += 2
+                delay(1)
+                Result.Success("middle")
+            },
+            {
+                started += 3
+                delay(1)
+                Result.Success("right")
+            },
+            strategy = FirstSuccessStrategy.INPUT_ORDER,
+        )
+
+        assertEquals(Result.Success("left"), result)
+        assertEquals(setOf(1, 2, 3), started.toSet())
+    }
+
+    @Test
+    fun `input-order strategy falls back to the earliest success`() = runTest {
+        val result = awaitFirstSuccess(
+            {
+                delay(3)
+                Result.Error(RequestError)
+            },
+            {
+                delay(1)
+                Result.Success("middle")
+            },
+            {
+                delay(1)
+                Result.Success("right")
+            },
+            strategy = FirstSuccessStrategy.INPUT_ORDER,
+        )
+
+        assertEquals(Result.Success("middle"), result)
+    }
+
+    @Test
+    fun `input-order strategy accepts a collection of operations`() = runTest {
+        val operations: List<suspend () -> Result<String, RequestError>> = listOf(
+            { Result.Error(RequestError) },
+            { Result.Success("right") },
+        )
+
+        assertEquals(
+            Result.Success("right"),
+            awaitFirstSuccess(operations, FirstSuccessStrategy.INPUT_ORDER),
+        )
+    }
+
+    @Test
+    fun `race strategy returns the first successful completion`() = runTest {
+        val result = awaitFirstSuccess(
+            {
+                delay(3)
+                Result.Success("left")
+            },
+            {
+                delay(1)
+                Result.Success("right")
+            },
+        )
+
+        assertEquals(Result.Success("right"), result)
+    }
+
+    @Test
+    fun `race strategy returns a successful request after an error`() = runTest {
         val result = awaitFirstSuccess(
             { Result.Error(RequestError) },
             {
@@ -31,7 +107,7 @@ class AwaitFirstSuccessTest {
     }
 
     @Test
-    fun `success wins when the other request throws`() = runTest {
+    fun `race strategy survives a thrown request`() = runTest {
         val result = awaitFirstSuccess(
             { throw IllegalStateException("request failed") },
             {

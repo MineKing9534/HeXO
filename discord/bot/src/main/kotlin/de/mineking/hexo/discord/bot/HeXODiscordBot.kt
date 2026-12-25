@@ -1,7 +1,6 @@
 package de.mineking.hexo.discord.bot
 
 import de.mineking.discord.await
-import de.mineking.discord.extensions.SwitchEmojis
 import de.mineking.discord.extensions.installDiscordToolKit
 import de.mineking.discord.localization.runtime.TranslationManager
 import de.mineking.discord.localization.source.yaml.YamlCatalogLoader
@@ -29,6 +28,7 @@ import de.mineking.hexo.discord.bot.menus.leaderboardMenu
 import de.mineking.hexo.discord.bot.menus.notationMenu
 import de.mineking.hexo.discord.bot.menus.profileMenu
 import de.mineking.hexo.discord.core.DiscordUserId
+import de.mineking.hexo.discord.emojis.registerEmojis
 import de.mineking.hexo.discord.oauth2.OAuth2TokenRepository
 import de.mineking.hexo.game.model.RepositoryContainer
 import de.mineking.hexo.game.model.profile.ProfileId
@@ -93,11 +93,7 @@ class HeXODiscordBot(
                 translation(TranslationManager(DiscordLocale.ENGLISH_US, YamlCatalogLoader.resources()))
 
                 emojis {
-                    register(SwitchEmojis)
-                    register(PlayerEmojis)
-                    register(NotationEmojis)
-                    register(ThemeEmojis)
-                    register(IconEmojis)
+                    registerEmojis()
                 }
 
                 data class Menus(

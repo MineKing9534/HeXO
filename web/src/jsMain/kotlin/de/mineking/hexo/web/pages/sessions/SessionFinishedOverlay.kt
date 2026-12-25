@@ -258,7 +258,7 @@ private fun SessionFinishedOverlayBody(
 
                 if (rematchState != null) RematchButton(game, rematchState, viewerPlayerId)
 
-                val mode = game.options.mode
+                val mode = game.gameOptions.mode
                 if (mode is GameMode.Tournament) {
                     TournamentSummary(mode.tournament, game.players) { player ->
                         player.tournamentMatchWins?.let { if (player == result.winner) it + 1 else it } ?: 0
@@ -302,7 +302,7 @@ private fun SessionFinishedMatchup(
                 isYou = player.id == viewerPlayerId,
                 readyLabel = if (rematchAcceptedPlayers.any { it.id == player.id }) "Ready for rematch" else null,
                 winner = player == result.winner,
-                eloAdjustment = if (game.options.mode is GameMode.Rated) player.eloAdjustment(result.winner) else null,
+                eloAdjustment = if (game.gameOptions.mode is GameMode.Rated) player.eloAdjustment(result.winner) else null,
             )
         }
     }

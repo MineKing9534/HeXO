@@ -1,5 +1,6 @@
 package de.mineking.hexo.discord.bot.menus
 
+import de.mineking.discord.DiscordColor
 import de.mineking.discord.extensions.DiscordToolKitContext
 import de.mineking.discord.extensions.components.RequiredCheckboxLocalization
 import de.mineking.discord.extensions.components.requiredCheckbox
@@ -23,13 +24,13 @@ import de.mineking.discord.menu.renderOrElse
 import de.mineking.discord.menu.runtime.MenuRuntime
 import de.mineking.discord.menu.submodal
 import de.mineking.hexo.discord.bot.HeXODiscordBot
-import de.mineking.hexo.discord.bot.IconEmojis
 import de.mineking.hexo.discord.bot.userId
 import de.mineking.hexo.discord.bot.utils.heading
 import de.mineking.hexo.discord.bot.utils.reloadButton
 import de.mineking.hexo.discord.core.DiscordUserId
-import de.mineking.hexo.game.model.profile.ProfileIdentifier
+import de.mineking.hexo.discord.emojis.IconEmojis
 import de.mineking.hexo.game.model.profile.ProfileWithStatistics
+import de.mineking.hexo.game.model.profile.getProfileByDiscord
 import de.mineking.hexo.utils.types.orNull
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -55,7 +56,7 @@ fun MenuRuntime.accountLinkMenu() = registerMessageMenu("link") {
         else -> 0xEF4444
     }
 
-    container(accentColor = accentColor) {
+    container(accentColor = DiscordColor(accentColor)) {
         heading(IconEmojis.Link, localization.title()) {
             reloadButton()
         }
@@ -88,7 +89,7 @@ context(context: DiscordToolKitContext<HeXODiscordBot>)
 private suspend fun loadAccountLinkState(user: DiscordUserId) = coroutineScope {
     val profile = async {
         context.main.repositories.profileRepository
-            .getProfile(ProfileIdentifier.Discord(user))
+            .getProfileByDiscord(user)
             .orNull()
     }
 

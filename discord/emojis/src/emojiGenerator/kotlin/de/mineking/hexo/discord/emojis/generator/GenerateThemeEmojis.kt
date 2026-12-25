@@ -1,4 +1,4 @@
-package de.mineking.hexo.discord.bot.generator
+package de.mineking.hexo.discord.emojis.generator
 
 import com.squareup.kotlinpoet.ClassName
 import com.squareup.kotlinpoet.FileSpec
@@ -21,7 +21,7 @@ import java.io.File
 import javax.imageio.ImageIO
 
 private const val emojiManagerPackage = "de.mineking.discord.emoji"
-private const val packageName = "de.mineking.hexo.discord.bot"
+private const val packageName = "de.mineking.hexo.discord.emojis"
 private val enumType = ClassName(packageName, "ThemeEmojis")
 
 fun main(args: Array<String>) {
@@ -84,7 +84,7 @@ private fun generateEnum(directory: File) {
         FunSpec.builder("getImage")
             .addModifiers(KModifier.OVERRIDE)
             .returns(ClassName("net.dv8tion.jda.api.entities", "Icon"))
-            .addStatement("return %M()", MemberName(packageName, "readEmoji"))
+            .addStatement("return %M()", MemberName(packageName, "readEmojiFromResources"))
             .build(),
     )
 

@@ -1,5 +1,6 @@
 package de.mineking.hexo.discord.bot.commands
 
+import de.mineking.discord.DiscordColor
 import de.mineking.discord.command.CommandRegistrationScope
 import de.mineking.discord.command.ReplyMode
 import de.mineking.discord.extensions.DiscordToolKitContext
@@ -14,9 +15,11 @@ import de.mineking.discord.extensions.localization.localizeForUser
 import de.mineking.discord.extensions.localization.localizedWith
 import de.mineking.discord.extensions.localization.translation
 import de.mineking.discord.localization.LocalizationBundle
+import de.mineking.discord.menu.Action
 import de.mineking.discord.menu.ActionScope
 import de.mineking.discord.menu.Defer
 import de.mineking.discord.menu.action
+import de.mineking.discord.menu.components.ComponentScope
 import de.mineking.discord.menu.components.text
 import de.mineking.discord.menu.message.components.MessageComponentScope
 import de.mineking.discord.menu.message.components.actionRow
@@ -27,6 +30,7 @@ import de.mineking.discord.menu.message.components.menuButton
 import de.mineking.discord.menu.message.components.modalButton
 import de.mineking.discord.menu.message.components.section
 import de.mineking.discord.menu.message.components.separator
+import de.mineking.discord.menu.modal.components.optionalColorPicker
 import de.mineking.discord.menu.modal.components.optionalTextInput
 import de.mineking.discord.menu.modal.modalValue
 import de.mineking.discord.menu.renderOnly
@@ -45,7 +49,6 @@ import de.mineking.hexo.board.render.image.theme.Theme
 import de.mineking.hexo.board.rotate
 import de.mineking.hexo.discord.bot.ErrorResponseMessage
 import de.mineking.hexo.discord.bot.HeXODiscordBot
-import de.mineking.hexo.discord.bot.IconEmojis
 import de.mineking.hexo.discord.bot.config.CustomTheme
 import de.mineking.hexo.discord.bot.config.CustomThemeSelector
 import de.mineking.hexo.discord.bot.config.ThemeOverrideValue
@@ -59,12 +62,16 @@ import de.mineking.hexo.discord.bot.utils.fetchUserThemeData
 import de.mineking.hexo.discord.bot.utils.resolve
 import de.mineking.hexo.discord.bot.utils.themeId
 import de.mineking.hexo.discord.bot.utils.themeSelect
+import de.mineking.hexo.discord.emojis.IconEmojis
 import de.mineking.hexo.utils.coroutines.completeImmediately
 import de.mineking.hexo.utils.types.isSuccess
 import kotlinx.serialization.Serializable
 import net.dv8tion.jda.api.components.buttons.Button
 import net.dv8tion.jda.api.components.buttons.ButtonStyle
 import net.dv8tion.jda.api.components.separator.Separator
+import net.dv8tion.jda.api.components.textinput.TextInput
+import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent
+import kotlin.math.roundToInt
 import kotlin.reflect.KProperty1
 import kotlin.reflect.full.memberProperties
 import kotlin.reflect.full.primaryConstructor
@@ -95,7 +102,9 @@ private fun MenuRuntime.themeMenu() = registerMessageMenu("theme") {
         separator(Separator.Spacing.LARGE)
 
         renderOnly {
-            mediaGallery(boardImage(DEMO_BOARD, resolvedTheme))
+            mediaGallery {
+                boardImage(DEMO_BOARD, resolvedTheme)
+            }
         }
 
         separator(Separator.Spacing.LARGE)
@@ -224,8 +233,8 @@ private fun MessageComponentScope<Button>.editButton(selected: Theme) {
         check(selected is CustomTheme)
 
         val modals = mapOf(
-            "color" to themeParameterModal("color", selected, { editModalColorLabel() }) { ThemeOverrideValue.ColorValue(Color.parse(it)) },
-            "double" to themeParameterModal("double", selected, { editModalDoubleLabel() }) { ThemeOverrideValue.DoubleValue(it.toDouble()) },
+            "color" to themeColorModal(selected),
+            "double" to themeDoubleModal(selected),
         )
 
         @Serializable
@@ -244,11 +253,13 @@ private fun MessageComponentScope<Button>.editButton(selected: Theme) {
             }
 
             separator(Separator.Spacing.LARGE)
-            mediaGallery(boardImage(DEMO_BOARD, selected))
+            mediaGallery {
+                boardImage(DEMO_BOARD, selected)
+            }
             separator(Separator.Spacing.LARGE)
 
             actionRow {
-                stringSelect<_, _>(edit.map { it.single() }) {
+                stringSelect<_, _>(edit.map { it.single() }, placeholder = localization.editPropertySelect()) {
                     selected.delegate::class.primaryConstructor!!.parameters.forEach { param ->
                         val name = param.name!!
                         val type = param.type.jvmErasure
@@ -271,42 +282,97 @@ private fun MessageComponentScope<Button>.editButton(selected: Theme) {
 }
 
 context(context: DiscordToolKitContext<HeXODiscordBot>)
-private fun MessageComponentScope<*>.themeParameterModal(
-    name: String,
-    selected: Theme,
-    label: ThemeCommandLocalization.() -> LabelLocalization<Unit>,
-    parse: (String) -> ThemeOverrideValue,
-) = submodal<String>(name, defer = Defer.Edit) {
-    // TODO use color picker once released
+private fun MessageComponentScope<*>.themeColorModal(selected: CustomTheme) = submodal<String>("color", defer = Defer.Edit) {
     val property by state(fromInput { input })
-
     val localization = translation<ThemeCommandLocalization>()
     title(localization.editModalTitle(property))
 
-    check(selected is CustomTheme)
-    val default = "${selected.base.theme.propertyValue(property)}"
+    val default = selected.base.theme.propertyValue(property) as Color
+    val current = selected.overrides[property]?.value as? Color ?: default
 
-    val value = modalValue<ThemeOverrideValue> {
-        label(localization.label()) {
-            optionalTextInput(
-                it.bind().map { value ->
-                    try {
-                        parse(value.orEmpty().ifBlank { default })
-                    } catch (e: IllegalArgumentException) {
-                        localization.editErrorInvalidValue().throwValidationError(InvalidValueParameter(property, e.message))
-                    }
-                },
-                value = selected.overrides[property]?.value?.toString() ?: "",
-                placeholder = default,
+    val value = modalValue<DiscordColor?> {
+        label(localization.editModalColorLabel()) {
+            optionalColorPicker(it.bind(), value = DiscordColor(current.rgba and 0xffffff))
+        }
+    }
+
+    val opacity = modalValue<Double?> {
+        label(localization.editModalOpacityLabel()) {
+            percentageInput(
+                it.bind(),
+                property = property,
+                value = current.opacityPercent(),
+                placeholder = default.opacityPercent(),
             )
         }
     }
 
     onSubmit {
-        updateTheme(context.main, selected, property, value.value())
+        val alpha = opacity.value()?.let { (it * 255 / 100).roundToInt() } ?: default.alpha
+        val rgb = value.value()?.let { Color.rgb(it.rgb) } ?: default
+        val color = Color.of(rgb.red, rgb.green, rgb.blue, alpha)
+        updateTheme(context.main, selected, property, ThemeOverrideValue.ColorValue(color))
         replaceParent()
     }
 }
+
+context(context: DiscordToolKitContext<HeXODiscordBot>)
+private fun MessageComponentScope<*>.themeDoubleModal(selected: CustomTheme) = submodal<String>("double", defer = Defer.Edit) {
+    val property by state(fromInput { input })
+    val localization = translation<ThemeCommandLocalization>()
+    title(localization.editModalTitle(property))
+
+    val default = selected.base.theme.propertyValue(property) as Double
+    val value = modalValue<Double> {
+        label(localization.editModalDoubleLabel()) {
+            optionalTextInput(
+                it.bind().map { input ->
+                    try {
+                        input.orEmpty().ifBlank { default.toString() }.toDouble()
+                    } catch (e: IllegalArgumentException) {
+                        localization.editErrorInvalidValue().throwValidationError(InvalidValueParameter(property, e.message))
+                    }
+                },
+                value = selected.overrides[property]?.value?.toString() ?: "",
+                placeholder = default.toString(),
+            )
+        }
+    }
+
+    onSubmit {
+        updateTheme(context.main, selected, property, ThemeOverrideValue.DoubleValue(value.value()))
+        replaceParent()
+    }
+}
+
+context(context: DiscordToolKitContext<HeXODiscordBot>)
+private fun ComponentScope<TextInput>.percentageInput(
+    action: Action<ModalInteractionEvent, Double?>,
+    property: String,
+    value: Double? = null,
+    placeholder: Double? = null,
+) {
+    val localization = translation<ThemeCommandLocalization>()
+    optionalTextInput(
+        action.map { input ->
+            val text = input?.trim()
+                ?.takeIf { it.isNotBlank() }
+                ?: return@map null
+
+            val percent = text.toDoubleOrNull()
+            if (percent == null || percent !in 0.0..100.0) {
+                localization.editErrorInvalidValue().throwValidationError(
+                    InvalidValueParameter(property, localization.editInvalidOpacityMessage()),
+                )
+            }
+            percent
+        },
+        value = value?.toString(),
+        placeholder = placeholder?.toString(),
+    )
+}
+
+private fun Color.opacityPercent(): Double = (alpha * 10000.0 / 255).roundToInt() / 100.0
 
 private fun BaseTheme.propertyValue(property: String): Any {
     @Suppress("UNCHECKED_CAST")
@@ -357,9 +423,12 @@ internal interface ThemeCommandLocalization {
 
     fun editLabel(): String
     fun editTitle(): String
+    fun editPropertySelect(): String
     fun editModalTitle(property: String): String
     fun editModalDoubleLabel(): LabelLocalization<Unit>
     fun editModalColorLabel(): LabelLocalization<Unit>
+    fun editModalOpacityLabel(): LabelLocalization<Unit>
+    fun editInvalidOpacityMessage(): String
     fun editErrorInvalidValue(): ErrorResponseMessage<InvalidValueParameter>
 }
 

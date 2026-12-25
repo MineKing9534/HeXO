@@ -14,6 +14,7 @@ import de.mineking.hexo.board.render.image.drawExceptionMessages
 import de.mineking.hexo.board.render.image.limitSize
 import de.mineking.hexo.board.render.image.outputPngBytes
 import de.mineking.hexo.board.render.limitConcurrency
+import de.mineking.hexo.game.implementation.client.HmdApiClient
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.utils.cache.CacheConfiguration
 import de.mineking.hexo.utils.cache.EvictionStrategy
@@ -21,7 +22,7 @@ import de.mineking.hexo.utils.cache.entries
 import de.mineking.hexo.utils.cache.megabytes
 import kotlin.math.roundToLong
 
-fun createBoardParser(hds: HdsApiClient) = (RemoteBoardParser(hds) or NotationParser.Default)
+fun createBoardParser(hmd: HmdApiClient, hds: HdsApiClient) = (RemoteBoardParser(hmd) or RemoteBoardParser(hds) or NotationParser.Default)
     .withTransformationComposition()
     .focusWinningLines()
     .caching(CacheConfiguration(

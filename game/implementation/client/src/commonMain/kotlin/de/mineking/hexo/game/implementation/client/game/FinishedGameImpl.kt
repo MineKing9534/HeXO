@@ -27,7 +27,7 @@ internal open class FinishedGameSnapshotImpl(
     override val session = SessionReference(client.sessionRepository, dto.sessionId)
     override val url = client.finishedGameRepository.urlOf(id)
     override val startedAt = dto.startedAt
-    override val options = dto.options
+    override val gameOptions = dto.options
     override val moveCount = dto.moveCount
 
     override val players: List<FinishedGamePlayer> = dto.players.map { FinishedGamePlayerImpl(client, it) }

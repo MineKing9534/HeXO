@@ -6,9 +6,9 @@ import de.mineking.hexo.discord.oauth2.OAuth2TokenRepository
 import de.mineking.hexo.discord.oauth2.OAuth2Tokens
 import de.mineking.hexo.discord.oauth2.bindValue
 import de.mineking.hexo.game.model.profile.ProfileId
-import de.mineking.hexo.game.model.profile.ProfileIdentifier
 import de.mineking.hexo.game.model.profile.ProfileRepository
 import de.mineking.hexo.game.model.profile.ProfileWithStatistics
+import de.mineking.hexo.game.model.profile.getProfileByDiscord
 import de.mineking.hexo.utils.coroutines.KeyedSemaphore
 import de.mineking.hexo.utils.coroutines.awaitBoth
 import de.mineking.hexo.utils.types.Result
@@ -36,7 +36,7 @@ class LinkedRolesUpdateService(
     private suspend fun updateLinkedRolesData(discordId: DiscordUserId, tokens: suspend () -> Result<OAuth2Tokens, *>) {
         val (profile, tokens) = awaitBoth(
             first = {
-                profileRepository.getProfile(ProfileIdentifier.Discord(discordId))
+                profileRepository.getProfileByDiscord(discordId)
             },
             second = { tokens() },
         ).orElse { return }
@@ -70,8 +70,8 @@ class LinkedRolesUpdateService(
             discordOAuth2Client.updateLinkedRoleData(
                 user = tokens,
                 values = arrayOf(
-                    RankKey.bindValue(profile.statistics.rating.current.worldRank),
-                    EloKey.bindValue(profile.statistics.rating.current.elo),
+                    RankKey.bindValue(profile.statistics.rating?.current?.worldRank),
+                    EloKey.bindValue(profile.statistics.rating?.current?.elo),
                     OverallGamesKey.bindValue(profile.statistics.totalGames.total),
                 ),
             )

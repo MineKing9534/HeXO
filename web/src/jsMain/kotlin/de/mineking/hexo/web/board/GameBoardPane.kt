@@ -76,7 +76,7 @@ fun GameBoardPane(
     val viewport = rememberGameBoardViewport(game, boardViewManager)
     val currentMove = boardViewManager.currentMove
     val position = game.rememberPosition(currentMove)
-    val allowAnalyzerOverlay = !isLive || game.options.mode !is GameMode.Tournament
+    val allowAnalyzerOverlay = !isLive || game.gameOptions.mode !is GameMode.Tournament
 
     val shouldAnalyze by SettingsKey.SessionAnalyzer.collectAsState()
     val analyzerTurn = if (shouldAnalyze && (isLive || currentMove < game.moveCount)) {
@@ -320,7 +320,7 @@ internal fun TurnIndicator(
     viewerPlayerId: PlayerId?,
 ) {
     Div({ classes("pointer-events-none", "absolute", "top-3", "left-3", "right-3", "mx-auto", "max-w-xl") }) {
-        when (val mode = game.options.mode) {
+        when (val mode = game.gameOptions.mode) {
             is GameMode.Tournament -> TournamentInfoCard(mode.tournament, game.players)
             is GameMode.Rated -> RatedInfoCard(game)
             is GameMode.Testing -> TestingInfoCard()

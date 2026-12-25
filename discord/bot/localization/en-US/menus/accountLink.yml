@@ -3,7 +3,7 @@ title: HeXO Connection
 profileLabel: HeXO Profile
 profileLinkedDescription: Connected to Discord
 profileNotLinkedLabel: Not linked
-profileNotLinkedHint: Sign in with this Discord account to connect a HeXO profile.
+profileNotLinkedHint: Open HeXO and sign in with this Discord account, then reload this menu. Authorizing Discord access below does not connect a HeXO profile.
 
 discordAccessLabel: Discord Access
 discordAccessAuthorized: Authorized
@@ -11,7 +11,7 @@ discordAccessNotAuthorized: Not Authorized
 
 authorize: Authorize
 authorizedDescription: HeXO is authorized to publish your rating and rank. You can revoke access at any time.
-notAuthorizedDescription: Authorize HeXO to publish your linked-role rating and rank.
+notAuthorizedDescription: Allow HeXO to publish your rating and rank for Discord linked roles. This is separate from connecting your HeXO profile.
 refreshHint: After authorizing in your browser, reload this menu to see the updated status.
 
 revoke: Revoke
