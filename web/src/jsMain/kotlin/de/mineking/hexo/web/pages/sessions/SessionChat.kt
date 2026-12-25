@@ -46,6 +46,7 @@ import de.mineking.hexo.web.components.navigation.Anchor
 import de.mineking.hexo.web.layout.AppRoute
 import de.mineking.hexo.web.rememberPrevious
 import de.mineking.hexo.web.rememberSoundPlayer
+import kotlinx.browser.window
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.web.attributes.ATarget
 import org.jetbrains.compose.web.attributes.ButtonType
@@ -77,12 +78,12 @@ internal fun SessionChatButton(controller: SessionChatController, gameController
         label = "Session chat",
         placement = PopoverPlacement.Top,
         alignment = PopoverAlignment.Start,
-        boundarySelector = "[data-board-pane]",
+        boundarySelector = if (window.innerWidth < 768) null else "[data-board-pane]",
         initialFocusSelector = "input:not([readonly])",
         autoDismiss = false,
         popoverAttrs = {
             classes(
-                "flex", "h-[30rem]", "w-96", "flex-col", "overflow-hidden!", "p-0!", "outline-none",
+                "z-[60]!", "flex", "h-[30rem]", "w-96", "flex-col", "overflow-hidden!", "p-0!", "outline-none",
                 "border-slate-700!", "bg-slate-900!", "shadow-2xl!", "backdrop-blur-none!",
             )
         },
@@ -150,6 +151,7 @@ private fun ChatHeader(
             tooltip = if (showSpectators) "Hide spectator messages" else "Show spectator messages",
             color = if (showSpectators) Color.Sky else Color.Neutral,
             attrs = {
+                onMouseDown { it.preventDefault() }
                 type(ButtonType.Button)
                 attr("aria-pressed", showSpectators.toString())
                 classes("inline-flex", "items-center", "gap-1.5", "rounded-full!")
@@ -177,7 +179,7 @@ private fun ChatHeader(
 private fun ChatMessages(controller: SessionChatController) {
     var element by remember { mutableStateOf<HTMLDivElement?>(null) }
     var followMessages by remember { mutableStateOf(true) }
-    LaunchedEffect(controller.lastMessageId, controller.showSpectators, element) {
+    LaunchedEffect(controller.lastMessageId, controller.showSpectators, followMessages, element) {
         if (followMessages) {
             element?.let {
                 it.scrollTop = it.scrollHeight.toDouble()
@@ -414,6 +416,7 @@ private fun ChatSendButton(controller: SessionChatController, onSend: () -> Unit
         color = Color.Sky,
         enabled = controller.isValid,
         attrs = {
+            onMouseDown { it.preventDefault() }
             type(ButtonType.Button)
             attr("aria-busy", controller.sending.toString())
             classes("p-1.5!")
@@ -444,6 +447,7 @@ private fun DrawOfferButton(controller: JoinedGameController) {
         style = ButtonStyle.Solid,
         enabled = !pending && !state.pending && state.canRequestDraw,
         attrs = {
+            onMouseDown { it.preventDefault() }
             type(ButtonType.Button)
             classes("p-1.5!")
         },

@@ -105,10 +105,15 @@ private fun positionPopover(
     boundarySelector: String?,
 ) {
     val boundary = boundarySelector?.let { trigger.closest(it)?.getBoundingClientRect() }
-    val left = maxOf(12.0, boundary?.left?.plus(12) ?: 12.0)
-    val right = minOf(window.innerWidth - 12.0, boundary?.right?.minus(12) ?: (window.innerWidth - 12.0))
-    val top = maxOf(12.0, boundary?.top?.plus(12) ?: 12.0)
-    val bottom = minOf(window.innerHeight - 12.0, boundary?.bottom?.minus(12) ?: (window.innerHeight - 12.0))
+    val viewport = window.asDynamic().visualViewport
+    val viewportLeft = viewportValue(viewport, "offsetLeft", 0.0)
+    val viewportTop = viewportValue(viewport, "offsetTop", 0.0)
+    val viewportRight = viewportLeft + viewportValue(viewport, "width", window.innerWidth.toDouble())
+    val viewportBottom = viewportTop + viewportValue(viewport, "height", window.innerHeight.toDouble())
+    val left = maxOf(viewportLeft + 12.0, boundary?.left?.plus(12) ?: (viewportLeft + 12.0))
+    val right = minOf(viewportRight - 12.0, boundary?.right?.minus(12) ?: (viewportRight - 12.0))
+    val top = maxOf(viewportTop + 12.0, boundary?.top?.plus(12) ?: (viewportTop + 12.0))
+    val bottom = minOf(viewportBottom - 12.0, boundary?.bottom?.minus(12) ?: (viewportBottom - 12.0))
     element.style.maxWidth = "${(right - left).coerceAtLeast(0.0)}px"
     element.style.maxHeight = "${(bottom - top).coerceAtLeast(0.0)}px"
 
@@ -132,6 +137,11 @@ private fun positionPopover(
     element.style.top = "${alignedTop.coerceIn(top, (bottom - bounds.height).coerceAtLeast(top))}px"
 }
 
+private fun viewportValue(viewport: dynamic, property: String, fallback: Double): Double {
+    if (viewport == null) return fallback
+    return (viewport[property] as? Number)?.toDouble() ?: fallback
+}
+
 private fun observePopoverPosition(
     element: HTMLDivElement,
     trigger: HTMLDivElement,
@@ -140,6 +150,11 @@ private fun observePopoverPosition(
 ): () -> Unit {
     val observer = ResizeObserver(position)
     val reposition = EventListener { position() }
+    val visualViewport = window.asDynamic().visualViewport
+    if (visualViewport != null) {
+        visualViewport.addEventListener("resize", reposition)
+        visualViewport.addEventListener("scroll", reposition)
+    }
     observer.observe(element)
     observer.observe(trigger)
     boundarySelector?.let { trigger.closest(it) }?.let { observer.observe(it) }
@@ -149,6 +164,10 @@ private fun observePopoverPosition(
         observer.disconnect()
         window.removeEventListener("resize", reposition)
         window.removeEventListener("scroll", reposition, true)
+        if (visualViewport != null) {
+            visualViewport.removeEventListener("resize", reposition)
+            visualViewport.removeEventListener("scroll", reposition)
+        }
     }
 }
 
