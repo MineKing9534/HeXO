@@ -4,6 +4,31 @@
     body {
         background: var(--color-slate-950);
     }
+
+    * {
+        scrollbar-color: rgb(71 85 105 / 0.8) transparent;
+        scrollbar-width: thin;
+    }
+
+    *::-webkit-scrollbar {
+        width: 0.5rem;
+        height: 0.5rem;
+        background-color: transparent;
+    }
+
+    *::-webkit-scrollbar-track,
+    *::-webkit-scrollbar-corner {
+        background-color: transparent;
+    }
+
+    *::-webkit-scrollbar-thumb {
+        border-radius: 9999px;
+        background-color: rgb(71 85 105 / 0.7);
+    }
+
+    *::-webkit-scrollbar-thumb:hover {
+        background-color: rgb(100 116 139 / 0.8);
+    }
 }
 
 @layer components {
