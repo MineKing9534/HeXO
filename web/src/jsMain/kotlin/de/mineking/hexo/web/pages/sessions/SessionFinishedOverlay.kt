@@ -362,7 +362,7 @@ private val GameFinishReason.accentColor get() = when (this) {
     is GameFinishReason.Regular, GameFinishReason.Timeout -> "text-emerald-300"
     is GameFinishReason.Surrender -> "text-emerald-300"
     is GameFinishReason.Disconnect, GameFinishReason.Abandoned -> "text-rose-400"
-    is GameFinishReason.DrawAgreement -> "text-amber-300"
+    is GameFinishReason.DrawAgreement -> "text-[#ec6fb1]"
     is GameFinishReason.Terminated -> "text-slate-400"
     is GameFinishReason.Aborted -> "text-orange-300"
 }
