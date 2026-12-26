@@ -34,6 +34,7 @@ import de.mineking.hexo.game.model.session.SessionSnapshot
 import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.game.model.session.SessionTurn
 import de.mineking.hexo.utils.socketio.client.AbstractSocketIOClient
+import kotlin.time.Clock
 
 internal class MissingSessionPlayerException : RuntimeException("Session player is unavailable")
 
@@ -176,7 +177,7 @@ internal open class GameSessionImpl(
             override val currentTurn = SessionTurn(
                 player = getPlayerById(state.currentTurn.playerId),
                 placementsRemaining = state.currentTurn.placementsRemaining,
-                clock = state.currentTurn.expiresAt?.let { PlayerClock.Running(it) },
+                clock = state.currentTurn.remaining?.let { PlayerClock.Running(Clock.System.now() + it) },
             )
         }
         is SessionStateDto.Finished -> object : SessionState.Detailed.Finished {

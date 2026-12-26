@@ -18,6 +18,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.UseSerializers
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -143,11 +144,12 @@ data class DrawOfferDto(
     val timestamp: Instant,
 )
 
+// Durations avoid cross-machine clock skew; the client starts on receipt, while the server enforces the actual timeout.
 @Serializable
 data class SessionTurnDto(
     val playerId: PlayerId,
     val placementsRemaining: Int,
-    val expiresAt: Instant?,
+    val remaining: Duration?,
 )
 
 @Serializable
@@ -255,8 +257,8 @@ sealed interface PlayerClockDto {
 
     @Serializable
     @SerialName("running")
-    data class Running(val expiresAt: Instant) : PlayerClockDto {
+    data class Running(val remaining: Duration) : PlayerClockDto {
         @Transient
-        override val model = PlayerClock.Running(expiresAt)
+        override val model = PlayerClock.Running(Clock.System.now() + remaining)
     }
 }
