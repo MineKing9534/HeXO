@@ -13,6 +13,7 @@ import de.mineking.hexo.game.implementation.service.game.toStoredMoves
 import de.mineking.hexo.game.implementation.service.game.toStoredReason
 import de.mineking.hexo.game.model.TimeControl
 import de.mineking.hexo.game.model.game.FinishedGameMove
+import de.mineking.hexo.game.model.game.FirstPlayer
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameMode
@@ -108,6 +109,7 @@ class GameStorageMappingTest {
                 override val mode = GameMode.Casual
                 override val visibility = GameVisibility.Public
                 override val timeControl = TimeControl.Unlimited
+                override val firstPlayer = FirstPlayer.Host
             },
             result = GameResultDto(null, 10.seconds, GameFinishReasonDto.Terminated),
             players = emptyList(),

@@ -77,6 +77,15 @@ interface GameOptions {
     val mode: GameMode
     val visibility: GameVisibility
     val timeControl: TimeControl
+    val firstPlayer: FirstPlayer
+}
+
+@Serializable
+enum class FirstPlayer {
+    @SerialName("host") Host,
+    @SerialName("guest") Guest,
+    @SerialName("random") Random,
+    @SerialName("alternate") Alternate,
 }
 
 sealed interface GameFinishReason {

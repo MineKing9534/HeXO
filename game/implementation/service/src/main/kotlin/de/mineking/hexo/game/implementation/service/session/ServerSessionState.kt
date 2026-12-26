@@ -2,6 +2,7 @@ package de.mineking.hexo.game.implementation.service.session
 
 import de.mineking.hexo.board.Board
 import de.mineking.hexo.board.CellCoordinate
+import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.GamePosition
 import de.mineking.hexo.board.InternalBoardApi
 import de.mineking.hexo.board.finalState
@@ -85,10 +86,13 @@ internal sealed class ServerSessionState {
     class InGame(
         private val session: ServerSession,
         override val id: GameId,
+        firstPlayer: CellOwner,
         private val clock: Clock,
         private val scope: CoroutineScope,
     ) : GameServerSessionState() {
-        override var position = GamePosition.empty<FinishedGameMove>()
+        override var position = GamePosition.empty<FinishedGameMove>().let { empty ->
+            empty.copy(nextTurn = empty.nextTurn.copy(player = firstPlayer))
+        }
             private set
         override val gameClock = GameClock(session.options.timeControl, position.nextTurn.player, clock = clock)
         private var timeoutJob: Job? = null

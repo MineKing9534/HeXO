@@ -35,6 +35,7 @@ import de.mineking.hexo.game.model.session.SessionTurn
 import de.mineking.hexo.game.model.session.hasStarted
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.hds.implementation.Instant
+import de.mineking.hexo.hds.implementation.game.FirstPlayerDto
 import de.mineking.hexo.hds.implementation.game.GameFinishReasonDto
 import de.mineking.hexo.hds.implementation.game.GameOptionsDto
 import de.mineking.hexo.hds.implementation.game.GameResultDto
@@ -64,6 +65,7 @@ internal class ListSessionImpl(
         rated = dto.rated,
         visibility = GameVisibility.Public,
         timeControl = dto.timeControl,
+        firstPlayer = FirstPlayerDto.Random,
     ).toModel(client)
 
     override val createdAt = dto.createdAt

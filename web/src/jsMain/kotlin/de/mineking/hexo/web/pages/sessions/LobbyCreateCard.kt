@@ -17,6 +17,7 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideArrowRight
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideSparkles
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.FirstPlayer
 import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
@@ -44,6 +45,7 @@ private data class LobbyGameOptions(
     override val visibility: GameVisibility,
     override val timeControl: TimeControl,
     override val mode: GameMode = GameMode.Casual,
+    override val firstPlayer: FirstPlayer,
 ) : GameOptions
 
 @Composable
@@ -51,8 +53,9 @@ internal fun LobbyCreateCard(sessionRepository: MutableSessionRepository?) {
     var visibility by remember { mutableStateOf(GameVisibility.Public) }
     var timeSettings by remember { mutableStateOf(LobbyTimeSettings()) }
     var mode by remember { mutableStateOf<GameMode>(GameMode.Casual) }
+    var firstPlayer by remember { mutableStateOf(FirstPlayer.Alternate) }
     var createDialogOpen by remember { mutableStateOf(false) }
-    val options = LobbyGameOptions(visibility, timeSettings.timeControl, mode)
+    val options = LobbyGameOptions(visibility, timeSettings.timeControl, mode, firstPlayer)
 
     fun onSettingsChange(newVisibility: GameVisibility, newTimeSettings: LobbyTimeSettings) {
         visibility = newVisibility
@@ -63,9 +66,23 @@ internal fun LobbyCreateCard(sessionRepository: MutableSessionRepository?) {
         mode = newMode
     }
 
+    fun onFirstPlayerChange(newFirstPlayer: FirstPlayer) {
+        firstPlayer = newFirstPlayer
+    }
+
     Div({ classes("flex", "min-w-0", "flex-col", "gap-5") }) {
         MobileLobbyCreateTrigger { createDialogOpen = true }
-        DesktopLobbyCreateCard(sessionRepository, options, mode, visibility, timeSettings, ::onModeChange, ::onSettingsChange)
+        DesktopLobbyCreateCard(
+            sessionRepository,
+            options,
+            mode,
+            firstPlayer,
+            visibility,
+            timeSettings,
+            ::onModeChange,
+            ::onFirstPlayerChange,
+            ::onSettingsChange,
+        )
     }
 
     if (createDialogOpen) {
@@ -74,7 +91,17 @@ internal fun LobbyCreateCard(sessionRepository: MutableSessionRepository?) {
             supportingText = "Choose your game settings and open a session for others to join.",
             onClose = { createDialogOpen = false },
         ) {
-            LobbyCreateSettings(sessionRepository, options, mode, visibility, timeSettings, ::onModeChange, ::onSettingsChange)
+            LobbyCreateSettings(
+                sessionRepository,
+                options,
+                mode,
+                firstPlayer,
+                visibility,
+                timeSettings,
+                ::onModeChange,
+                ::onFirstPlayerChange,
+                ::onSettingsChange,
+            )
         }
     }
 }
@@ -117,9 +144,11 @@ private fun DesktopLobbyCreateCard(
     sessionRepository: MutableSessionRepository?,
     options: GameOptions,
     mode: GameMode,
+    firstPlayer: FirstPlayer,
     visibility: GameVisibility,
     timeSettings: LobbyTimeSettings,
     onModeChange: (GameMode) -> Unit,
+    onFirstPlayerChange: (FirstPlayer) -> Unit,
     onSettingsChange: (GameVisibility, LobbyTimeSettings) -> Unit,
 ) {
     Div({ classes("hidden", "min-w-0", "flex-col", "gap-5", "xl:flex") }) {
@@ -134,7 +163,17 @@ private fun DesktopLobbyCreateCard(
         }
 
         Card({ classes("w-full", "overflow-hidden", "border-slate-700", "bg-slate-900/95", "p-4", "sm:p-5") }) {
-            LobbyCreateSettings(sessionRepository, options, mode, visibility, timeSettings, onModeChange, onSettingsChange)
+            LobbyCreateSettings(
+                sessionRepository,
+                options,
+                mode,
+                firstPlayer,
+                visibility,
+                timeSettings,
+                onModeChange,
+                onFirstPlayerChange,
+                onSettingsChange,
+            )
         }
     }
 }
@@ -144,13 +183,16 @@ private fun LobbyCreateSettings(
     sessionRepository: MutableSessionRepository?,
     options: GameOptions,
     mode: GameMode,
+    firstPlayer: FirstPlayer,
     visibility: GameVisibility,
     timeSettings: LobbyTimeSettings,
     onModeChange: (GameMode) -> Unit,
+    onFirstPlayerChange: (FirstPlayer) -> Unit,
     onSettingsChange: (GameVisibility, LobbyTimeSettings) -> Unit,
 ) {
     Div({ classes("flex", "flex-col", "gap-4") }) {
         LobbyModeOptions(mode, onModeChange)
+        LobbyFirstPlayerOptions(firstPlayer, onFirstPlayerChange)
         LobbyVisibilityOptions(visibility) { onSettingsChange(it, timeSettings) }
         LobbyTimeControlOptions(timeSettings.mode) { onSettingsChange(visibility, timeSettings.copy(mode = it)) }
         Div({
@@ -178,6 +220,46 @@ private fun LobbyModeOptions(selected: GameMode, onSelect: (GameMode) -> Unit) {
             onClick = { onSelect(GameMode.Testing) },
         )
     }
+}
+
+@Composable
+private fun LobbyFirstPlayerOptions(selected: FirstPlayer, onSelect: (FirstPlayer) -> Unit) {
+    Div({ classes("flex", "flex-col", "gap-2") }) {
+        OptionGroup("First player", columns = 4) {
+            FirstPlayer.entries.forEach { option ->
+                FirstPlayerChoice(option, selected == option) { onSelect(option) }
+            }
+        }
+        Span({ classes("text-xs", "leading-relaxed", "text-slate-400") }) {
+            Text(selected.description())
+        }
+    }
+}
+
+@Composable
+private fun FirstPlayerChoice(option: FirstPlayer, selected: Boolean, onClick: () -> Unit) {
+    Button({
+        classes(
+            "min-w-0", "cursor-pointer", "truncate", "rounded-lg", "border", "px-2", "py-2", "text-xs", "font-semibold",
+            "transition-colors", "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/40",
+        )
+        if (selected) {
+            classes("border-emerald-400/35", "bg-emerald-400/8", "text-emerald-100")
+        } else {
+            classes("border-slate-800", "bg-slate-950/30", "text-slate-300", "hover:border-slate-600", "hover:bg-slate-800/40")
+        }
+        attr("aria-pressed", selected.toString())
+        onClick { onClick() }
+    }) {
+        Text(option.name)
+    }
+}
+
+private fun FirstPlayer.description() = when (this) {
+    FirstPlayer.Host -> "The lobby creator starts every game."
+    FirstPlayer.Guest -> "The other player starts every game."
+    FirstPlayer.Random -> "Choose a random starter for every game."
+    FirstPlayer.Alternate -> "Random first game, then switch the starter after each rematch."
 }
 
 @Composable
@@ -277,10 +359,10 @@ private fun OptionGroup(label: String, columns: Int = 2, content: @Composable ()
         }
         Div({
             classes("grid", "gap-2")
-            if (columns == 3) {
-                classes("grid-cols-1", "sm:grid-cols-3")
-            } else {
-                classes("grid-cols-2")
+            when (columns) {
+                3 -> classes("grid-cols-1", "sm:grid-cols-3")
+                4 -> classes("grid-cols-4")
+                else -> classes("grid-cols-2")
             }
         }) {
             content()

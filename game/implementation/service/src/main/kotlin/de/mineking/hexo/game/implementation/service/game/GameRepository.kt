@@ -108,6 +108,7 @@ class GameRepository(private val database: DatabaseManager) {
             this[GameTable.public] = options.visibility == GameVisibility.Public
             this[GameTable.mode] = options.mode.toDto()
             this[GameTable.timeControl] = options.timeControl
+            this[GameTable.firstPlayer] = options.firstPlayer
             this[GameTable.moves] = moves
             this[GameTable.moveCount] = moves.size
         }.execute()
@@ -286,6 +287,7 @@ class GameRepository(private val database: DatabaseManager) {
         override val mode = this@toOptions[GameTable.mode].model
         override val visibility = if (this@toOptions[GameTable.public]) GameVisibility.Public else GameVisibility.Private
         override val timeControl = this@toOptions[GameTable.timeControl]
+        override val firstPlayer = this@toOptions[GameTable.firstPlayer]
     }
 
     private fun ResultRow.toResultDto() = GameResultDto(

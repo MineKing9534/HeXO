@@ -1,5 +1,7 @@
 package de.mineking.hexo.game.implementation.client.session
 
+import de.mineking.hexo.board.CellOwner
+import de.mineking.hexo.board.GamePosition
 import de.mineking.hexo.board.toGamePosition
 import de.mineking.hexo.game.implementation.client.HmdApiClient
 import de.mineking.hexo.game.implementation.client.game.AbstractPlayerImpl
@@ -189,6 +191,7 @@ internal open class GameSessionImpl(
         SessionReference(client.sessionRepository, id),
         dto,
         (gameState as? SessionState.Detailed.Finished)?.result,
+        (gameState as? SessionState.Detailed.InGame)?.currentTurn?.player?.color,
     )
 }
 
@@ -197,6 +200,7 @@ private class SessionGameImpl(
     override val session: SessionReference,
     dto: SessionDto,
     override val result: GameResult?,
+    initialPlayer: CellOwner?,
 ) : SessionGame {
     override val id = checkNotNull(dto.game).id
     override val startedAt = owner.startedAt
@@ -205,9 +209,17 @@ private class SessionGameImpl(
     override val position = checkNotNull(dto.game).moves
         .map { GameMove(it.coordinate, owner.getPlayerById(it.player)) }
         .toGamePosition()
+        .withInitialPlayerIfEmpty(initialPlayer)
 
     override val players = owner.players
 }
+
+internal fun GamePosition<GameMove>.withInitialPlayerIfEmpty(initialPlayer: CellOwner?) =
+    if (moves.isEmpty() && initialPlayer != null) {
+        copy(nextTurn = nextTurn.copy(player = initialPlayer))
+    } else {
+        this
+    }
 
 private open class SessionPlayerImpl(client: HmdApiClient, dto: SessionPlayerSummaryDto) : AbstractPlayerImpl(client, dto), SessionPlayer {
     constructor(client: HmdApiClient, dto: SessionPlayerDto) : this(client, dto.toSummary())
