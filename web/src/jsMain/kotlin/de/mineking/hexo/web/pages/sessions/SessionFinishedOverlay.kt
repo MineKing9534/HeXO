@@ -32,6 +32,7 @@ import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.web.components.cards.Card
 import de.mineking.hexo.web.components.cards.SubCard
 import de.mineking.hexo.web.formatCompact
+import kotlinx.browser.window
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Span
@@ -256,6 +257,8 @@ private fun SessionFinishedOverlayBody(
                     SessionFinishedResultSummary(game, result, outcome)
                 }
 
+                GameAnalysisButton(game)
+
                 if (rematchState != null) RematchButton(game, rematchState, viewerPlayerId)
 
                 val mode = game.options.mode
@@ -268,6 +271,41 @@ private fun SessionFinishedOverlayBody(
         }
     }
 }
+
+@Composable
+private fun GameAnalysisButton(game: Game) {
+    Button({
+        classes(
+            "group", "flex", "w-full", "items-center", "justify-between", "gap-4", "rounded-xl", "border",
+            "border-amber-400/30", "bg-slate-900/70", "px-4", "py-3", "text-left", "transition-colors",
+            "cursor-pointer", "hover:border-amber-300/40", "hover:bg-amber-400/5",
+            "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-amber-400/70",
+        )
+        attr("aria-label", "Analyze game with BlueShrimp (opens in a new tab)")
+        onClick { window.open(gameAnalysisUrl(game), "_blank", "noopener,noreferrer") }
+    }) {
+        Div({ classes("min-w-0") }) {
+            Span({ classes("block", "text-sm", "font-bold", "text-slate-100") }) {
+                Text("Analyze game")
+            }
+            Span({ classes("mt-0.5", "block", "text-xs", "font-medium", "text-amber-300") }) {
+                Text("Powered by BlueShrimp · Opens in a new tab")
+            }
+        }
+        Span({
+            classes(
+                "shrink-0", "text-lg", "leading-none", "text-amber-300", "transition-transform",
+                "group-hover:-translate-y-0.5", "group-hover:translate-x-0.5",
+            )
+            attr("aria-hidden", "true")
+        }) {
+            Text("↗")
+        }
+    }
+}
+
+private fun gameAnalysisUrl(game: Game) =
+    "https://hexo.blueshrimp.uk/#analysis?m=${game.position.moves.joinToString(";") { "${it.coordinate.q},${it.coordinate.r}" }}"
 
 @Composable
 private fun RematchButton(game: Game, state: JoinedSessionState.Game.Finished, viewerPlayerId: PlayerId?) {
