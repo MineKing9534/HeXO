@@ -1,5 +1,6 @@
 package de.mineking.hexo.game.implementation.service.profile
 
+import de.mineking.hexo.discord.core.DiscordUserId
 import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.implementation.service.auth.user
 import de.mineking.hexo.game.implementation.service.game.GameRepository
@@ -75,6 +76,10 @@ internal fun Route.profileRoutes(profileRepository: ProfileRepository, gameRepos
 
         route("by-name") {
             profileRoutes { ProfileIdentifier.Name(it) }
+        }
+
+        route("by-discord") {
+            profileRoutes { ProfileIdentifier.Discord(DiscordUserId(it.toLong())) }
         }
     }
 }
