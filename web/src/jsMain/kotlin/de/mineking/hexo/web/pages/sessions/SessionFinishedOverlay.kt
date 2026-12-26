@@ -77,7 +77,7 @@ fun FinishedGameOverlay(
     Card({
         classes(
             "fixed", "bottom-2", "left-1/2", "z-50", "w-[calc(100%-1rem)]", "-translate-x-1/2", "overflow-hidden",
-            "transition-all", "sm:bottom-5", "sm:w-[calc(100%-3rem)]",
+            "flex", "flex-col", "transition-all", "sm:bottom-5", "sm:w-[calc(100%-3rem)]",
             "bg-slate-950/94!", "backdrop-blur-md", "border",
             "shadow-2xl", "shadow-black/45", "ring-1",
         )
@@ -91,7 +91,7 @@ fun FinishedGameOverlay(
             classes("max-w-xl", "translate-y-0", "scale-100")
             classes(collapsePositionTransition)
         } else {
-            classes("max-w-4xl", "max-h-[82vh]", "translate-y-[calc(50%-50vh+1rem)]", "scale-100")
+            classes("max-w-4xl", "max-h-[82dvh]", "translate-y-[calc(50%-50dvh+1rem)]", "scale-100")
             classes(expandPositionTransition)
         }
     }) {
@@ -134,7 +134,7 @@ private fun SessionFinishedOverlayHeader(
     Button({
         classes(springTransition)
         classes(
-            "group", "relative", "flex", "w-full", "items-center", "justify-between", "gap-4", "transition-all",
+            "group", "relative", "flex", "w-full", "shrink-0", "items-center", "justify-between", "gap-4", "transition-all",
             "cursor-pointer", "select-none", "border-0", "bg-transparent", "text-slate-200", "hover:text-slate-50",
         )
         attr("aria-expanded", (!collapsed).toString())
@@ -235,16 +235,16 @@ private fun SessionFinishedOverlayBody(
     outcome: FinishedGameOutcome,
 ) {
     Div({
-        classes("grid", "transition-all")
+        classes("grid", "min-h-0", "transition-all")
         classes(springTransition)
 
         if (collapsed) {
-            classes("grid-rows-[0fr]", "opacity-0")
+            classes("grid-rows-[0fr]", "flex-none", "opacity-0")
         } else {
-            classes("grid-rows-[1fr]", "opacity-100", "px-4", "pb-4", "pt-4", "sm:px-5", "sm:pb-5")
+            classes("grid-rows-[minmax(0,1fr)]", "flex-1", "opacity-100", "px-4", "pb-4", "pt-4", "sm:px-5", "sm:pb-5")
         }
     }) {
-        Div({ classes("min-h-0", "overflow-y-auto", "pr-1") }) {
+        Div({ classes("min-h-0", "overflow-y-auto", "overscroll-contain", "pr-1") }) {
             Div({ classes("grid", "gap-4") }) {
                 SubCard({ classes("overflow-hidden") }) {
                     Div({ classes("p-4", "sm:p-5") }) {
