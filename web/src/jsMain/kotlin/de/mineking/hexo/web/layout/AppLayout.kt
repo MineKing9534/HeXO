@@ -41,7 +41,6 @@ import de.mineking.hexo.web.rememberSoundPlayer
 import de.mineking.hexo.web.rememberWatchPartyController
 import de.mineking.hexo.web.settings.SettingsView
 import kotlinx.browser.window
-import kotlin.math.abs
 import org.jetbrains.compose.web.attributes.ATarget
 import org.jetbrains.compose.web.attributes.target
 import org.jetbrains.compose.web.dom.A
@@ -56,6 +55,7 @@ import org.jetbrains.compose.web.dom.Text
 import org.w3c.dom.events.EventListener
 import org.w3c.dom.events.KeyboardEvent
 import org.w3c.dom.events.MouseEvent
+import kotlin.math.abs
 
 private const val GITHUB_URL = "https://github.com/MineKing9534/HeXO-Renderer"
 
@@ -143,19 +143,22 @@ fun AppLayout(ctx: PageContext, content: @Composable () -> Unit) {
             AppFooter()
         }
 
-        val watchPartyController = rememberWatchPartyController()
-        LaunchedEffect(watchPartyController.hostWatchParty) {
-            watchPartyOptionsOpen = false
-        }
-
-        if (watchPartyOptionsOpen) {
-            Dialog(title = null, onClose = { watchPartyOptionsOpen = false }) {
-                WatchPartyHostOptions()
-            }
-        }
+        WatchPartyOptionsDialog(watchPartyOptionsOpen) { watchPartyOptionsOpen = false }
 
         if (!fullscreen && mobileNavigationOpen) {
             MobileNavigationDrawer(data.route?.navBarEntry) { mobileNavigationOpen = false }
+        }
+    }
+}
+
+@Composable
+private fun WatchPartyOptionsDialog(open: Boolean, onClose: () -> Unit) {
+    val controller = rememberWatchPartyController()
+    LaunchedEffect(controller.hostWatchParty) { onClose() }
+
+    if (open) {
+        Dialog(title = null, onClose = onClose) {
+            WatchPartyHostOptions()
         }
     }
 }
