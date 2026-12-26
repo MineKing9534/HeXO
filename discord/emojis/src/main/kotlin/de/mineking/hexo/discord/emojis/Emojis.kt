@@ -9,7 +9,6 @@ import de.mineking.discord.extensions.SwitchEmojis
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.game.model.DataProvider
 import net.dv8tion.jda.api.entities.Icon
-import java.net.URI
 
 fun EmojiManager.registerEmojis() {
     register(SwitchEmojis)
@@ -27,8 +26,6 @@ internal fun readEmojiFromResources(): Icon {
     val resource = requireNotNull(key.javaClass.classLoader.getResourceAsStream(path)) { "Emoji '$path' not found" }
     return resource.use { Icon.from(it) }
 }
-
-internal fun readEmojiFromUrl(url: String) = Icon.from(URI.create(url).toURL().openConnection().getInputStream())
 
 enum class PlayerEmojis : EmojiProvider, EmojiKey {
     X,
@@ -108,7 +105,7 @@ enum class ProviderEmojis(val provider: DataProvider) : EmojiProvider, EmojiKey 
     ;
 
     override val discordName = name.lowercase()
-    override fun getImage() = readEmojiFromUrl(checkNotNull(provider.iconUrl))
+    override fun getImage() = readEmojiFromResources()
 
     companion object : EmojiRegistrar {
         override val namespace = "provider"

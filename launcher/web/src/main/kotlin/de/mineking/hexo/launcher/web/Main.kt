@@ -59,7 +59,7 @@ suspend fun main() {
             install(IgnoreTrailingSlash)
 
             routing {
-                with(discordContext) {
+                context(discordContext) {
                     embedThumbnailRoutes(repositories.finishedGameRepository, repositories.sessionRepository)
                     sandboxRoute()
                     sessionRoutes(repositories.sessionRepository)
