@@ -20,6 +20,7 @@ import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.implementation.service.auth.User
 import de.mineking.hexo.game.implementation.service.game.GameTable
 import de.mineking.hexo.game.model.game.FinishedGameRepository
+import de.mineking.hexo.game.model.game.FirstPlayer
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameResult
@@ -51,6 +52,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -76,6 +78,7 @@ internal class ServerSession(
     private val closed get() = state is ServerSessionState.Closed
     private var revision = 0L
     private var lastLobbySummary: SessionSummaryDto? = null
+    private var previousFirstPlayerColor: CellOwner? = null
 
     context(expected: ServerSessionState)
     internal suspend fun <T> withUnchangedState(block: suspend context(LockContext) () -> T): T? = updateLifecycle {
@@ -95,10 +98,24 @@ internal class ServerSession(
         if (closed) throw InvalidSessionStateException()
 
         state.stop()
-        val game = ServerSessionState.InGame(this, GameTable.generateId(), clock, scope)
+        val firstPlayerColor = chooseFirstPlayerColor()
+        val game = ServerSessionState.InGame(this, GameTable.generateId(), firstPlayerColor, clock, scope)
         state = game
         startedAt = clock.now()
         game.start()
+    }
+
+    private fun chooseFirstPlayerColor(): CellOwner {
+        fun random() = CellOwner.entries[Random.nextInt(CellOwner.entries.size)]
+
+        return when (options.firstPlayer) {
+            FirstPlayer.Host -> CellOwner.X
+            FirstPlayer.Guest -> CellOwner.O
+            FirstPlayer.Random -> random()
+            FirstPlayer.Alternate -> previousFirstPlayerColor?.other ?: random()
+        }.also {
+            previousFirstPlayerColor = it
+        }
     }
 
     context(_: LockContext)

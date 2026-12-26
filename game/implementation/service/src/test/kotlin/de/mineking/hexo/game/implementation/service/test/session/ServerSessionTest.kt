@@ -1,6 +1,7 @@
 package de.mineking.hexo.game.implementation.service.test.session
 
 import de.mineking.hexo.board.CellCoordinate
+import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.protocol.types.GameFinishReasonDto
 import de.mineking.hexo.game.implementation.service.auth.ClientId
@@ -12,6 +13,7 @@ import de.mineking.hexo.game.implementation.service.session.ServerSessionState
 import de.mineking.hexo.game.implementation.service.session.SessionService
 import de.mineking.hexo.game.implementation.service.session.SessionUpdate
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.FirstPlayer
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
@@ -60,6 +62,7 @@ class ServerSessionTest {
     private suspend fun TestScope.createSession(
         startGame: Boolean = true,
         gameMode: GameMode = GameMode.Casual,
+        firstPlayerOption: FirstPlayer = FirstPlayer.Host,
     ): ServerSession {
         val session = ServerSession(
             SessionId("session"),
@@ -68,6 +71,7 @@ class ServerSessionTest {
                 override val mode = gameMode
                 override val visibility = GameVisibility.Public
                 override val timeControl = TimeControl.Unlimited
+                override val firstPlayer = firstPlayerOption
             },
             backgroundScope,
         )
@@ -81,6 +85,12 @@ class ServerSessionTest {
     }
 
     private suspend fun ServerSession.snapshot() = firstUser.run { toDto() }
+
+    private suspend fun ServerSession.currentStarterColor(): CellOwner {
+        val snapshot = snapshot()
+        val state = assertIs<SessionStateDto.InGame>(snapshot.state)
+        return snapshot.players.single { it.id == state.currentTurn.playerId }.color
+    }
 
     private suspend fun ServerSession.ready(user: User) = user.run {
         withState<ServerSessionState.Lobby> { assertTrue(ready().isSuccess()) }
@@ -223,6 +233,25 @@ class ServerSessionTest {
         val finished = assertIs<SessionStateDto.Finished>(session.snapshot().state)
         assertEquals(players[1].id, finished.result.winnerId)
         assertEquals(GameFinishReasonDto.Surrender(players[0].id), finished.result.reason)
+    }
+
+    @Test
+    fun `guest selection starts with the guest`() = runTest {
+        val session = createSession(firstPlayerOption = FirstPlayer.Guest)
+
+        assertEquals(CellOwner.O, session.currentStarterColor())
+    }
+
+    @Test
+    fun `alternate selection flips the starter on rematches`() = runTest {
+        val session = createSession(firstPlayerOption = FirstPlayer.Alternate)
+        val firstStarter = session.currentStarterColor()
+        session.withState<ServerSessionState.InGame> { session.finishWith(GameFinishReason.Terminated, null) }
+
+        firstUser.run { session.withState<ServerSessionState.Finished> { val _ = acceptRematch() } }
+        secondUser.run { session.withState<ServerSessionState.Finished> { val _ = acceptRematch() } }
+
+        assertEquals(firstStarter.other, session.currentStarterColor())
     }
 
     @Test

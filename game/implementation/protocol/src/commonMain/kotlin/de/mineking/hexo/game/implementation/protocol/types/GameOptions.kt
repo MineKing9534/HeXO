@@ -3,6 +3,7 @@
 package de.mineking.hexo.game.implementation.protocol.types
 
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.FirstPlayer
 import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
@@ -66,6 +67,7 @@ private data class GameOptionsDto(
     override val mode: @Serializable(with = GameModeSerializer::class) GameMode,
     override val visibility: GameVisibility,
     override val timeControl: @Serializable(with = TimeControlSerializer::class) TimeControl,
+    override val firstPlayer: FirstPlayer = FirstPlayer.Host,
 ) : GameOptions
 
 private object GameModeSerializer : KSerializer<GameMode> {
@@ -104,6 +106,7 @@ private fun GameOptions.toDto(): GameOptionsDto {
         mode = mode,
         visibility = visibility,
         timeControl = timeControl,
+        firstPlayer = firstPlayer,
     )
 }
 

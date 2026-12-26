@@ -28,6 +28,7 @@ import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.implementation.protocol.types.GameFinishReasonDto
 import de.mineking.hexo.game.implementation.protocol.types.GameResultDto
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.FirstPlayer
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
@@ -599,6 +600,7 @@ class HmdSessionObservationBehaviorTest {
             override val mode = GameMode.Casual
             override val visibility = GameVisibility.Public
             override val timeControl = TimeControl.Unlimited
+            override val firstPlayer = FirstPlayer.Host
         },
         createdAt = Instant.fromEpochMilliseconds(0),
         startedAt = if (state is SessionStateDto.Game) Instant.fromEpochMilliseconds(1) else null,

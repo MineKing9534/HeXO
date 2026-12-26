@@ -10,6 +10,7 @@ import de.mineking.hexo.game.implementation.protocol.types.GameModeDto
 import de.mineking.hexo.game.implementation.protocol.types.TimeControlSerializer
 import de.mineking.hexo.game.implementation.service.profile.ProfileTable
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.FirstPlayer
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.PlayerId
@@ -32,6 +33,7 @@ object GameTable : NanoIdTable<GameId>("games", prefix = "g") {
     val public = bool("public")
     val mode = jsonb<GameModeDto>("mode", Json, GameModeDto.serializer()).default(GameModeDto.Casual)
     val timeControl = json<TimeControl>("time_control", Json, TimeControlSerializer)
+    val firstPlayer = enumerationByName<FirstPlayer>("first_player", 16).default(FirstPlayer.Host)
     val moves = json<List<GameMoveDto>>("moves", Json)
     val moveCount = integer("move_count")
 }

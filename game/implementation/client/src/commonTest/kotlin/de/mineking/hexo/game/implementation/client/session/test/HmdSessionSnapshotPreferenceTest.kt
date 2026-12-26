@@ -16,6 +16,7 @@ import de.mineking.hexo.game.implementation.protocol.SessionPlayerDto
 import de.mineking.hexo.game.implementation.protocol.SessionStateDto
 import de.mineking.hexo.game.implementation.protocol.toSummary
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.FirstPlayer
 import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
@@ -70,6 +71,7 @@ class HmdSessionSnapshotPreferenceTest {
             override val mode = GameMode.Casual
             override val visibility = GameVisibility.Public
             override val timeControl = TimeControl.Unlimited
+            override val firstPlayer = FirstPlayer.Host
         },
         createdAt = Instant.fromEpochMilliseconds(0),
         startedAt = null,

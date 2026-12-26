@@ -2,6 +2,7 @@ package de.mineking.hexo.hds.implementation.game
 
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.discord.core.DiscordUserId
+import de.mineking.hexo.game.model.game.FirstPlayer
 import de.mineking.hexo.game.model.game.GameFinishReason
 import de.mineking.hexo.game.model.game.GameId
 import de.mineking.hexo.game.model.game.GameMode
@@ -43,7 +44,15 @@ internal data class GameOptionsDto(
     val rated: Boolean,
     val visibility: GameVisibility,
     val timeControl: TimeControl,
+    val firstPlayer: FirstPlayerDto,
 )
+
+@Serializable
+internal enum class FirstPlayerDto(val model: FirstPlayer) {
+    @SerialName("host") Host(FirstPlayer.Host),
+    @SerialName("guest") Guest(FirstPlayer.Guest),
+    @SerialName("random") Random(FirstPlayer.Random),
+}
 
 internal fun GameOptionsDto.toModel(
     client: HdsApiClient,
@@ -53,6 +62,7 @@ internal fun GameOptionsDto.toModel(
         ?: if (this@toModel.rated) GameMode.Rated else GameMode.Casual
     override val visibility = this@toModel.visibility
     override val timeControl = this@toModel.timeControl
+    override val firstPlayer = this@toModel.firstPlayer.model
 }
 
 @Serializable

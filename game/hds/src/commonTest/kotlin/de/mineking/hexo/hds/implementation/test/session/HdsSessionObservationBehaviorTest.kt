@@ -18,6 +18,7 @@ import de.mineking.hexo.game.model.tournament.TournamentMatchId
 import de.mineking.hexo.hds.implementation.HdsApiClient
 import de.mineking.hexo.hds.implementation.HdsHttpClient
 import de.mineking.hexo.hds.implementation.Instant
+import de.mineking.hexo.hds.implementation.game.FirstPlayerDto
 import de.mineking.hexo.hds.implementation.game.GameFinishReasonDto
 import de.mineking.hexo.hds.implementation.game.GameOptionsDto
 import de.mineking.hexo.hds.implementation.game.PlayerTile
@@ -492,6 +493,7 @@ class HdsSessionObservationBehaviorTest {
             rated = false,
             visibility = GameVisibility.Public,
             timeControl = TimeControl.Unlimited,
+            firstPlayer = FirstPlayerDto.Host,
         ),
         players = listOf(player(connected = true)),
         tournament = tournament,

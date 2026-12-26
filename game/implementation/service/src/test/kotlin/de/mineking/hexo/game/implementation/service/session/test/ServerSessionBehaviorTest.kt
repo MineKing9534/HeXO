@@ -21,6 +21,7 @@ import de.mineking.hexo.game.implementation.service.session.ServerSession
 import de.mineking.hexo.game.implementation.service.session.ServerSessionState
 import de.mineking.hexo.game.implementation.service.session.SessionService
 import de.mineking.hexo.game.model.TimeControl
+import de.mineking.hexo.game.model.game.FirstPlayer
 import de.mineking.hexo.game.model.game.GameMode
 import de.mineking.hexo.game.model.game.GameOptions
 import de.mineking.hexo.game.model.game.GameVisibility
@@ -388,6 +389,7 @@ class ServerSessionBehaviorTest {
         override val mode = GameMode.Casual
         override val visibility = GameVisibility.Public
         override val timeControl = TimeControl.Unlimited
+        override val firstPlayer = FirstPlayer.Host
     }
 
     private object UnusedDatabaseManager : DatabaseManager {
