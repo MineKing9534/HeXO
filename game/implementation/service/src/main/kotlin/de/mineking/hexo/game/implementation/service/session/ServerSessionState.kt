@@ -94,7 +94,7 @@ internal sealed class ServerSessionState {
             empty.copy(nextTurn = empty.nextTurn.copy(player = firstPlayer))
         }
             private set
-        override val gameClock = GameClock(session.options.timeControl, position.nextTurn.player, clock = clock)
+        override val gameClock = GameClock(session.options.timeControl, position.nextTurn.player)
         private var timeoutJob: Job? = null
         private var drawOffer: DrawOfferDto? = null
         private var drawOfferMessageId: SessionChatMessageId? = null
@@ -294,7 +294,7 @@ internal sealed class ServerSessionState {
             currentTurn = SessionTurnDto(
                 playerId = session.getPlayer { it.color == position.nextTurn.player }.id,
                 placementsRemaining = position.nextTurn.placementsRemaining,
-                expiresAt = gameClock.expiresAt,
+                remaining = gameClock.activePlayerTimeRemaining,
             ),
             canAbort = canAbort(),
             canClaimWin = canClaimWin(viewer),

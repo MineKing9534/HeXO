@@ -356,10 +356,15 @@ internal class ServerSession(
             revision = revision,
             state = state.toDto(viewer),
             players = players.values.map { player ->
-                val playerClock = game
-                    ?.takeIf { it.position.nextTurn.player == player.color }?.gameClock?.expiresAt
-                    ?.let { PlayerClockDto.Running(it) }
-                    ?: game?.gameClock?.playerTimeRemaining(player.color)?.let { PlayerClockDto.Stopped(it) }
+                val playerClock = game?.let { activeGame ->
+                    activeGame.gameClock.playerTimeRemaining(player.color)?.let { remaining ->
+                        if (activeGame is ServerSessionState.InGame && activeGame.position.nextTurn.player == player.color) {
+                            PlayerClockDto.Running(remaining)
+                        } else {
+                            PlayerClockDto.Stopped(remaining)
+                        }
+                    }
+                }
 
                 player.toDto(playerClock)
             },

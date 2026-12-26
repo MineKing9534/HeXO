@@ -2,16 +2,13 @@ package de.mineking.hexo.game.implementation.service
 
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.game.model.TimeControl
-import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Instant
 import kotlin.time.TimeSource
 
 internal class GameClock(
     private val control: TimeControl,
     initialPlayer: CellOwner,
     private val timeSource: TimeSource = TimeSource.Monotonic,
-    private val clock: Clock,
 ) {
     private val remainingByPlayer = when (control) {
         TimeControl.Unlimited -> mutableMapOf()
@@ -22,9 +19,6 @@ internal class GameClock(
     private var activePlayer = initialPlayer
     private var turnStartedAt = timeSource.markNow()
     private var stopped = false
-
-    var expiresAt: Instant? = remainingByPlayer[activePlayer]?.let { clock.now() + it }
-        private set
 
     val hasExpired: Boolean get() = activePlayerTimeRemaining == Duration.ZERO
 
@@ -51,7 +45,6 @@ internal class GameClock(
         }
 
         turnStartedAt = timeSource.markNow()
-        expiresAt = remainingByPlayer[nextPlayer]?.let { clock.now() + it }
     }
 
     fun stop() {
@@ -60,6 +53,5 @@ internal class GameClock(
         activePlayerTimeRemaining?.let { remainingByPlayer[activePlayer] = it }
 
         stopped = true
-        expiresAt = null
     }
 }
