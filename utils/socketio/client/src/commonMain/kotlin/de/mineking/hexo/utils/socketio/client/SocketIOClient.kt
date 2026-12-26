@@ -40,6 +40,8 @@ import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.encoding.AbstractDecoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -54,6 +56,8 @@ private val errorHandler = CoroutineExceptionHandler { context, cause ->
 }
 
 class ConnectErrorException(override val message: String) : Exception(message)
+
+class SocketIORequestException(message: String) : Exception(message)
 
 class SocketIOEvent<out T : Any>(val data: T, val raw: Array<out Any>, val connectionId: Long = 0) {
     operator fun component1() = data
@@ -441,16 +445,30 @@ internal fun <T : Any> SealedClassSerializer<T>.eventSerializers(module: Seriali
     }
 }
 
-private fun <T> Json.decodeFromSocketIO(serializer: DeserializationStrategy<T>, args: Array<out Any>) = when (val raw = args.firstOrNull()) {
-    is String -> {
-        @Serializable
-        data class Message(val message: String)
+private const val SOCKET_IO_EXCEPTION_FIELD = "__socketIoException"
 
-        decodeFromJsonElement(serializer, encodeToJsonElement(Message(raw)))
+private fun <T> Json.decodeFromSocketIO(serializer: DeserializationStrategy<T>, args: Array<out Any>): T {
+    val payload = when (val raw = args.firstOrNull()) {
+        is String -> {
+            @Serializable
+            data class Message(val message: String)
+
+            encodeToJsonElement(Message(raw))
+        }
+        is JsonElement -> raw
+        null -> decodeFromString<JsonElement>("{}")
+        else -> error("Unexpected event parameter type $raw")
     }
-    is JsonElement -> decodeFromJsonElement(serializer, raw)
-    null -> decodeFromString(serializer, "{}")
-    else -> error("Unexpected event parameter type $raw")
+
+    if (payload is JsonObject) {
+        val errorMessage = payload[SOCKET_IO_EXCEPTION_FIELD]
+            ?.jsonPrimitive
+            ?.contentOrNull
+
+        if (errorMessage != null) throw SocketIORequestException(errorMessage)
+    }
+
+    return decodeFromJsonElement(serializer, payload)
 }
 
 private class CoroutineAck<T>(

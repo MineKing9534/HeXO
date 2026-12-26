@@ -147,7 +147,8 @@ class WatchPartyApiModule(
         session: WatchPartySession,
         connectionId: WatchPartyConnectionId,
     ) {
-        for (event in incoming) {
+        handleIncoming {
+            val event = this
             val result = try {
                 val generation = when (event.data) {
                     is WatchPartyNavigateRequest -> null

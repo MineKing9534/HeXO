@@ -1,5 +1,6 @@
 package de.mineking.hexo.utils.socketio.server
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.server.application.plugin
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.application
@@ -9,6 +10,8 @@ import io.ktor.websocket.close
 import io.socket.engineio.server.EngineIoServer
 import io.socket.socketio.server.SocketIoSocket
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.InternalSerializationApi
 import kotlinx.serialization.SealedClassSerializer
 import kotlinx.serialization.json.Json
@@ -17,6 +20,8 @@ import kotlin.coroutines.CoroutineContext
 
 @PublishedApi
 internal const val DEFAULT_PATH = "socket.io/"
+
+private val logger = KotlinLogging.logger {}
 
 @IgnorableReturnValue
 @OptIn(InternalSerializationApi::class)
@@ -53,7 +58,20 @@ class SocketIOSession<Incoming : Any, Outgoing : Any>(
     public override val incoming: ReceiveChannel<SocketIOEvent<Incoming>>,
     format: Json,
     coroutineContext: CoroutineContext,
-) : Socket<Incoming, Outgoing>(socket, incoming, format, coroutineContext)
+) : Socket<Incoming, Outgoing>(socket, incoming, format, coroutineContext) {
+    suspend fun handleIncoming(handler: suspend SocketIOEvent<Incoming>.() -> Unit) {
+        for (event in incoming) {
+            @Suppress("TooGenericExceptionCaught")
+            try {
+                handler(event)
+            } catch (cause: Exception) {
+                currentCoroutineContext().ensureActive()
+                event.acknowledgeException(null)
+                logger.error(cause) { "Socket.IO request handler failed for ${id.value}" }
+            }
+        }
+    }
+}
 
 @IgnorableReturnValue
 @OptIn(InternalSerializationApi::class)

@@ -112,7 +112,9 @@ private class SessionConnection(
         val updates = launch(start = CoroutineStart.UNDISPATCHED) { collectUpdates() }
         try {
             initialize()
-            for (frame in socket.incoming) handleRequest(frame)
+            socket.handleIncoming {
+                handleRequest(this)
+            }
         } finally {
             updates.cancel()
             withContext(NonCancellable) {
