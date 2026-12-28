@@ -87,7 +87,7 @@ internal class SessionChatController {
         items
     }
     val isEmpty get() = timelineItems.isEmpty()
-    val lastMessageId get() = timelineItems.lastOrNull()?.key
+    val lastMessageId get() = visibleMessages.lastOrNull()?.id
     val unreadCount get() = visibleMessages.count { it.id !in readMessageIds && countsAsUnread(it) }
     val isReadOnly get() = chat !is MutableSessionChat
     val enabled get() = (chat as? MutableSessionChat)?.enabled == true
@@ -174,12 +174,12 @@ internal class SessionChatController {
         val currentChat = chat as? MutableSessionChat ?: return
         if (!isValid) return
         val content = draft
+        draft = ""
         sending = true
         error = null
         try {
-            if (currentChat.sendMessage(content).isSuccess()) {
-                if (draft == content) draft = ""
-            } else {
+            if (!currentChat.sendMessage(content).isSuccess()) {
+                if (draft.isEmpty()) draft = content
                 error = "Message was not sent. Please try again."
             }
         } catch (_: Throwable) {

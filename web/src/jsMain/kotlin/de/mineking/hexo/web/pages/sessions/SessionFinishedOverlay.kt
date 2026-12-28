@@ -32,6 +32,7 @@ import de.mineking.hexo.game.model.session.SessionState
 import de.mineking.hexo.web.components.cards.Card
 import de.mineking.hexo.web.components.cards.SubCard
 import de.mineking.hexo.web.formatCompact
+import kotlinx.browser.window
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Span
@@ -77,7 +78,7 @@ fun FinishedGameOverlay(
     Card({
         classes(
             "fixed", "bottom-2", "left-1/2", "z-50", "w-[calc(100%-1rem)]", "-translate-x-1/2", "overflow-hidden",
-            "transition-all", "sm:bottom-5", "sm:w-[calc(100%-3rem)]",
+            "flex", "flex-col", "transition-all", "sm:bottom-5", "sm:w-[calc(100%-3rem)]",
             "bg-slate-950/94!", "backdrop-blur-md", "border",
             "shadow-2xl", "shadow-black/45", "ring-1",
         )
@@ -91,7 +92,7 @@ fun FinishedGameOverlay(
             classes("max-w-xl", "translate-y-0", "scale-100")
             classes(collapsePositionTransition)
         } else {
-            classes("max-w-4xl", "max-h-[82vh]", "translate-y-[calc(50%-50vh+1rem)]", "scale-100")
+            classes("max-w-4xl", "max-h-[82dvh]", "translate-y-[calc(50%-50dvh+1rem)]", "scale-100")
             classes(expandPositionTransition)
         }
     }) {
@@ -134,7 +135,7 @@ private fun SessionFinishedOverlayHeader(
     Button({
         classes(springTransition)
         classes(
-            "group", "relative", "flex", "w-full", "items-center", "justify-between", "gap-4", "transition-all",
+            "group", "relative", "flex", "w-full", "shrink-0", "items-center", "justify-between", "gap-4", "transition-all",
             "cursor-pointer", "select-none", "border-0", "bg-transparent", "text-slate-200", "hover:text-slate-50",
         )
         attr("aria-expanded", (!collapsed).toString())
@@ -235,16 +236,16 @@ private fun SessionFinishedOverlayBody(
     outcome: FinishedGameOutcome,
 ) {
     Div({
-        classes("grid", "transition-all")
+        classes("grid", "min-h-0", "transition-all")
         classes(springTransition)
 
         if (collapsed) {
-            classes("grid-rows-[0fr]", "opacity-0")
+            classes("grid-rows-[0fr]", "flex-none", "opacity-0")
         } else {
-            classes("grid-rows-[1fr]", "opacity-100", "px-4", "pb-4", "pt-4", "sm:px-5", "sm:pb-5")
+            classes("grid-rows-[minmax(0,1fr)]", "flex-1", "opacity-100", "px-4", "pb-4", "pt-4", "sm:px-5", "sm:pb-5")
         }
     }) {
-        Div({ classes("min-h-0", "overflow-y-auto", "pr-1") }) {
+        Div({ classes("min-h-0", "overflow-y-auto", "overscroll-contain", "pr-1") }) {
             Div({ classes("grid", "gap-4") }) {
                 SubCard({ classes("overflow-hidden") }) {
                     Div({ classes("p-4", "sm:p-5") }) {
@@ -255,6 +256,8 @@ private fun SessionFinishedOverlayBody(
                     }
                     SessionFinishedResultSummary(game, result, outcome)
                 }
+
+                GameAnalysisButton(game)
 
                 if (rematchState != null) RematchButton(game, rematchState, viewerPlayerId)
 
@@ -268,6 +271,41 @@ private fun SessionFinishedOverlayBody(
         }
     }
 }
+
+@Composable
+private fun GameAnalysisButton(game: Game) {
+    Button({
+        classes(
+            "group", "flex", "w-full", "items-center", "justify-between", "gap-4", "rounded-xl", "border",
+            "border-amber-400/30", "bg-slate-900/70", "px-4", "py-3", "text-left", "transition-colors",
+            "cursor-pointer", "hover:border-amber-300/40", "hover:bg-amber-400/5",
+            "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-amber-400/70",
+        )
+        attr("aria-label", "Analyze game with BlueShrimp (opens in a new tab)")
+        onClick { window.open(gameAnalysisUrl(game), "_blank", "noopener,noreferrer") }
+    }) {
+        Div({ classes("min-w-0") }) {
+            Span({ classes("block", "text-sm", "font-bold", "text-slate-100") }) {
+                Text("Analyze game")
+            }
+            Span({ classes("mt-0.5", "block", "text-xs", "font-medium", "text-amber-300") }) {
+                Text("Powered by BlueShrimp · Opens in a new tab")
+            }
+        }
+        Span({
+            classes(
+                "shrink-0", "text-lg", "leading-none", "text-amber-300", "transition-transform",
+                "group-hover:-translate-y-0.5", "group-hover:translate-x-0.5",
+            )
+            attr("aria-hidden", "true")
+        }) {
+            Text("↗")
+        }
+    }
+}
+
+private fun gameAnalysisUrl(game: Game) =
+    "https://hexo.blueshrimp.uk/#analysis?m=${game.position.moves.joinToString(";") { "${it.coordinate.q},${it.coordinate.r}" }}"
 
 @Composable
 private fun RematchButton(game: Game, state: JoinedSessionState.Game.Finished, viewerPlayerId: PlayerId?) {
@@ -362,7 +400,7 @@ private val GameFinishReason.accentColor get() = when (this) {
     is GameFinishReason.Regular, GameFinishReason.Timeout -> "text-emerald-300"
     is GameFinishReason.Surrender -> "text-emerald-300"
     is GameFinishReason.Disconnect, GameFinishReason.Abandoned -> "text-rose-400"
-    is GameFinishReason.DrawAgreement -> "text-amber-300"
+    is GameFinishReason.DrawAgreement -> "text-[#ec6fb1]"
     is GameFinishReason.Terminated -> "text-slate-400"
     is GameFinishReason.Aborted -> "text-orange-300"
 }

@@ -12,8 +12,10 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideFlag
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideOctagonX
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideTrophy
 import de.mineking.hexo.board.Board
+import de.mineking.hexo.board.GamePosition
 import de.mineking.hexo.board.render.compose.BoardInteraction
 import de.mineking.hexo.board.render.compose.BoardViewport
+import de.mineking.hexo.game.model.game.GameMove
 import de.mineking.hexo.game.model.game.PlayerId
 import de.mineking.hexo.game.model.game.playerWithColor
 import de.mineking.hexo.game.model.session.JoinedGameSession
@@ -42,7 +44,13 @@ internal fun JoinedGameBoardPane(
     var claimWinConfirmationOpen by remember(session.game.id, session.game.startedAt) {
         mutableStateOf(false)
     }
-    val board = rememberGameBoard(state.position, boardViewManager)
+    val reviewingHistory = boardViewManager.currentMove in 0 until session.game.moveCount
+    val reviewPosition = if (reviewingHistory) {
+        session.game.rememberPosition(boardViewManager.currentMove)
+    } else {
+        state.position
+    }
+    val board = rememberGameBoard(reviewPosition, boardViewManager)
     val viewport = rememberGameBoardViewport(session.game, boardViewManager)
 
     JoinedGameBoardContent(
@@ -51,6 +59,8 @@ internal fun JoinedGameBoardPane(
         controller = controller,
         boardViewManager = boardViewManager,
         board = board,
+        position = reviewPosition,
+        reviewingHistory = reviewingHistory,
         viewport = viewport.value,
         onViewportChange = { viewport.value = it },
         viewerPlayerId = viewerPlayerId,
@@ -88,6 +98,8 @@ private fun JoinedGameBoardContent(
     controller: JoinedGameController,
     boardViewManager: GameBoardViewManager,
     board: Board,
+    position: GamePosition<GameMove>,
+    reviewingHistory: Boolean,
     viewport: BoardViewport,
     onViewportChange: (BoardViewport) -> Unit,
     viewerPlayerId: PlayerId?,
@@ -97,11 +109,11 @@ private fun JoinedGameBoardContent(
     onClaimWin: () -> Unit,
     onRequestExit: (GameExitAction) -> Unit,
 ) {
-    val position = state.position
+    val finished = session.state is JoinedSessionState.Game.Finished
     BoardPane(
         board = board,
         boardViewManager = boardViewManager,
-        readOnly = !state.canPlace || confirmationOpen || claimWinConfirmationOpen,
+        readOnly = !state.canPlace || reviewingHistory || confirmationOpen || claimWinConfirmationOpen,
         showOpenInSandbox = false,
         viewport = viewport,
         onViewportChange = onViewportChange,
@@ -114,7 +126,8 @@ private fun JoinedGameBoardContent(
             }
         },
         toolbarContent = {
-            ParticipantControls(state, onClaimWin, onRequestExit)
+            if (!finished) ParticipantControls(state, onClaimWin, onRequestExit)
+            MoveHistorySlider(boardViewManager, session.game.moveCount)
         },
         controlsContent = { toolbarContent?.invoke(controller) },
     ) {
@@ -123,9 +136,10 @@ private fun JoinedGameBoardContent(
             currentPlayer = session.game.playerWithColor(position.nextTurn.player)
                 .takeIf { session.state is JoinedSessionState.Game.InGame },
             placementsRemaining = position.nextTurn.placementsRemaining,
-            move = Int.MAX_VALUE,
+            move = if (reviewingHistory) boardViewManager.currentMove else Int.MAX_VALUE,
             viewerPlayerId = viewerPlayerId,
         )
+        MoveKeyboardShortcuts(boardViewManager, session.game.moveCount)
     }
 }
 

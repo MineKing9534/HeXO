@@ -1,6 +1,7 @@
 package de.mineking.hexo.web.pages.sessions
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -12,6 +13,7 @@ import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideArrowRight
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideCheck
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideCopy
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideEye
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideEyeOff
 import de.mineking.hexo.game.model.game.GameMode
@@ -34,9 +36,12 @@ import de.mineking.hexo.web.components.GameTypeBadge
 import de.mineking.hexo.web.components.cards.Card
 import de.mineking.hexo.web.components.cards.SubCard
 import de.mineking.hexo.web.components.cards.SubCardVariant
+import de.mineking.hexo.web.components.colorButtonClasses
 import de.mineking.hexo.web.components.solidButtonClasses
 import de.mineking.hexo.web.format
+import kotlinx.browser.window
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -47,6 +52,7 @@ import org.jetbrains.compose.web.dom.H1
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
+import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun LobbyOverlay(session: SessionSnapshot, viewerPlayerId: PlayerId?) {
@@ -147,8 +153,8 @@ private suspend fun joinLobby(session: JoinableSession): String? = try {
 
 @Composable
 private fun LobbyHeader(session: SessionSnapshot) {
-    Div({ classes("flex", "flex-wrap", "items-start", "justify-between", "gap-4") }) {
-        Div({ classes("min-w-0") }) {
+    Div({ classes("flex", "min-w-0", "flex-col", "gap-4", "sm:flex-row", "sm:items-start", "sm:justify-between") }) {
+        Div({ classes("min-w-0", "sm:flex-1") }) {
             Div({ classes("mb-2", "flex", "items-center", "gap-2") }) {
                 Span({ classes("size-2", "animate-pulse", "rounded-full", "bg-emerald-300", "shadow-sm", "shadow-emerald-300/50") })
                 Span({ classes("text-xs", "font-bold", "tracking-widest", "text-emerald-300", "uppercase") }) {
@@ -171,6 +177,41 @@ private fun LobbyHeader(session: SessionSnapshot) {
                     else -> Text("The game will start automatically as soon as every player is connected.")
                 }
             }
+        }
+        InviteLobbyButton()
+    }
+}
+
+@Composable
+private fun InviteLobbyButton() {
+    var copied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1.5.seconds)
+            copied = false
+        }
+    }
+
+    Button({
+        classes(
+            "inline-flex", "w-full", "shrink-0", "items-center", "justify-center", "gap-2", "rounded-xl", "border", "px-3", "py-2",
+            "sm:w-auto",
+            "text-sm", "font-bold", "transition-colors", "cursor-pointer",
+        )
+        colorButtonClasses(Color.Sky, enabled = true)
+        attr("aria-label", if (copied) "Invite link copied" else "Copy invite link")
+        onClick {
+            window.navigator.clipboard.writeText(window.location.href)
+            copied = true
+        }
+    }) {
+        if (copied) {
+            LucideCheck(Modifier.ariaHidden().attrsModifier { classes("size-4", "shrink-0") })
+            Text("Copied")
+        } else {
+            LucideCopy(Modifier.ariaHidden().attrsModifier { classes("size-4", "shrink-0") })
+            Text("Invite")
         }
     }
 }

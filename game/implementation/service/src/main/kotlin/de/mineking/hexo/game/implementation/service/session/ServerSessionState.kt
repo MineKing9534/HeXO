@@ -214,6 +214,7 @@ internal sealed class ServerSessionState {
 
         context(_: LockContext)
         fun canClaimWin(player: ServerSessionPlayer?): Boolean {
+            if (canAbort()) return false
             if (player?.connectionStatus != SessionPlayerConnectionStatus.Connected) return false
             return session.getPlayer { it != player }.connectionStatus == SessionPlayerConnectionStatus.Disconnected
         }

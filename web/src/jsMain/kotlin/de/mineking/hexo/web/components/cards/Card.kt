@@ -4,6 +4,7 @@ package de.mineking.hexo.web.components.cards
 
 import androidx.compose.runtime.Composable
 import org.jetbrains.compose.web.dom.AttrBuilderContext
+import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.ContentBuilder
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H2
@@ -11,6 +12,7 @@ import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Section
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
+import org.w3c.dom.HTMLButtonElement
 import org.w3c.dom.HTMLDivElement
 import org.w3c.dom.HTMLSpanElement
 
@@ -31,6 +33,21 @@ fun Card(
         classes(
             "rounded-2xl", "border", "border-slate-800", "bg-slate-800/40",
             "shadow-xl", "shadow-black/10",
+        )
+        attrs?.invoke(this)
+    }, content)
+}
+
+@Composable
+fun CardButton(
+    attrs: AttrBuilderContext<HTMLButtonElement>? = null,
+    content: ContentBuilder<HTMLButtonElement>,
+) {
+    Button({
+        attr("type", "button")
+        classes(
+            "rounded-2xl", "border", "border-slate-800", "bg-slate-800/40", "shadow-xl", "shadow-black/10",
+            "transition-colors", "hover:border-slate-700", "hover:bg-slate-700/50",
         )
         attrs?.invoke(this)
     }, content)

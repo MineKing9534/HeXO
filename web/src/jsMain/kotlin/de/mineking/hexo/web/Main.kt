@@ -126,7 +126,7 @@ fun App(content: @Composable () -> Unit) {
             LocalWatchPartyController provides watchPartyController,
         ) {
             ToasterProvider {
-                Main({ classes("hexo-app-background", "h-dvh", "w-screen", "overflow-hidden", "font-sans", "text-slate-100") }) {
+                Main({ classes("hexo-app-background", "h-dvh", "w-full", "overflow-hidden", "font-sans", "text-slate-100") }) {
                     content()
                 }
             }

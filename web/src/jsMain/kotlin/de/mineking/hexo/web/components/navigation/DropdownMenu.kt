@@ -36,14 +36,15 @@ fun DropdownMenu(
     }) {
         Button({
             classes(
-                "flex", "w-full", "cursor-pointer", "items-center", "justify-between", "gap-2", "rounded-lg",
-                "border", "border-slate-700", "bg-slate-900/90", "px-3", "py-2.5", "text-sm",
-                "font-semibold", "text-slate-200", "shadow-lg", "shadow-black/20", "transition",
+                "flex", "w-full", "cursor-pointer", "items-center", "justify-between", "gap-2", "rounded-lg", "border",
+                "border-slate-700", "bg-slate-900/90", "px-3", "py-2.5", "text-sm", "font-semibold", "text-slate-200",
+                "shadow-lg", "shadow-black/20", "transition", "hover:border-slate-600", "hover:bg-slate-800/80",
+                "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/60",
             )
             attr("aria-expanded", open.toString())
             onClick { open = !open }
         }) {
-            Div({ classes("min-w-0", "truncate") }) { label() }
+            Div({ classes("min-w-0", "flex-1", "truncate") }) { label() }
             LucideChevronDown(Modifier.ariaHidden().attrsModifier {
                 classes("size-4", "shrink-0", "transition-transform")
                 if (open) classes("rotate-180")

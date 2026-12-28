@@ -168,15 +168,22 @@ fun BoardPane(
 @Composable
 private fun BoardToolbar(content: @Composable () -> Unit) {
     Div({
-        classes(
-            "absolute", "inset-x-0", "bottom-0", "z-20", "flex", "flex-wrap", "items-center",
-            "gap-2", "@min-[40rem]/board:gap-3", "bg-transparent", "p-3",
-            "pointer-events-none", "[&>*]:pointer-events-auto",
-        )
+        classes("absolute", "inset-x-0", "bottom-0", "z-20", "pointer-events-none")
         attr("role", "group")
         attr("aria-label", "Board controls")
     }) {
-        content()
+        Div({
+            classes("absolute", "inset-x-0", "-top-4", "bottom-0", "z-0", "pointer-events-auto")
+            attr("aria-hidden", "true")
+        })
+        Div({
+            classes(
+                "relative", "z-10", "flex", "flex-wrap", "items-center", "gap-2", "@min-[40rem]/board:gap-3", "p-3",
+                "pointer-events-none", "[&>*]:pointer-events-auto",
+            )
+        }) {
+            content()
+        }
     }
 }
 

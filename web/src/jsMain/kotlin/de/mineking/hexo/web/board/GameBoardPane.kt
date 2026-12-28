@@ -3,7 +3,6 @@ package de.mineking.hexo.web.board
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -18,11 +17,8 @@ import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronLeft
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronRight
 import de.mineking.hexo.board.CellOwner
 import de.mineking.hexo.board.DEFAULT_MOVES_PER_TURN
-import de.mineking.hexo.board.Move
 import de.mineking.hexo.board.render.compose.BoardContentBuilder
 import de.mineking.hexo.board.render.compose.BoardInteraction
-import de.mineking.hexo.board.render.compose.BoardScope
-import de.mineking.hexo.board.render.compose.BoardViewport
 import de.mineking.hexo.board.render.image.theme.withAlpha
 import de.mineking.hexo.game.model.PlayerClock
 import de.mineking.hexo.game.model.game.FinishedGamePlayer
@@ -119,11 +115,7 @@ fun GameBoardPane(
                 currentMove,
                 viewerPlayerId,
             )
-            MoveKeyboardShortcuts(
-                boardViewManager = boardViewManager,
-                moves = game.position.moves,
-                viewport = viewport,
-            )
+            MoveKeyboardShortcuts(boardViewManager, game.moveCount)
         }
     }
 }
@@ -153,11 +145,11 @@ private fun MoveControls(boardViewManager: GameBoardViewManager, totalMoves: Int
             })
         }
     }
-    MoveSliderPanel(boardViewManager, totalMoves)
+    MoveHistorySlider(boardViewManager, totalMoves)
 }
 
 @Composable
-private fun MoveSliderPanel(boardViewManager: GameBoardViewManager, totalMoves: Int) {
+internal fun MoveHistorySlider(boardViewManager: GameBoardViewManager, totalMoves: Int) {
     val currentMove = boardViewManager.currentMove.coerceIn(0, totalMoves)
 
     Div({
@@ -221,40 +213,29 @@ private fun MoveIndicatorButton(currentMove: Int, totalMoves: Int, onClick: () -
 }
 
 @Composable
-private fun BoardScope.MoveKeyboardShortcuts(
-    boardViewManager: GameBoardViewManager,
-    moves: List<Move>,
-    viewport: MutableState<BoardViewport>,
-) {
-    val totalMoves by rememberUpdatedState(moves.size)
-    val currentMoves by rememberUpdatedState(moves)
-    val currentRenderLayout by rememberUpdatedState(renderLayout)
+internal fun MoveKeyboardShortcuts(boardViewManager: GameBoardViewManager, totalMoves: Int) {
+    val currentTotalMoves by rememberUpdatedState(totalMoves)
 
-    DisposableEffect(boardViewManager.currentMove) {
+    DisposableEffect(boardViewManager) {
         val keyDown = EventListener { event ->
             if (event !is KeyboardEvent) return@EventListener
             if (event.altKey || event.ctrlKey || event.metaKey) return@EventListener
-            if ((event.target as? HTMLElement)?.isContentEditable == true) return@EventListener
-            val numberShortcut = event.numberShortcut
+            val target = event.target as? HTMLElement
+            if (
+                target?.isContentEditable == true || target?.tagName == "INPUT" ||
+                target?.tagName == "TEXTAREA" || target?.tagName == "SELECT"
+            ) {
+                return@EventListener
+            }
 
-            when {
-                event.key == "ArrowLeft" -> {
+            when (event.key) {
+                "ArrowLeft" -> {
                     event.preventDefault()
-                    boardViewManager.currentMove = previousMove(boardViewManager.currentMove, totalMoves)
+                    boardViewManager.currentMove = previousMove(boardViewManager.currentMove, currentTotalMoves)
                 }
-                event.key == "ArrowRight" -> {
+                "ArrowRight" -> {
                     event.preventDefault()
-                    boardViewManager.currentMove = nextMove(boardViewManager.currentMove, totalMoves)
-                }
-                numberShortcut != null -> {
-                    event.preventDefault()
-                    val max = boardViewManager.currentMove.coerceIn(0, currentMoves.size)
-                    if (numberShortcut > max) return@EventListener
-
-                    val coordinate = currentMoves[max - numberShortcut].coordinate
-                    val current = viewport.value
-                    val point = currentRenderLayout.run { coordinate.toPixel() }
-                    viewport.value = current.copy(center = point)
+                    boardViewManager.currentMove = nextMove(boardViewManager.currentMove, currentTotalMoves)
                 }
             }
         }
@@ -263,13 +244,6 @@ private fun BoardScope.MoveKeyboardShortcuts(
         onDispose { window.removeEventListener("keydown", keyDown) }
     }
 }
-
-private val KeyboardEvent.numberShortcut: Int?
-    get() = when {
-        code.startsWith("Digit") -> code.removePrefix("Digit").toIntOrNull()
-        code.startsWith("Numpad") -> code.removePrefix("Numpad").toIntOrNull()
-        else -> key.toIntOrNull()
-    }?.takeIf { it in 1..9 }
 
 private fun previousMove(move: Int, totalMoves: Int) = max(0, min(move, totalMoves) - 1)
 private fun nextMove(move: Int, totalMoves: Int) = if (move >= totalMoves - 1) Int.MAX_VALUE else move + 1

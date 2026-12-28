@@ -7,7 +7,6 @@ import io.socket.engineio.server.EngineIoSocket
 import io.socket.engineio.server.transport.WebSocket
 import io.socket.socketio.server.SocketIoNamespace
 import io.socket.socketio.server.SocketIoSocket
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -15,6 +14,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -37,21 +38,37 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.reflect.KClass
 
 private val logger = KotlinLogging.logger {}
+private const val SOCKET_IO_EXCEPTION_FIELD = "__socketIoException"
 
 class SocketIOEvent<out T>(@PublishedApi internal val format: Json, val data: T, val raw: Array<Any>) {
     operator fun component1() = data
     operator fun component2() = raw
+
+    fun acknowledgeException(cause: Throwable?) {
+        acknowledgeInternal {
+            JSONObject().put(
+                SOCKET_IO_EXCEPTION_FIELD,
+                cause?.message?.takeIf { it.isNotBlank() } ?: "Socket.IO request failed",
+            )
+        }
+    }
 
     inline fun <reified Response : Any> acknowledge(noinline response: () -> Response) {
         acknowledge(format.serializersModule.serializer<Response>(), response)
     }
 
     fun <Response : Any> acknowledge(serializer: SerializationStrategy<Response>, response: () -> Response) {
+        acknowledgeInternal {
+            val payload = format.encodeToJsonElement(serializer, response())
+            JSONObject(payload.toString())
+        }
+    }
+
+    private fun acknowledgeInternal(response: () -> JSONObject) {
         val callback = raw.lastOrNull() as? SocketIoSocket.ReceivedByLocalAcknowledgementCallback
             ?: return
 
-        val payload = format.encodeToJsonElement(serializer, response())
-        callback.sendAcknowledgement(JSONObject(payload.toString()))
+        callback.sendAcknowledgement(response())
     }
 }
 
@@ -128,10 +145,11 @@ class SocketIOConfig<Incoming : Any, Outgoing : Any>(
             @Suppress("TooGenericExceptionCaught")
             try {
                 handler(event)
-            } catch (cause: CancellationException) {
-                throw cause
             } catch (cause: Exception) {
+                currentCoroutineContext().ensureActive()
+                event.acknowledgeException(cause)
                 logger.error(cause) { "Socket.IO handler failed for ${id.value}" }
+                return
             }
         }
     }
@@ -143,7 +161,9 @@ class SocketIOConfig<Incoming : Any, Outgoing : Any>(
         override fun event(eventName: String?, args: Array<Any>) {
             val serializer = incomingSerializers[eventName]
             if (serializer == null) {
-                transport.send("error", "Unknown request $eventName")
+                val message = "Unknown request $eventName"
+                SocketIOEvent(format, Unit, args).acknowledgeException(IllegalArgumentException(message))
+                transport.send("error", message)
                 return
             }
 
@@ -151,6 +171,7 @@ class SocketIOConfig<Incoming : Any, Outgoing : Any>(
             val event = try {
                 SocketIOEvent(format, format.decodeFromSocketIO(serializer, args), args)
             } catch (cause: Exception) {
+                SocketIOEvent(format, Unit, args).acknowledgeException(cause)
                 logger.warn(cause) { "Invalid Socket.IO event $eventName from ${transport.id}" }
                 return
             }

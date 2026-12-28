@@ -14,6 +14,7 @@ import com.varabyte.kobweb.compose.ui.attrsModifier
 import com.varabyte.kobweb.compose.ui.modifiers.ariaHidden
 import com.varabyte.kobweb.core.rememberPageContext
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideArrowRight
+import com.varabyte.kobweb.silk.components.icons.lucide.LucideChevronDown
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideClock
 import com.varabyte.kobweb.silk.components.icons.lucide.LucideSparkles
 import de.mineking.hexo.game.model.TimeControl
@@ -25,6 +26,7 @@ import de.mineking.hexo.game.model.session.MutableSessionRepository
 import de.mineking.hexo.utils.types.EntityState
 import de.mineking.hexo.web.components.Color
 import de.mineking.hexo.web.components.cards.Card
+import de.mineking.hexo.web.components.cards.CardButton
 import de.mineking.hexo.web.components.colorButtonClasses
 import de.mineking.hexo.web.components.controls.Dialog
 import de.mineking.hexo.web.components.controls.TextInput
@@ -108,11 +110,10 @@ internal fun LobbyCreateCard(sessionRepository: MutableSessionRepository?) {
 
 @Composable
 private fun MobileLobbyCreateTrigger(onClick: () -> Unit) {
-    Button({
+    CardButton({
         classes(
-            "group", "flex", "w-full", "cursor-pointer", "items-center", "gap-3", "rounded-2xl", "border", "border-slate-800",
-            "bg-slate-900/90", "p-4", "text-left", "shadow-lg", "shadow-black/10", "transition-colors", "hover:border-slate-700",
-            "hover:bg-slate-800/50", "focus-visible:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/50", "xl:hidden",
+            "group", "flex", "w-full", "cursor-pointer", "items-center", "gap-3", "p-4", "text-left",
+            "focus-visible:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/50", "xl:hidden",
         )
         attr("aria-haspopup", "dialog")
         onClick { onClick() }
@@ -190,15 +191,55 @@ private fun LobbyCreateSettings(
     onFirstPlayerChange: (FirstPlayer) -> Unit,
     onSettingsChange: (GameVisibility, LobbyTimeSettings) -> Unit,
 ) {
+    var advancedSettingsOpen by remember { mutableStateOf(false) }
+
     Div({ classes("flex", "flex-col", "gap-4") }) {
-        LobbyModeOptions(mode, onModeChange)
-        LobbyFirstPlayerOptions(firstPlayer, onFirstPlayerChange)
         LobbyVisibilityOptions(visibility) { onSettingsChange(it, timeSettings) }
         LobbyTimeControlOptions(timeSettings.mode) { onSettingsChange(visibility, timeSettings.copy(mode = it)) }
         Div({
             classes("h-36", "rounded-xl", "border", "border-slate-700/70", "bg-slate-950/40", "p-2", "sm:h-20")
         }) {
             LobbyTimeControlSettings(timeSettings) { onSettingsChange(visibility, it) }
+        }
+        Div({ classes("rounded-xl", "border", "border-slate-700/80", "bg-slate-800/40", "p-3", "transition-colors") }) {
+            Button({
+                attr("type", "button")
+                attr("aria-expanded", advancedSettingsOpen.toString())
+                classes(
+                    "flex", "w-full", "cursor-pointer", "items-center", "justify-between", "gap-3", "rounded-lg", "text-left",
+                    "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/40",
+                )
+                onClick { advancedSettingsOpen = !advancedSettingsOpen }
+            }) {
+                Div({ classes("min-w-0") }) {
+                    Span({ classes("block", "text-sm", "font-semibold", "text-slate-100") }) {
+                        Text("Advanced settings")
+                    }
+                    Span({ classes("mt-0.5", "block", "text-xs", "text-slate-300") }) {
+                        Text("Game mode: ${mode.label()} · First player: ${firstPlayer.name}")
+                    }
+                }
+                LucideChevronDown(Modifier.ariaHidden().attrsModifier {
+                    classes("size-4", "shrink-0", "text-slate-300", "transition-transform", "duration-200")
+                    if (advancedSettingsOpen) classes("rotate-180")
+                })
+            }
+            Div({
+                classes("grid", "overflow-hidden", "transition-all", "duration-200", "ease-in-out")
+                style {
+                    property("grid-template-rows", if (advancedSettingsOpen) "1fr" else "0fr")
+                    property("opacity", if (advancedSettingsOpen) "1" else "0")
+                }
+                attr("aria-hidden", (!advancedSettingsOpen).toString())
+                if (!advancedSettingsOpen) attr("inert", "")
+            }) {
+                Div({ classes("min-h-0", "overflow-hidden") }) {
+                    Div({ classes("mt-3", "flex", "flex-col", "gap-4", "border-t", "border-slate-700/80", "pt-3") }) {
+                        LobbyModeOptions(mode, onModeChange)
+                        LobbyFirstPlayerOptions(firstPlayer, onFirstPlayerChange)
+                    }
+                }
+            }
         }
         CreateLobbyAction(sessionRepository, options)
     }
@@ -224,35 +265,23 @@ private fun LobbyModeOptions(selected: GameMode, onSelect: (GameMode) -> Unit) {
 
 @Composable
 private fun LobbyFirstPlayerOptions(selected: FirstPlayer, onSelect: (FirstPlayer) -> Unit) {
-    Div({ classes("flex", "flex-col", "gap-2") }) {
-        OptionGroup("First player", columns = 4) {
-            FirstPlayer.entries.forEach { option ->
-                FirstPlayerChoice(option, selected == option) { onSelect(option) }
-            }
-        }
-        Span({ classes("text-xs", "leading-relaxed", "text-slate-400") }) {
-            Text(selected.description())
+    OptionGroup("First player", columns = 4) {
+        FirstPlayer.entries.forEach { option ->
+            ChoiceCard(
+                title = option.name,
+                description = option.description(),
+                selected = selected == option,
+                onClick = { onSelect(option) },
+            )
         }
     }
 }
 
-@Composable
-private fun FirstPlayerChoice(option: FirstPlayer, selected: Boolean, onClick: () -> Unit) {
-    Button({
-        classes(
-            "min-w-0", "cursor-pointer", "truncate", "rounded-lg", "border", "px-2", "py-2", "text-xs", "font-semibold",
-            "transition-colors", "focus:outline-none", "focus-visible:ring-2", "focus-visible:ring-emerald-400/40",
-        )
-        if (selected) {
-            classes("border-emerald-400/35", "bg-emerald-400/8", "text-emerald-100")
-        } else {
-            classes("border-slate-800", "bg-slate-950/30", "text-slate-300", "hover:border-slate-600", "hover:bg-slate-800/40")
-        }
-        attr("aria-pressed", selected.toString())
-        onClick { onClick() }
-    }) {
-        Text(option.name)
-    }
+private fun GameMode.label() = when (this) {
+    is GameMode.Casual -> "Casual"
+    is GameMode.Rated -> "Rated"
+    is GameMode.Testing -> "Testing"
+    is GameMode.Tournament -> "Tournament"
 }
 
 private fun FirstPlayer.description() = when (this) {
