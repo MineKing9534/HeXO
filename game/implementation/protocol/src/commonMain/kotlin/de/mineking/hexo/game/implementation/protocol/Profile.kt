@@ -3,14 +3,10 @@ package de.mineking.hexo.game.implementation.protocol
 import de.mineking.hexo.discord.core.DiscordUserId
 import de.mineking.hexo.game.model.profile.ProfileGameStatistics
 import de.mineking.hexo.game.model.profile.ProfileId
-import de.mineking.hexo.game.model.profile.ProfileRating
 import de.mineking.hexo.game.model.profile.ProfileRatingHistory
-import de.mineking.hexo.game.model.profile.ProfileRatingHistoryPoint
 import de.mineking.hexo.game.model.profile.ProfileStatistics
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
 @Serializable
@@ -44,15 +40,7 @@ data class ProfileStatisticsDto(
     )
 
     @Transient
-    override val rating: ProfileRatingHistory = DummyRatingHistory()
-}
-
-private class DummyRatingHistory : ProfileRatingHistory {
-    override val current = ProfileRating(null, 1000)
-    override val highest = ProfileRatingHistoryPoint(Clock.System.now(), current)
-
-    override val bucketSize = 1.hours
-    override val history = listOf(highest)
+    override val rating: ProfileRatingHistory? = null
 }
 
 @Serializable

@@ -120,11 +120,7 @@ internal class SessionRepositoryImpl(
     }
 
     init {
-        if (socket == null) {
-            client.coroutineScope.launch {
-                getSessions().collect {}
-            }
-        } else {
+        if (socket != null) {
             socket.registerSessionListeners()
             client.coroutineScope.launch {
                 awaitProfileAuthentication()

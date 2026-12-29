@@ -11,5 +11,5 @@ menuErrorStateTooLarge:
   description: Failed to encode the menu state. The current state requires **{parameter.required}** bytes to encode, but only **{parameter.available}** bytes are available!
 
 menuErrorInvalidVersion:
-  title: Invalid State Version
-  description: The state of this menu was encoded with an incompatible version. Recreate the menu and try again!
+  title: This Menu Is Out of Date
+  description: This menu was created before a bot update and its controls no longer work. Run the command that opened it again, or repeat the original message or user action from the Apps menu.

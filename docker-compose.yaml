@@ -103,6 +103,7 @@ services:
       - "80"
     environment:
       server.port: 80
+      bot.token: ${BOT_TOKEN:?}
 
 volumes:
   hexo:

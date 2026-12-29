@@ -1,12 +1,26 @@
-package de.mineking.hexo.discord.bot
+package de.mineking.hexo.discord.emojis
 
 import de.mineking.discord.emoji.EmojiKey
+import de.mineking.discord.emoji.EmojiManager
 import de.mineking.discord.emoji.EmojiProvider
 import de.mineking.discord.emoji.EmojiRegistrar
+import de.mineking.discord.extensions.DiscordToolKitContext
+import de.mineking.discord.extensions.SwitchEmojis
+import de.mineking.hexo.board.CellOwner
+import de.mineking.hexo.game.model.DataProvider
 import net.dv8tion.jda.api.entities.Icon
 
+fun EmojiManager.registerEmojis() {
+    register(SwitchEmojis)
+    register(PlayerEmojis)
+    register(NotationEmojis)
+    register(ThemeEmojis)
+    register(IconEmojis)
+    register(ProviderEmojis)
+}
+
 context(key: EmojiKey)
-internal fun readEmoji(): Icon {
+internal fun readEmojiFromResources(): Icon {
     val path = "emoji/${key.javaClass.simpleName.removeSuffix("Emojis").lowercase()}/${key.discordName}.png"
 
     val resource = requireNotNull(key.javaClass.classLoader.getResourceAsStream(path)) { "Emoji '$path' not found" }
@@ -19,13 +33,19 @@ enum class PlayerEmojis : EmojiProvider, EmojiKey {
     ;
 
     override val discordName = name.lowercase()
-    override fun getImage() = readEmoji()
+    override fun getImage() = readEmojiFromResources()
 
     companion object : EmojiRegistrar {
         override val namespace = "player"
         override val emojis = entries.associateWith { it }
     }
 }
+
+context(context: DiscordToolKitContext<*>)
+val CellOwner.emoji get() = context.emojis[when (this) {
+    CellOwner.X -> PlayerEmojis.X
+    CellOwner.O -> PlayerEmojis.O
+},]
 
 enum class NotationEmojis : EmojiProvider, EmojiKey {
     CRN,
@@ -36,7 +56,7 @@ enum class NotationEmojis : EmojiProvider, EmojiKey {
     ;
 
     override val discordName = name.lowercase()
-    override fun getImage() = readEmoji()
+    override fun getImage() = readEmojiFromResources()
 
     companion object : EmojiRegistrar {
         override val namespace = "notation"
@@ -71,10 +91,27 @@ enum class IconEmojis : EmojiProvider, EmojiKey {
     ;
 
     override val discordName = name.lowercase()
-    override fun getImage() = readEmoji()
+    override fun getImage() = readEmojiFromResources()
 
     companion object : EmojiRegistrar {
         override val namespace = "icon"
         override val emojis = entries.associateWith { it }
     }
 }
+
+enum class ProviderEmojis(val provider: DataProvider) : EmojiProvider, EmojiKey {
+    HMD(DataProvider.HMD),
+    HDS(DataProvider.HDS),
+    ;
+
+    override val discordName = name.lowercase()
+    override fun getImage() = readEmojiFromResources()
+
+    companion object : EmojiRegistrar {
+        override val namespace = "provider"
+        override val emojis = entries.associateWith { it }
+    }
+}
+
+context(context: DiscordToolKitContext<*>)
+val DataProvider.emoji get() = context.emojis[ProviderEmojis.entries.single { it.provider == this }]

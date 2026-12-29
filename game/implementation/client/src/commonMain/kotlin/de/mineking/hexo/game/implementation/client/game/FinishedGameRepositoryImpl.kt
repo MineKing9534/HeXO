@@ -11,6 +11,7 @@ import de.mineking.hexo.game.model.game.FinishedGameRepository
 import de.mineking.hexo.game.model.game.FinishedGameSelector
 import de.mineking.hexo.game.model.game.FinishedGameSnapshot
 import de.mineking.hexo.game.model.game.GameId
+import de.mineking.hexo.game.model.game.GameNotFoundError
 import de.mineking.hexo.game.model.game.GameQueryError
 import de.mineking.hexo.game.model.profile.ProfileId
 import de.mineking.hexo.game.model.profile.ProfileQueryError
@@ -19,6 +20,8 @@ import de.mineking.hexo.utils.types.Result
 import de.mineking.hexo.utils.types.map
 import io.ktor.client.call.body
 import io.ktor.client.request.parameter
+
+private val GAME_ID_PATTERN = Regex("g[0-9a-z]{16}")
 
 internal class FinishedGameRepositoryImpl(private val client: HmdApiClient) : FinishedGameRepository {
     override val url = "${client.publicUrl}/games"
@@ -56,7 +59,10 @@ internal class FinishedGameRepositoryImpl(private val client: HmdApiClient) : Fi
         }
     }
 
-    override suspend fun getGame(id: GameId) = requester.fetch(id)
+    override suspend fun getGame(id: GameId): Result<FinishedGame, GameQueryError> {
+        if (!id.value.matches(GAME_ID_PATTERN)) return Result.Error(GameNotFoundError)
+        return requester.fetch(id)
+    }
 
     override suspend fun getGlobalHistory(selector: FinishedGameSelector) = globalHistoryRequester.fetchPaginated(Unit, selector)
 

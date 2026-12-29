@@ -17,14 +17,14 @@ suspend fun ComponentScope<Section>.heading(
     emoji: EmojiKey,
     text: String,
     description: (MarkdownScope.() -> Unit)? = null,
-    accessory: ComponentScope<SectionAccessoryComponent>.() -> Unit,
+    accessory: suspend ComponentScope<SectionAccessoryComponent>.() -> Unit,
 ) = heading(context.emojis[emoji], text, description, accessory)
 
 suspend fun ComponentScope<Section>.heading(
     emoji: Emoji,
     text: String,
     description: (MarkdownScope.() -> Unit)? = null,
-    accessory: ComponentScope<SectionAccessoryComponent>.() -> Unit,
+    accessory: suspend ComponentScope<SectionAccessoryComponent>.() -> Unit,
 ) {
     section(accessory) {
         text {

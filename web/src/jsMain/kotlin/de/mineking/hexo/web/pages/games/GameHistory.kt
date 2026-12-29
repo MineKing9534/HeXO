@@ -374,7 +374,7 @@ private fun GameRow(game: FinishedGameSnapshot, previewing: Boolean, onPreview: 
                 Text(Date(game.startedAt.toEpochMilliseconds().toDouble()).formatMinutePrecision())
             }
             Div({ classes("mt-2", "flex", "flex-wrap", "items-center", "gap-2") }) {
-                GameTypeBadge(game.options)
+                GameTypeBadge(game.gameOptions)
                 Badge {
                     Text(game.result.duration.formatCompact())
                 }

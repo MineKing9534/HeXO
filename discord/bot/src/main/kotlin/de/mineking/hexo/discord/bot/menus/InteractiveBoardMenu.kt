@@ -37,12 +37,12 @@ import de.mineking.hexo.board.mutable
 import de.mineking.hexo.board.toGamePosition
 import de.mineking.hexo.discord.bot.ErrorResponseMessage
 import de.mineking.hexo.discord.bot.HeXODiscordBot
-import de.mineking.hexo.discord.bot.IconEmojis
 import de.mineking.hexo.discord.bot.throwValidationError
 import de.mineking.hexo.discord.bot.userId
 import de.mineking.hexo.discord.bot.utils.BoardReference
 import de.mineking.hexo.discord.bot.utils.NotationType
 import de.mineking.hexo.discord.bot.utils.boardImage
+import de.mineking.hexo.discord.emojis.IconEmojis
 import dev.freya02.jda.emojis.unicode.Emojis
 import net.dv8tion.jda.api.components.actionrow.ActionRow
 import net.dv8tion.jda.api.components.buttons.Button
@@ -73,6 +73,7 @@ fun MenuRuntime.boardMenu(notationMenu: MessageMenu<NotationMenuParameter>) = re
     }
 }
 
+@IgnorableReturnValue
 @OptIn(InternalBoardApi::class)
 context(context: DiscordToolKitContext<HeXODiscordBot>)
 suspend fun MessageComponentScope<ContainerChildComponent>.interactiveBoard(
@@ -81,7 +82,8 @@ suspend fun MessageComponentScope<ContainerChildComponent>.interactiveBoard(
     history: GameStateHistory?,
     moveState: MutableState<Int>,
     showTurnNumbersState: MutableState<Boolean>,
-) {
+    sandboxLinkButton: Boolean = true,
+): String? {
     val localization = translation<InteractiveBoardMenuLocalization>()
 
     var move by moveState
@@ -97,7 +99,9 @@ suspend fun MessageComponentScope<ContainerChildComponent>.interactiveBoard(
 
     if (visibleBoard != null) {
         val theme = context.main.getUserTheme(requireInteraction().user.userId)
-        mediaGallery(boardImage(visibleBoard, theme))
+        mediaGallery {
+            boardImage(visibleBoard, theme)
+        }
         separator(Separator.Spacing.LARGE)
     }
 
@@ -115,13 +119,15 @@ suspend fun MessageComponentScope<ContainerChildComponent>.interactiveBoard(
         neutralSwitch(showTurnNumbersState, label = localization.showTurnNumbers())
     }
 
-    actionRow {
-        visibleBoard?.sandboxUrl(context.main.publicUrl)?.let { url ->
-            linkButton(
-                url = url,
-                label = localization.exploreLabel(),
-                emoji = Emojis.TEST_TUBE,
-            )
+    return visibleBoard?.sandboxUrl(context.main.publicUrl)?.also { url ->
+        if (sandboxLinkButton) {
+            actionRow {
+                linkButton(
+                    url = url,
+                    label = localization.exploreLabel(),
+                    emoji = Emojis.TEST_TUBE,
+                )
+            }
         }
     }
 }

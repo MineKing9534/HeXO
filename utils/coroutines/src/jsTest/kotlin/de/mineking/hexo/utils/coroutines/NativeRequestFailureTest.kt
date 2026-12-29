@@ -48,7 +48,7 @@ class NativeRequestFailureTest {
     }
 
     @Test
-    fun `success survives Ktor fetch error wrapper`() = runTest {
+    fun `race strategy survives Ktor fetch error wrapper`() = runTest {
         val error = Error("Fail to fetch", networkError())
         val result = awaitFirstSuccess(
             { throw error },
@@ -95,7 +95,7 @@ class NativeRequestFailureTest {
     }
 
     @Test
-    fun `success survives native network error`() = runTest {
+    fun `race strategy survives native network error`() = runTest {
         val result = awaitFirstSuccess(
             { throw networkError() },
             {
